@@ -15,12 +15,18 @@ import { ThinkingOrb } from './ThinkingOrb'
  */
 
 // ── 工具分类桶 ────────────────────────────────────────────────────────────
+// 工具名有两套命名：文件类工具在 Rust 注册时是 PascalCase（Read / ListDir /
+// Write / Edit …，见 src/tools/definitions/file.rs），其余是 snake_case
+// （system_shell / web_search / desktop_click …）。两套都收，否则分类全落 other。
 const READ_TOOLS = new Set([
   'read_file', 'list_dir', 'file_info', 'diff_file', 'glob', 'grep', 'files_info',
   'Read', 'ListDir', 'FilesInfo', 'Diff', 'Glob', 'Grep',
 ])
-const CREATE_TOOLS = new Set(['write_file', 'create_dir', 'copy', 'rename', 'delete', 'remove_dir'])
-const EDIT_TOOLS = new Set(['edit_file', 'append_file'])
+const CREATE_TOOLS = new Set([
+  'write_file', 'create_dir', 'copy', 'rename', 'delete', 'remove_dir',
+  'Write', 'CreateDir', 'Copy', 'Rename', 'Delete', 'RemoveDir',
+])
+const EDIT_TOOLS = new Set(['edit_file', 'append_file', 'Edit', 'Append'])
 const CMD_TOOLS = new Set(['system_shell', 'run_command', 'system_info', 'system_sleep'])
 const WEB_TOOLS = new Set([
   'web_search', 'fetch_url', 'http_request', 'web_extract', 'browser_read', 'browser_navigate',
@@ -33,7 +39,7 @@ const DESKTOP_TOOLS = new Set([
 ])
 const MEM_TOOLS = new Set([
   'memory_recent', 'memory_search', 'memory_session_context', 'memory_stats',
-  'recall_memory', 'save_memory', 'leader_memory_update',
+  'recall_memory', 'save_memory', 'leader_memory_update', 'workflow_memory_update',
 ])
 const APP_TOOLS = new Set(['open_app'])
 const KILL_TOOLS = new Set(['process_kill'])
@@ -95,13 +101,19 @@ interface Stage {
   thinking: string[]
 }
 
-function buildStages(timeline: TimelineEntry[]): Stage[] {
+function buildStages(timeline: TimelineEntry[]): { stages: Stage[]; orphan: string[] } {
   const stages: Stage[] = []
+  const orphan: string[] = []
   let cur: Stage | null = null
+  // 工具调用之前先到的推理文字先攒着：挂到后面第一个阶段上；
+  // 若整段都没有工具调用，则作为独立推理行（不出英文摘要行 —— StatG 同款：
+  // 「不再单独出 Thinking 行」）。
+  let pending: string[] = []
   for (const e of timeline) {
     if (e.kind === 'tool_call') {
       if (!cur) {
-        cur = { calls: [], thinking: [] }
+        cur = { calls: [], thinking: pending }
+        pending = []
         stages.push(cur)
       }
       cur.calls.push(e)
@@ -109,13 +121,10 @@ function buildStages(timeline: TimelineEntry[]): Stage[] {
       const text = (e.text || '').trim()
       if (!text) continue
       if (cur) cur.thinking.push(text)
-      else {
-        cur = { calls: [], thinking: [text] }
-        stages.push(cur)
-      }
+      else pending.push(text)
     }
   }
-  return stages
+  return { stages, orphan: pending }
 }
 
 // ── 参数摘要：优先路径/URL，其次命令/查询 ─────────────────────────────────
@@ -168,7 +177,7 @@ export function ProcessStream({
   onExpand,
 }: ProcessStreamProps) {
   const t = useLanguage().t
-  const stages = useMemo(() => buildStages(timeline || []), [timeline])
+  const { stages, orphan } = useMemo(() => buildStages(timeline || []), [timeline])
   const tasks = useMemo(
     () => (timeline || []).filter(e => e.kind === 'task'),
     [timeline],
@@ -211,10 +220,16 @@ export function ProcessStream({
     }
   }, [timeline, stages, toolCallCount])
 
-  if (!stages.length && !tasks.length) return null
+  if (!stages.length && !tasks.length && !orphan.length) return null
 
   return (
     <div className="ps-stream">
+      {/* 没有任何工具调用打头的推理文字：独立成行，不出英文摘要行 */}
+      {orphan.map((txt, i) => (
+        <div className="ps-text ps-text-row" key={`orphan-${i}`}>
+          {firstSentence(txt)}
+        </div>
+      ))}
       {stages.map((s, i) => {
         const key = `s${i}`
         return (

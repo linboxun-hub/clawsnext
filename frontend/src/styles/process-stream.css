@@ -91,6 +91,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* 独立推理行（整段没有工具调用时）：与过程行同左缩进，无摘要行 */
+.ps-text-row {
+  margin: 0 0 0 15px;
+  padding-bottom: 2px;
+}
 .ps-call {
   display: flex;
   align-items: baseline;

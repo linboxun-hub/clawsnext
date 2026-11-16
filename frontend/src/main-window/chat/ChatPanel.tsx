@@ -398,6 +398,14 @@ export function ChatPanel({
   }, [timeline])
   const processTimeline = timeline && timeline.length ? timeline : processSnapshotRef.current
 
+  // 最后一条 assistant 消息的下标（过程流的挂载点，见 messages.map 内 isLastAssistant）
+  const lastAssistantIdx = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') return i
+    }
+    return -1
+  }, [messages])
+
   // 当前正在执行的工具（大王 2026-10-22 定）：气泡执行态提示只跟随**这一条**——
   // 工具结束（成功或失败）立即消失，不等整轮结束。取 timeline 最后一条 running 的
   // tool_call；非执行态 / 无工具时为 null（失败/中断若丢了 tool_call_end，
@@ -2161,7 +2169,11 @@ export function ChatPanel({
                           </React.Fragment>
                         )
                       }
-                      const isCurrentAgent = msg.role === 'assistant' && idx === messages.length - 1
+  const isCurrentAgent = msg.role === 'assistant' && idx === messages.length - 1
+                        // 最后一条 assistant 消息：过程流挂在它上面，而不是「数组最后
+                        // 一项」——回合结束后系统可能再追加消息（例如中断提示），
+                        // 挂在末位会让过程行一结束就消失。
+                        const isLastAssistant = msg.role === 'assistant' && idx === lastAssistantIdx
                       // Avatar settings
                       const showAvatar = localStorage.getItem('nuphus_show_avatar') === 'true'
                       // 是否配了皮肤背景：气泡底色（--msg-*-bg）是不透明实色，背景图下
@@ -2188,7 +2200,7 @@ export function ChatPanel({
                         <React.Fragment key={`row-${msg.id}`}>
                           {/* 过程流（StatG 式行式过程流）：过程行 / 任务行 / 合计行 /
                               常驻状态行，落在消息流里、最终答复之前。 */}
-                          {isCurrentAgent && (
+                          {isLastAssistant && (
                             <ProcessStream
                               timeline={processTimeline}
                               toolCallCount={turnMeta?.toolCalls}
