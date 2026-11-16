@@ -1,0 +1,30 @@
+{
+  "name": "unslop",
+  "displayName": "Unslop · 反 AI 味界面重设计",
+  "description": "把「AI 味」的界面重做成有性格的设计品：先审计 slop（紫渐变、发光、emoji 标签、喊话文案、间距不齐），再从产品本身定方向，最后按 间距→颜色→图标→文案→字体→布局→细节→视觉→动效 九道 pass 逐层改。适用于 React / Tailwind / HTML+CSS 的仪表盘、应用与落地页，也能只给一个线上链接就开工。",
+  "version": "1.0.0",
+  "author": "Damir Sokolovsky (https://github.com/heydamir/unslop)",
+  "keywords": [
+    "unslop", "反AI味", "去AI味", "AI味", "界面打磨", "视觉打磨", "UI设计", "UI审查",
+    "前端设计", "排版", "间距", "色彩", "文案", "图标", "落地页", "仪表盘", "hero",
+    "React", "Tailwind", "HTML", "CSS", "redline", "polish", "redesign"
+  ],
+  "triggers": {
+    "auto_suggest": true,
+    "context_hints": [
+      "unslop", "去 AI 味", "这界面太 AI 了", "页面很假", "打磨一下界面", "界面审查",
+      "视觉审查", "redesign this screen", "polish the UI", "去掉渐变和发光", "紫色渐变",
+      "emoji 标签", "间距不齐", " unattractive", "vibecoded"
+    ]
+  },
+  "data_sources": [
+    { "data_type": "markdown", "path": "data/tokens.md", "description": "九道 pass 的精确取值（间距/颜色/图标/文案/字体/布局/细节/视觉/动效）" },
+    { "data_type": "markdown", "path": "data/signs.md", "description": "slop 症状清单，审计时逐条对照" },
+    { "data_type": "markdown", "path": "data/visuals.md", "description": "哪些视觉风格有效、哪些失败" },
+    { "data_type": "markdown", "path": "data/effects.md", "description": "代码化的视觉处理手法（如用字形画图）" },
+    { "data_type": "markdown", "path": "data/rtl.md", "description": "RTL 规则（阿拉伯语/波斯语/乌尔都语/希伯来语，优先于各 pass）" },
+    { "data_type": "markdown", "path": "data/refs.md", "description": "成品参考：5 张精修界面截图与它们好在哪" },
+    { "data_type": "script", "path": "data/scripts/snapshot.mjs", "description": "抓取线上页面快照（需 playwright）" },
+    { "data_type": "script", "path": "data/scripts/story.mjs", "description": "生成故事视频脚本（需 playwright + ffmpeg）" }
+  ]
+}
