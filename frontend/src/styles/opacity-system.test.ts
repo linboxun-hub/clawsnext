@@ -44,6 +44,7 @@ const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 const tokensCss = stripComments(read('./tokens.css'))
 const settingsCss = stripComments(read('./settings-center.css'))
 const chatMessagesCss = stripComments(read('./chat-messages.css'))
+const processStreamCss = stripComments(read('./process-stream.css'))
 const chatInputCss = stripComments(read('./chat-input.css'))
 const chatTerminalCss = stripComments(read('./chat-terminal.css'))
 const sessionRailCss = stripComments(read('./session-rail.css'))
@@ -202,13 +203,22 @@ describe('③ user / assistant 气泡一律无 border', () => {
     expect(body).not.toMatch(/\bborder-(top|right|bottom|left|color|width|style)\s*:/)
   })
 
-  it('ThinkingIndicator 的 border 不受波及（它不是气泡）', () => {
-    // 该选择器块以 .thinking-indicator 开头，含 border: 1px solid var(--border-secondary)
-    const idx = chatMessagesCss.indexOf('.thinking-indicator')
-    expect(idx).toBeGreaterThan(-1)
-    expect(chatMessagesCss.slice(idx, idx + 600)).toMatch(
-      /border:\s*1px solid var\(--border-secondary\)/,
-    )
+  it('旧思考卡片已下线，新过程流是裸文字行（无边框/无底色块）', () => {
+    // 2026-11-16：思考卡片（.thinking-indicator）被 StatG 式行式过程流取代。
+    // 原断言保护的是「卡片有边框、别被去边框规则误伤」——卡片既已下线，
+    // 改为断言它真的不在了，且新过程流本身不引入边框。
+    expect(chatMessagesCss).not.toContain('.thinking-indicator')
+    // 过程行 / 任务行 / 状态行：全裸文字，任何边框都不该有
+    for (const sel of ['.ps-row', '.ps-head', '.ps-task', '.ps-status']) {
+      const body = ruleBody(processStreamCss, sel)
+      expect(body).not.toMatch(/\bborder\s*:/)
+      expect(body).not.toMatch(/\bborder-(top|right|bottom|left|color|width|style)\s*:/)
+    }
+    // 合计行：只允许顶部一道 1px 分隔细线（StatG 同款），不允许整圈边框
+    const total = ruleBody(processStreamCss, '.ps-total')
+    expect(total).toMatch(/border-top:\s*1px solid var\(--line-1\)/)
+    expect(total).not.toMatch(/\bborder\s*:/)
+    expect(total).not.toMatch(/\bborder-(right|bottom|left)\s*:/)
   })
 
   it('气泡仍保留各自底色（去 border 不等于去背景）', () => {

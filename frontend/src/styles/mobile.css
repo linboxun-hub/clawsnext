@@ -181,29 +181,6 @@
     margin: 6px 12px 12px !important;
   }
 
-  /* ── thinking indicator：输入框上方文档流位置 ── */
-  .thinking-indicator {
-    position: relative !important;
-    bottom: auto !important;
-    left: auto !important;
-    transform: none !important;
-    max-width: none !important;
-    min-width: 0 !important;
-    width: 100% !important;
-    border-radius: 0 !important;
-    padding: 8px 12px !important;
-    border-left: none !important;
-    border-right: none !important;
-  }
-
-  /* ── thinking 展开按钮简化 ── */
-  .thinking-expand span {
-    display: none !important;
-  }
-  .thinking-expand {
-    padding: 4px 7px !important;
-    font-size: var(--fz-xs) !important;
-  }
 
   /* ── StatusBar 精简 ── */
   .status-bar {

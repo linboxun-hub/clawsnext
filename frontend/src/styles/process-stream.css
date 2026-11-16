@@ -1,0 +1,297 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   过程流（StatG 式行式过程流）—— 取代原「思考卡片」
+   视觉规格来源：StatG design_preview/index_animated.html 的 .ix-* / .think-* /
+   .tt-* 规则；类名改 ps-* 前缀（避免与 Nuphus 自身样式相撞），令牌直接用
+   Nuphus 语义层，因此暗色 / 浅色 / 清新三套主题自动跟随。
+   设计要点：没有图标、没有边框、没有底色块，全行只剩末尾一个 ›。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 过程流容器（消息流里的一个块级元素，内部纵向排列） */
+.ps-stream {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  max-width: min(820px, 86%);
+  margin: 2px 0 0;
+}
+
+/* ── 过程行 ───────────────────────────────────────────────────────────── */
+.ps-row {
+  display: flex;
+  flex-direction: column;
+}
+.ps-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 2px 8px;
+  margin: -2px -8px;
+  border-radius: 7px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--fg-4);
+  transition: color 0.18s, background 0.15s;
+}
+.ps-head:hover {
+  background: var(--wash);
+  color: var(--fg-3);
+}
+.ps-t {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.ps-chev {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  color: currentColor;
+  opacity: 0.78;
+  align-self: center;
+  margin-left: 2px;
+  transition: transform 0.2s ease;
+}
+.ps-chev path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ps-row.open .ps-chev,
+.ps-task.open .ps-chev {
+  transform: rotate(90deg);
+}
+
+/* 折叠区：grid 0fr → 1fr 的高度动画 */
+.ps-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.26s ease;
+  overflow: hidden;
+}
+.ps-row.open .ps-fold {
+  grid-template-rows: 1fr;
+}
+.ps-fold-in {
+  min-height: 0;
+  overflow: hidden;
+}
+.ps-fold-in > * {
+  margin: 4px 0 0 15px;
+}
+.ps-text {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--fg-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ps-call {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font: 12px/1.7 ui-monospace, Consolas, monospace;
+  color: var(--fg-3);
+}
+.ps-cname {
+  flex: none;
+}
+.ps-cargs {
+  color: var(--fg-4);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-cres {
+  margin-left: auto;
+  flex: none;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+.ps-call.bad .ps-cres {
+  color: var(--ember);
+}
+
+/* ── 任务行 ───────────────────────────────────────────────────────────── */
+.ps-task {
+  display: flex;
+  flex-direction: column;
+}
+.ps-task-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 2px 8px;
+  margin: -2px -8px;
+  border-radius: 7px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--fg-4);
+  transition: color 0.18s, background 0.15s;
+}
+.ps-task-head:hover {
+  background: var(--wash);
+  color: var(--fg-3);
+}
+.ps-task-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-task-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.26s ease;
+  overflow: hidden;
+}
+.ps-task.open .ps-task-fold {
+  grid-template-rows: 1fr;
+}
+.ps-task-fold-in {
+  min-height: 0;
+  overflow: hidden;
+}
+.ps-task-fold-in > * {
+  margin: 4px 0 0 15px;
+}
+.ps-task-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--fg-3);
+}
+.ps-task-item.failed {
+  color: var(--ember);
+}
+.ps-task-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-task-meta {
+  margin-left: auto;
+  flex: none;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 合计行（裸文字 + 顶部 1px 细线，不是卡片）──────────────────────────── */
+.ps-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  margin: 3px -8px 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--fg-4);
+  border-top: 1px solid var(--line-1);
+}
+.ps-total b {
+  color: var(--fg-3);
+  font-weight: 500;
+}
+.ps-total-txt {
+  min-width: 0;
+}
+.ps-total button {
+  margin-left: auto;
+  flex: none;
+  border: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-4);
+  font: inherit;
+  cursor: pointer;
+}
+.ps-total button:hover {
+  background: var(--wash);
+  color: var(--fg-2);
+}
+
+/* ── 常驻状态行（球只在这一行）────────────────────────────────────────── */
+.ps-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 8px;
+  margin: -2px -8px;
+  border-radius: 7px;
+  user-select: none;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--fg-3);
+}
+.ps-orb {
+  flex: none;
+  align-self: center;
+  display: block;
+}
+.ps-dots {
+  display: inline-flex;
+  gap: 5px;
+  padding: 0 1px;
+}
+.ps-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-4);
+  display: block;
+}
+.ps-status-time {
+  font-size: 12px;
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ps-status-sep {
+  color: var(--fg-5);
+  font-size: 12px;
+  line-height: 1;
+  flex: none;
+}
+.ps-status-label {
+  font-size: 13px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.ps-status-review {
+  margin-left: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-4);
+  font: inherit;
+  font-size: 12px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+.ps-status-review:hover {
+  color: var(--fg-2);
+  border-color: var(--line-3);
+}
+
+/* 过程行之间比默认行距紧一点：它们是一个整体，不是各自独立的消息 */
+.ps-row + .ps-row,
+.ps-row + .ps-task,
+.ps-task + .ps-row,
+.ps-row + .ps-total,
+.ps-total + .ps-status,
+.ps-row + .ps-status {
+  margin-top: -7px;
+}

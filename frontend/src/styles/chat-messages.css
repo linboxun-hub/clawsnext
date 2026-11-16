@@ -2,11 +2,12 @@
    chat-messages.css — Chat 域消息区样式（聚合 via chat.css）
 
    【导航】本文件按区块服务多个组件（历史聚合，未物理拆分）：
-   - L1-61     chat-area/chat-panel/chat-header/chat-messages（ChatPanel）
-   - L62-117   thinking-indicator + trace-progress（ThinkingIndicator/ExecutionTraceFloating）
-    - L118-280  tc-* / exec-* / trace-*（ExecutionTraceFloating 执行追踪）
-   - L282-355  mood-face/mood-*（MoodFace 情绪动画）
-   - L356+     status-memory-popover + term-hl/term-code（终端增强）
+   - chat-area/chat-panel/chat-header/chat-messages（ChatPanel）
+   - tc-* / exec-* / trace-*（ExecutionTraceFloating 执行追踪）
+   - mood-face/mood-*（MoodFace 情绪动画）
+   - status-memory-popover + term-hl/term-code（终端增强）
+   过程流（StatG 式行式过程流）已独立成 process-stream.css；
+   旧 thinking-indicator 卡片于 2026-11-16 下线，其样式一并移除。
    后续拆分需按选择器提取（类交错分布，勿按行区间切割）。
    ═══════════════════════════════════════════════════════════════ */
 
@@ -342,7 +343,8 @@
   margin-right: 0;
   margin-top: 20px;
   margin-bottom: 0;
-  border-radius: 14px 14px 0px;
+  /* 四角全圆角（2026-11-16：原 14px 14px 0px 的左下直角尾巴改为全圆，更圆润） */
+  border-radius: 18px;
   background: var(--msg-user-bg);
 }
 .message-row.assistant {
@@ -431,263 +433,10 @@
 .message-bubble.assistant .message-content {
   color: var(--spark-primary);
 }
-
-.thinking-indicator {
-  position: fixed;
-  bottom: 145px;
-  left: 50%;
-  transform: translate(-50%);
-  padding: 10px 12px;
-  background: var(--glass-bg-soft);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-secondary);
-  border-radius: 16px;
-  box-shadow: var(--thinking-shadow);
-  z-index: 40;
-  cursor: pointer;
-  transition: all 0.25s ease;
-  max-width: 480px;
-  width: -moz-max-content;
-  width: max-content;
-  min-width: 300px;
-  animation: thinkingSlideUp 0.25s ease-out;
-}
-@keyframes thinkingSlideUp {
-  0% {
-    opacity: 0;
-    transform: translate(-50%) translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%) translateY(0);
-  }
-}
-.thinking-indicator.completed {
-  box-shadow:
-    0 0 16px rgba(var(--success-rgb), 0.06),
-    var(--thinking-shadow);
-}
-.thinking-indicator.breathing {
-  animation:
-    breathingGlow 3s ease-in-out infinite,
-    thinkingSlideUp 0.25s ease-out;
-}
-
-/* ── mood 呼吸缩放（不同频率，保持居中） ── */
-.thinking-indicator.mood-thinking {
-  animation:
-    breathingGlow 3s ease-in-out infinite,
-    moodPulseThinking 2.4s ease-in-out infinite,
-    thinkingSlideUp 0.25s ease-out;
-}
-.thinking-indicator.mood-working {
-  animation:
-    breathingGlow 2.4s ease-in-out infinite,
-    moodPulseWorking 1.2s ease-in-out infinite,
-    thinkingSlideUp 0.25s ease-out;
-}
-.thinking-indicator.mood-success {
-  animation:
-    moodBounceIn 0.5s ease-out forwards,
-    breathingGlow 3s ease-in-out infinite 0.5s;
-}
-.thinking-indicator.mood-error {
-  animation:
-    moodShake 0.4s ease-in-out,
-    thinkingSlideUp 0.25s ease-out;
-}
-.thinking-indicator.mood-idle {
-  animation:
-    breathingGlow 4s ease-in-out infinite,
-    thinkingSlideUp 0.25s ease-out;
-}
-.thinking-indicator.mood-waiting {
-  animation:
-    breathingGlow 4s ease-in-out infinite,
-    moodPulseWaiting 3.6s ease-in-out infinite,
-    thinkingSlideUp 0.25s ease-out;
-}
-/* ── mood 呼吸缩放 keyframes（始终带 translate(-50%) 保持居中） ── */
-@keyframes moodPulseThinking {
-  0%,
-  100% {
-    transform: translate(-50%) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(-50%) scale(1.02);
-    opacity: 0.9;
-  }
-}
-@keyframes moodPulseWorking {
-  0%,
-  100% {
-    transform: translate(-50%) scale(1);
-  }
-  50% {
-    transform: translate(-50%) scale(1.025);
-  }
-}
-@keyframes moodPulseWaiting {
-  0%,
-  100% {
-    transform: translate(-50%) scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: translate(-50%) scale(1.015);
-    opacity: 1;
-  }
-}
-@keyframes moodBounceIn {
-  0% {
-    transform: translate(-50%) scale(0.85);
-    opacity: 0;
-  }
-  50% {
-    transform: translate(-50%) scale(1.04);
-  }
-  100% {
-    transform: translate(-50%) scale(1);
-    opacity: 1;
-  }
-}
-@keyframes moodShake {
-  0%,
-  100% {
-    transform: translate(-50%) translateX(0);
-  }
-  25% {
-    transform: translate(-50%) translateX(-4px);
-  }
-  75% {
-    transform: translate(-50%) translateX(4px);
-  }
-}
-.thinking-indicator-inner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-}
-/* ── Mood 头像区 ── */
-.thinking-mood-box {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-}
-/* ── Mood 头像固定默认色（2026-10-07 大王令：SVG 用默认色，不随主题变化）──
-   MoodFace 内部全部 stroke/fill="currentColor"，颜色由 .mood-face.* 的 color 决定。
-   此处限定 .thinking-mood-box 作用域覆写为固定色值（取默认/暗色主题的语义色）：
-   该组中等亮度，亮卡片与暗卡片底上均清晰可读；若取亮色主题套，
-   墨黑 #111 在深色 indicator 卡上不可见，故不取。
-   语义区分保留：idle/thinking/读写/检索/编码=蓝、working/waiting/analyzing=琥珀、
-   success=绿、error=红。全局 .mood-face.*（ChatPanel 等处）仍走主题色，不变。 */
-.thinking-mood-box .mood-face.idle,
-.thinking-mood-box .mood-face.thinking,
-.thinking-mood-box .mood-face.reading,
-.thinking-mood-box .mood-face.writing,
-.thinking-mood-box .mood-face.searching,
-.thinking-mood-box .mood-face.coding {
-  color: #3b82f6;
-}
-.thinking-mood-box .mood-face.working,
-.thinking-mood-box .mood-face.waiting,
-.thinking-mood-box .mood-face.analyzing {
-  color: #f59e0b;
-}
-.thinking-mood-box .mood-face.success {
-  color: #10b981;
-}
-.thinking-mood-box .mood-face.error {
-  color: #ef4444;
-}
-/* ── 中间内容 ── */
-.thinking-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.thinking-body-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.thinking-phase {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-.thinking-call-badge {
-  font-size: 10px;
-  font-family: var(--font-mono);
-  font-weight: 600;
-}
-/* 尾随窗口：最多 2 行，最新内容常驻可见。
-   仅供展示执行速度，不是内容阅读区——正文见消息气泡、thinking 全文见执行面板。
-   布局要点：
-   · 尾随靠纯 CSS（column + justify-content: flex-end），**不依赖任何 JS**：
-     内容溢出被顶部裁掉，最新行永远贴底可见，JS 失效也不会退化成"只显示头部"；
-   · flex: 0 0 auto —— 不做 grow/shrink，按内容定高（用 flex:1(basis 0%) 会在
-     auto 高的父列中塌成 0）；
-   · min-height: 0 —— 必须显式关掉 flex item 的自动最小高度（= 内容高度），
-     否则它会压过 max-height（clamp 顺序 max(min-height, min(max-height, size))），
-     导致窗口永不裁切、指示器无限变高。 */
-.thinking-text-wrap {
-  flex: 0 0 auto;
-  min-width: 0;
-  min-height: 0;
-  font-size: var(--fz-md);
-  line-height: 1.4;
-  max-height: 2.8em;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-.thinking-text {
-  /* 不参与收缩：保持自身完整高度供 ResizeObserver 测行数，裁剪交给 wrap */
-  flex-shrink: 0;
-  font-size: inherit;
-  line-height: inherit;
-  color: var(--spark-secondary);
-  word-break: break-word;
-  white-space: pre-wrap;
-}
-/* ── 换行脉冲：满一行即换行 → 一次毫秒级「按键按下再弹起」（仅换行触发，非逐字） ──
-   JS 只切 .keypress 状态类；类移除→重加可重启动画。
-   时长压到 70ms：必须明显短于常见换行间隔，否则连续换行时动画互相打断、看不出节奏。 */
-.thinking-indicator-inner.keypress {
-  animation: thinkingKeyPress 70ms ease-out;
-}
-@keyframes thinkingKeyPress {
-  0% {
-    transform: scale(1) translateY(0);
-  }
-  30% {
-    transform: scale(0.96) translateY(0.5px);
-  }
-  100% {
-    transform: scale(1) translateY(0);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .thinking-indicator-inner.keypress {
+  .execution-trace-center {
     animation: none;
   }
-}
-/* ── 右侧按钮 ── */
-.thinking-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
 }
 .execution-trace-overlay {
   position: fixed;

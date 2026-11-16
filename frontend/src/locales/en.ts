@@ -1844,12 +1844,28 @@ const en: Record<string, string> = {
   'thinking.recording': 'Recording',
   'thinking.workflow': 'Workflow',
   'thinking.retrying': 'Retrying',
-  'thinking.steps': '{0} steps',
   'thinking.toolCall': 'Calling {0}',
-  'thinking.completed': 'Reply done ...click to review',
   'thinking.inProgress': 'Thinking...',
   'thinking.viewDetails': 'View details',
   'thinking.close': 'Close',
+  // ── Process stream (StatG-style inline rows) ────────────────────────
+  // Replaces the old card's "{0} steps" / "Reply done ...click to review":
+  // process rows / task row / totals row / persistent status row each get
+  // their own line; only the last line hints at reviewing the trace.
+  'thinking.running': 'Thinking…',
+  'thinking.done': 'Thought',
+  'thinking.review': 'Review trace',
+  'thinking.tasksFinished': '{0} tasks finished',
+  'thinking.totalLabel': 'This task',
+  'thinking.batches': '{0} batches',
+  'thinking.calls': '{0} calls',
+  'thinking.failed': '{0} failed',
+  'thinking.commands': '{0} commands',
+  'thinking.reads': '{0} files read',
+  'thinking.files': '{0} files written',
+  'thinking.web': '{0} web',
+  'thinking.foldBatches': 'Hide batches',
+  'thinking.showBatches': 'Show batches',
 
   /* Shared by the chat-header gear (the app's single settings entry) and the
      SettingsCenter panel title / nav aria — keep the three wordings in sync */

@@ -123,6 +123,7 @@ import type { MoodState } from '../../ui/MoodFace'
 import '../../styles/chat.css'
 import { StatusBar } from '../layout/StatusBar'
 import { SecurityPrompt } from '../layout/SecurityPrompt'
+import { ProcessStream } from '../layout/ProcessStream'
 import { Button, IconButton } from '../../ui/Button'
 import MarkdownContent from './MarkdownContent'
 import { PreviewOverlay } from './PreviewOverlay'
@@ -387,6 +388,15 @@ export function ChatPanel({
   // 二者都取自 executionStage 同一个值，不再出现 `!canSwitch || locked` 式多源 OR。
   const isProcessing = executionStage === 'running'
   const backendLocked = executionStage !== 'idle'
+
+  // ── 过程流数据源（StatG 式行式过程流）──────────────────────────────
+  // timeline 是执行中内存态，回合结束会被清空 → 冻结最后一份，
+  // 保证过程行在回合结束后仍留在消息流里（StatG 同款语义）。
+  const processSnapshotRef = useRef<TimelineEntry[]>([])
+  useEffect(() => {
+    if (timeline && timeline.length) processSnapshotRef.current = timeline
+  }, [timeline])
+  const processTimeline = timeline && timeline.length ? timeline : processSnapshotRef.current
 
   // 当前正在执行的工具（大王 2026-10-22 定）：气泡执行态提示只跟随**这一条**——
   // 工具结束（成功或失败）立即消失，不等整轮结束。取 timeline 最后一条 running 的
@@ -2176,6 +2186,17 @@ export function ChatPanel({
 
                       return (
                         <React.Fragment key={`row-${msg.id}`}>
+                          {/* 过程流（StatG 式行式过程流）：过程行 / 任务行 / 合计行 /
+                              常驻状态行，落在消息流里、最终答复之前。 */}
+                          {isCurrentAgent && (
+                            <ProcessStream
+                              timeline={processTimeline}
+                              toolCallCount={turnMeta?.toolCalls}
+                              isThinking={isProcessing}
+                              completed={!isProcessing && processTimeline.length > 0}
+                              onExpand={() => onShowExecTrace?.(processTimeline)}
+                            />
+                          )}
                           <div
                             key={msg.id}
                             id={msg.role === 'user' ? `turn-anchor-${msg.id}` : undefined}

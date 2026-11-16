@@ -1750,12 +1750,27 @@ const zh: Record<string, string> = {
   'thinking.recording': '记录中',
   'thinking.workflow': '工作流',
   'thinking.retrying': '重试中',
-  'thinking.steps': '{0} 步',
   'thinking.toolCall': '正在调用 {0}',
-  'thinking.completed': '回复完成，点击回顾过程',
   'thinking.inProgress': '思考中...',
   'thinking.viewDetails': '查看执行详情',
   'thinking.close': '关闭',
+  // ── 过程流（StatG 式行式过程流）────────────────────────────────
+  // 取代旧卡片的「N 步 / 回复完成，点击回顾过程」两个键：
+  // 过程行 / 任务行 / 合计行 / 常驻状态行各自成行，末行才提示回顾。
+  'thinking.running': 'Thinking…',
+  'thinking.done': 'Thought',
+  'thinking.review': '回顾过程',
+  'thinking.tasksFinished': '{0} tasks finished',
+  'thinking.totalLabel': '本次任务',
+  'thinking.batches': '{0} 批',
+  'thinking.calls': '{0} 次调用',
+  'thinking.failed': '{0} 失败',
+  'thinking.commands': '{0} 命令',
+  'thinking.reads': '{0} 读文件',
+  'thinking.files': '{0} 写文件',
+  'thinking.web': '{0} 网页',
+  'thinking.foldBatches': '收起批次',
+  'thinking.showBatches': '展开批次',
 
   /* 全应用唯一设置入口（聊天头部齿轮）+ 设置中心面板标题 / 导航 aria 共用此 key：
      措辞统一为「控制面板」，三者必须一起变 */

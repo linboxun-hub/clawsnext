@@ -28,7 +28,7 @@ import AppContextMenu from '../ui/AppContextMenu'
 import { AppIsland } from '../ui/AppIsland'
 import { useIslandHostAnchor } from '../ui/islandChannel'
 import { ExecutionTraceFloating } from './layout/ExecutionTraceFloating'
-import { ThinkingIndicator } from './layout/ThinkingIndicator'
+import { RatingModal } from './layout/ExecutionTraceFloating'
 // ModalPage replaced by CompactModal
 import { CompactModal } from './layout/CompactModal'
 import {
@@ -698,21 +698,8 @@ export default function App() {
                 }
               }}
             />
-            <ThinkingIndicator
-              key={s.executionCounter}
-              step={s.dismissThinking ? '' : s.thinkingStep}
-              // 思考条呼吸与执行态同源（running）；收尾/空闲不再显示「执行中」
-              isThinking={s.executionStage === 'running'}
-              completed={s.completed}
-              dismissed={s.dismissThinking}
-              phase={s.execPhase}
-              timeline={s.timeline}
-              toolCallCount={s.turnMeta?.toolCalls}
-              mood={s.mood}
-              progress={s.progress}
-              onExpand={() => s.setShowExecTrace(true)}
-              onClose={() => s.setDismissThinking(true)}
-            />
+            {/* 过程流（StatG 式行式过程流）已移入消息流 —— 见 ChatPanel 内
+                messages.map 的 assistant 分支。此处不再挂浮层卡片。 */}
 
             {/* ── Desktop toolbar：右侧固定竖条，hover 显隐（无快捷键 / 无关闭）──
               必须挂在 .chat-area **内**：.chat-area 自身 z-index:1（components.css，
