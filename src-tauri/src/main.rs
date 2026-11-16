@@ -323,12 +323,13 @@ fn main() {
         }));
     }
 
-    // dev 沙箱：debug 构建默认不注册 updater —— 否则 dev 实例启动 5 秒后会自动向
-    // 官方源查版本，用户一旦点「安装」就会用官方安装包覆盖正式安装版。
-    // release 构建行为不变；也可用 NUPHUS_DISABLE_UPDATER=1 显式关闭。
+    // dev 沙箱：debug 构建、或编译期固化了沙箱后缀的变体（release 包），一律不注册
+    // updater —— 否则启动 5 秒后会自动向官方源查版本：debug 包会因版本号低于官方
+    // 而提示「可更新」，release 包一旦点「安装」就会用官方安装包覆盖正式安装版。
+    // 纯上游 release（无沙箱后缀）行为不变；也可用 NUPHUS_DISABLE_UPDATER=1 显式关闭。
     let updater_disabled = std::env::var("NUPHUS_DISABLE_UPDATER")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-        .unwrap_or(cfg!(debug_assertions));
+        .unwrap_or(cfg!(debug_assertions) || nuphus::utils::sandbox_suffix().is_some());
 
     let builder = builder.plugin(tauri_plugin_dialog::init());
     let builder = if updater_disabled {

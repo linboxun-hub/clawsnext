@@ -7,6 +7,28 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-16
+
+本地自建变体的首个版本（基线：上游 main HEAD `d926099`，含 v1.4.0 之后的 9 个上游提交）。
+
+### Added
+
+- **编译期沙箱隔离**：构建时设置 `NUPHUS_SANDBOX_SUFFIX` 后，data / config / runtime /
+  记忆 / generated 五套默认根目录整体改名，release 包脱离启动脚本也与正式安装版零交集。
+- **运行时路径覆盖**：`NUPHUS_APP_DATA_DIR`、`NUPHUS_DATA_DIR`、`NUPHUS_MEMORY_DIR`、
+  `NUPHUS_PLUGIN_DIR`、`NUPHUS_PLAN_DIR`、`NUPHUS_MODELS_DIR`、`NUPHUS_MOBILE_PORT`
+  可覆盖全部写入路径，调试时指向独立沙箱。
+
+### Changed
+
+- 身份隔离：`identifier` → `com.nuphus.dev`、`productName` → `Nuphus Dev`，可与正式安装版并存。
+- debug 构建默认不注册 updater，避免自动检查版本后用官方安装包覆盖正式安装版。
+- 移动服务端口贯穿后端与前端 vite 代理。
+
+### Fixed
+
+- 构建期不再向正式安装版的 `%APPDATA%\Nuphus\models` 同步模型文件。
+
 ## [1.4.0] - 2026-11-09
 
 ### Added

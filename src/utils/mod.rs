@@ -744,6 +744,48 @@ pub fn resolve_project_root() -> PathBuf {
     cwd
 }
 
+/// 沙箱后缀（**编译期固化**）——仅本地 release 变体启用。
+///
+/// 构建时设置 `NUPHUS_SANDBOX_SUFFIX=Dev`，五套默认根目录整体改名，正式安装版与
+/// 本变体从此不共用任何一个目录：
+///   %APPDATA%\Nuphus              → %APPDATA%\NuphusDev
+///   %APPDATA%\nuphus              → %APPDATA%\nuphusDev
+///   %APPDATA%\.nuphus             → %APPDATA%\.nuphusDev
+///   %HOME%\.nuphus\generated      → %HOME%\.nuphusDev\generated
+///   %LOCALAPPDATA%\nuphus\memory  → %LOCALAPPDATA%\nuphusDev\memory
+///
+/// 为什么用编译期而不是运行时环境变量：release 包要能脱离启动脚本双击运行，
+/// 而环境变量只在 `dev.ps1` 拉起的进程里有效，一缺就退回正式版的目录。
+/// 未设置（None）时全部回落上游原路径，逐字节不变。
+#[inline]
+pub fn sandbox_suffix() -> Option<&'static str> {
+    option_env!("NUPHUS_SANDBOX_SUFFIX").filter(|s| !s.trim().is_empty())
+}
+
+/// data 家族根目录名：`Nuphus`（正式版）/ `Nuphus{suffix}`（沙箱变体）。
+fn app_data_dir_name() -> String {
+    match sandbox_suffix() {
+        Some(s) => format!("Nuphus{s}"),
+        None => "Nuphus".to_string(),
+    }
+}
+
+/// config 家族根目录名：`nuphus`（正式版）/ `nuphus{suffix}`（沙箱变体）。
+fn config_dir_name() -> String {
+    match sandbox_suffix() {
+        Some(s) => format!("nuphus{s}"),
+        None => "nuphus".to_string(),
+    }
+}
+
+/// runtime 家族根目录名：`.nuphus`（正式版）/ `.nuphus{suffix}`（沙箱变体）。
+fn runtime_dir_name() -> String {
+    match sandbox_suffix() {
+        Some(s) => format!(".nuphus{s}"),
+        None => ".nuphus".to_string(),
+    }
+}
+
 /// Nuphus 用户数据目录——运行时数据（memory 快照、plan 文件等）的写入根目录。
 ///
 /// 优先级：
@@ -764,9 +806,9 @@ pub fn nuphus_data_dir() -> PathBuf {
         }
     }
     if let Some(data_dir) = dirs::data_dir() {
-        return data_dir.join(".nuphus");
+        return data_dir.join(runtime_dir_name());
     }
-    resolve_project_root().join(".nuphus")
+    resolve_project_root().join(runtime_dir_name())
 }
 
 /// 应用数据根（"data 家族"）—— models / browser_profile_v2 / dicts / stt / tools /
@@ -787,9 +829,10 @@ fn app_data_dir_from_env(env_value: Option<&str>) -> PathBuf {
             return PathBuf::from(dir);
         }
     }
+    let name = app_data_dir_name();
     dirs::data_dir()
-        .map(|d| d.join("Nuphus"))
-        .unwrap_or_else(|| PathBuf::from(".").join("Nuphus"))
+        .map(|d| d.join(&name))
+        .unwrap_or_else(|| PathBuf::from(".").join(&name))
 }
 
 /// 应用配置根（"config 家族"）—— providers.toml / relation.json /
@@ -812,9 +855,10 @@ fn config_dir_from_env(env_value: Option<&str>) -> PathBuf {
             return PathBuf::from(dir);
         }
     }
+    let name = config_dir_name();
     dirs::config_dir()
-        .map(|d| d.join("nuphus"))
-        .unwrap_or_else(|| PathBuf::from(".").join("nuphus"))
+        .map(|d| d.join(&name))
+        .unwrap_or_else(|| PathBuf::from(".").join(&name))
 }
 
 /// 生成产物目录—— `~/.nuphus/generated`（图片 / 音视频等生成工具落盘处）。
@@ -832,9 +876,10 @@ fn generated_dir_from_env(env_value: Option<&str>) -> PathBuf {
             return PathBuf::from(dir).join("generated");
         }
     }
+    let name = runtime_dir_name();
     dirs::home_dir()
-        .map(|home| home.join(".nuphus").join("generated"))
-        .unwrap_or_else(|| PathBuf::from(".").join(".nuphus").join("generated"))
+        .map(|home| home.join(&name).join("generated"))
+        .unwrap_or_else(|| PathBuf::from(".").join(&name).join("generated"))
 }
 
 /// 移动服务默认端口——与 `src-tauri/src/mobile_server.rs` 的 `DEFAULT_PORT`
@@ -898,10 +943,18 @@ struct PluginRootCandidate {
 fn resolve_plugin_root() -> PathBuf {
     let exe = std::env::current_exe().ok();
     let data_plugin_dir = nuphus_data_dir().join("plugin");
+    // 沙箱变体（编译期 NUPHUS_SANDBOX_SUFFIX）：不挂源码树 —— release 包不该依赖
+    // 构建机上的源码路径，plugin 落到用户数据目录，内嵌只读资产由 seed_plugin_assets 铺开。
+    let dev_checkout = dev_checkout_root();
+    let dev_root = if sandbox_suffix().is_some() {
+        None
+    } else {
+        dev_checkout.as_deref()
+    };
     let candidates = plugin_root_candidates(
         std::env::var("NUPHUS_PLUGIN_DIR").ok(),
         std::env::var("NUPHUS_WORKSPACE").ok(),
-        dev_checkout_root().as_deref(),
+        dev_root,
         exe.as_deref().and_then(Path::parent),
         &data_plugin_dir,
     );
