@@ -1871,10 +1871,16 @@ impl DesktopClient {
         if let Ok(dir) = std::env::var("NUPHUS_DATA_DIR") {
             return PathBuf::from(dir).join("dicts");
         }
-        dirs::data_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("Nuphus")
-            .join("dicts")
+        // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+        // 未设置时仍按 dirs::data_dir() 是否可用决定 . 兜底（缺省行为不变）。
+        let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+            .ok()
+            .is_some_and(|d| !d.trim().is_empty());
+        if sandbox_override || dirs::data_dir().is_some() {
+            crate::utils::nuphus_app_data_dir().join("dicts")
+        } else {
+            PathBuf::from(".").join("Nuphus").join("dicts")
+        }
     }
 }
 

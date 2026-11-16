@@ -6,10 +6,12 @@
 //! 递归 sum 是 IO 密集操作，而体积数字没有对应的用户动作（见运行时宪法：零扫描）。
 //!
 //! 条目的路径解析全部复用各功能已有的权威实现，本模块不重复推导：
-//! - `data`      → `nuphus_data_dir()` 同源的 `dirs::data_dir()/Nuphus`
-//!   （models / browser_profile_v2 / dicts / tools / nuphus.db / providers.toml）
-//! - `runtime`   → `nuphus::utils::nuphus_data_dir()`（annotations / memory / tasks / workflows）
-//! - `generated` → `dirs::home_dir()/.nuphus/generated`（`tools/builtin/generation.rs` 的产出目录）
+//! - `data`      → `nuphus::utils::nuphus_app_data_dir()`（models / browser_profile_v2 /
+//!   dicts / tools / dropped / nuphus.db；dev 沙箱可被 `NUPHUS_APP_DATA_DIR` 覆盖）
+//! - `runtime`   → `nuphus::utils::nuphus_data_dir()`（annotations / memory / tasks / workflows；
+//!   可被 `NUPHUS_DATA_DIR` 覆盖）
+//! - `generated` → `nuphus::utils::nuphus_generated_dir()`（`tools/builtin/generation.rs`
+//!   的产出目录；dev 沙箱可被 `NUPHUS_DATA_DIR` 覆盖）
 //! - `plugin`    → `nuphus::utils::plugin_root()`（skills / knowledge / workflows / apps）
 //! - `config`    → `get_config_path()` 所在目录（providers.toml 等配置文件的父目录）
 //!
@@ -37,15 +39,34 @@ pub struct DataDirEntry {
 const DATA_DIR_KEYS: [&str; 5] = ["data", "runtime", "generated", "plugin", "config"];
 
 /// 主数据目录：与 `dict_ocr` / `models::bootstrap` / `store::db` 的路径拼法同源
-/// （`dirs::data_dir()/{Nuphus|nuphus}`，Windows 大小写不敏感，实为同一目录）。
+/// （`dirs::data_dir()/Nuphus`；dev 沙箱可被 `NUPHUS_APP_DATA_DIR` 覆盖）。
 fn data_dir() -> Option<std::path::PathBuf> {
-    dirs::data_dir().map(|base| base.join("Nuphus"))
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+    // 未设置时仍按 dirs::data_dir() 是否可用决定 None（缺省行为不变）。
+    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if sandbox_override || dirs::data_dir().is_some() {
+        Some(nuphus::utils::nuphus_app_data_dir())
+    } else {
+        None
+    }
 }
 
 /// 生成产物目录：`~/.nuphus/generated`（`tools/builtin/generation.rs::generated_dir` 同源）。
 /// 这里不调用 `generated_dir()` —— 那个函数会 `create_dir_all`，列举页面不应有写副作用。
+/// dev 沙箱可被 `NUPHUS_DATA_DIR` 覆盖。
 fn generated_dir() -> Option<std::path::PathBuf> {
-    dirs::home_dir().map(|home| home.join(".nuphus").join("generated"))
+    // dev 沙箱：NUPHUS_DATA_DIR 非空时走权威生成目录解析器；
+    // 未设置时仍按 dirs::home_dir() 是否可用决定 None（缺省行为不变）。
+    let runtime_override = std::env::var("NUPHUS_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if runtime_override || dirs::home_dir().is_some() {
+        Some(nuphus::utils::nuphus_generated_dir())
+    } else {
+        None
+    }
 }
 
 /// 配置文件所在目录：`get_config_path()` 返回的是文件路径，取父目录。

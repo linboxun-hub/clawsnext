@@ -270,9 +270,9 @@ fn now_millis() -> i64 {
 
 impl Default for AppState {
     fn default() -> Self {
-        let config_dir = dirs::config_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("nuphus");
+        // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 config 家族解析器；
+        // 未设置时缺省 dirs::config_dir()/nuphus，行为不变。
+        let config_dir = nuphus::utils::nuphus_app_config_dir();
 
         // 启动时加载已持久化的身份关系配置（relation.json）：
         // 老用户升级后桌面端未发消息时，手机端首条指令经 relation_cache 也能拿到用户定义的称呼。

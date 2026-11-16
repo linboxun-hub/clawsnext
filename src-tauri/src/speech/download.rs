@@ -111,8 +111,18 @@ fn emit(app: &AppHandle, ev: DownloadEvent) {
 /// `engine::stt_dir_candidates()` (data_dir branch) so the engine finds the
 /// files without a restart of the path resolution logic.
 fn target_dir() -> Result<PathBuf, String> {
-    let data_dir = dirs::data_dir().ok_or_else(|| "cannot resolve user data dir".to_string())?;
-    Ok(data_dir.join("Nuphus").join("models").join("stt"))
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+    // 未设置时仍按 dirs::data_dir() 是否可用决定错误语义（缺省行为不变）。
+    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if sandbox_override || dirs::data_dir().is_some() {
+        Ok(nuphus::utils::nuphus_app_data_dir()
+            .join("models")
+            .join("stt"))
+    } else {
+        Err("cannot resolve user data dir".to_string())
+    }
 }
 
 /// One HTTP attempt: stream `url` to `path`, reporting progress.

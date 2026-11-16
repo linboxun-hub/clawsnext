@@ -69,8 +69,17 @@ fn db_path() -> &'static PathBuf {
     })
 }
 
-/// 默认数据库路径：~/.nuphus/nuphus.db
+/// 默认数据库路径：`dirs::data_dir()/nuphus/nuphus.db`（历史拼法）。
+///
+/// dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时走权威 data 家族解析器；
+/// 未设置时**保留原小写 `nuphus` 拼法**——Linux 上它与 `Nuphus` 是两个目录，
+/// 必须逐字节不变（正式安装版行为零变化）。
 fn default_db_path() -> PathBuf {
+    if let Ok(dir) = std::env::var("NUPHUS_APP_DATA_DIR") {
+        if !dir.trim().is_empty() {
+            return crate::utils::nuphus_app_data_dir().join("nuphus.db");
+        }
+    }
     dirs::data_dir()
         .map(|d| d.join("nuphus").join("nuphus.db"))
         .unwrap_or_else(|| PathBuf::from(".").join(".nuphus").join("nuphus.db"))

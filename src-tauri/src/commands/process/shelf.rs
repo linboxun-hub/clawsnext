@@ -30,11 +30,11 @@ use tauri::State;
 pub const SHELF_CAPACITY: usize = 10;
 
 /// 旧磁盘镜像目录（迁移用：扫描导入 SQLite；导入后文件保留不删）
+///
+/// dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 config 家族解析器；
+/// 未设置时缺省 dirs::config_dir()/nuphus，行为不变。
 fn mirror_dir() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("nuphus")
-        .join("sessions")
+    nuphus::utils::nuphus_app_config_dir().join("sessions")
 }
 
 /// 旧镜像文件包装（仅迁移解析用，新 IO 走 SQLite snapshot 列）
@@ -2630,10 +2630,19 @@ mod tests {
             println!("[probe] 未设置 NUPHUS_BACKFILL_PROBE_DB（数据库副本路径），跳过");
             return;
         };
-        if let (Ok(a), Some(Ok(b))) = (
-            std::fs::canonicalize(&copy),
-            dirs::data_dir().map(|d| std::fs::canonicalize(d.join("nuphus").join("nuphus.db"))),
-        ) {
+        // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时识别沙箱库为"真实库"；
+        // 未设置时保留原小写 nuphus 拼法（Linux 上与 Nuphus 是两个目录，缺省行为不变）。
+        let real_db = if std::env::var("NUPHUS_APP_DATA_DIR")
+            .ok()
+            .is_some_and(|d| !d.trim().is_empty())
+        {
+            Some(std::fs::canonicalize(
+                nuphus::utils::nuphus_app_data_dir().join("nuphus.db"),
+            ))
+        } else {
+            dirs::data_dir().map(|d| std::fs::canonicalize(d.join("nuphus").join("nuphus.db")))
+        };
+        if let (Ok(a), Some(Ok(b))) = (std::fs::canonicalize(&copy), real_db) {
             assert_ne!(a, b, "拒绝对真实库运行：请先复制副本再传副本路径");
         }
 

@@ -108,16 +108,23 @@ fn clamp_seq(ids: &[u32], mask: &[u32], max: usize) -> (Vec<u32>, Vec<u32>) {
 
 impl Embedder {
     fn model_dir() -> PathBuf {
-        std::env::var("NUPHUS_EMBED_MODEL_DIR")
-            .ok()
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                dirs::data_dir()
-                    .unwrap_or_else(|| PathBuf::from("."))
-                    .join("nuphus")
+        if let Ok(dir) = std::env::var("NUPHUS_EMBED_MODEL_DIR") {
+            return PathBuf::from(dir);
+        }
+        // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+        // 未设置时保留原小写 nuphus 拼法（Linux 上与 Nuphus 是两个目录，缺省行为不变）。
+        if let Ok(dir) = std::env::var("NUPHUS_APP_DATA_DIR") {
+            if !dir.trim().is_empty() {
+                return crate::utils::nuphus_app_data_dir()
                     .join("models")
-                    .join("bge-small-zh")
-            })
+                    .join("bge-small-zh");
+            }
+        }
+        dirs::data_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("nuphus")
+            .join("models")
+            .join("bge-small-zh")
     }
 
     fn download_model(

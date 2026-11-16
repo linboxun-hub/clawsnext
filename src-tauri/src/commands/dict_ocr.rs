@@ -6,13 +6,21 @@ fn dict_dir() -> PathBuf {
         .ok()
         .map(PathBuf::from)
         .unwrap_or_else(|| {
+            // NUPHUS_DATA_DIR 是既有覆盖，保留原语义
             let base = std::env::var("NUPHUS_DATA_DIR")
                 .ok()
                 .map(PathBuf::from)
                 .unwrap_or_else(|| {
-                    dirs::data_dir()
-                        .unwrap_or_else(|| PathBuf::from("."))
-                        .join("Nuphus")
+                    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+                    // 未设置时仍按 dirs::data_dir() 是否可用决定 . 兜底（缺省行为不变）。
+                    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+                        .ok()
+                        .is_some_and(|d| !d.trim().is_empty());
+                    if sandbox_override || dirs::data_dir().is_some() {
+                        nuphus::utils::nuphus_app_data_dir()
+                    } else {
+                        PathBuf::from(".").join("Nuphus")
+                    }
                 });
             base.join("dicts")
         })

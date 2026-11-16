@@ -39,10 +39,9 @@ pub struct RelayClientConfig {
 }
 
 fn config_path() -> std::path::PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("nuphus")
-        .join("relay_client.json")
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 config 家族解析器；
+    // 未设置时缺省 dirs::config_dir()/nuphus，行为不变。
+    nuphus::utils::nuphus_app_config_dir().join("relay_client.json")
 }
 
 // ── 官方中继配置 ──────────────────────────────────────────────────────
@@ -1374,8 +1373,13 @@ pub async fn handle_task<R: tauri::Runtime>(
 // http://<中继IP>:18081/ 即等于访问桌面 mobile_server——页面/API/WS 全通，
 // 恢复「手机 = 第二块屏」的完整体验（不再走单条 POST /task 消息通道）。
 
-/// 本地 mobile_server 地址（桌面 Nuphus 的移动端服务）
-const TUNNEL_LOCAL_ADDR: &str = "127.0.0.1:18772";
+/// 本地 mobile_server 地址（桌面 Nuphus 的移动端服务）。
+///
+/// dev 沙箱：`NUPHUS_MOBILE_PORT` 非空且合法时拼入该端口；
+/// 未设置时仍为 `127.0.0.1:18772`，正式安装版行为不变。
+fn tunnel_local_addr() -> String {
+    format!("127.0.0.1:{}", nuphus::utils::mobile_server_port())
+}
 
 /// 隧道帧协议（与 relay-server 对齐）
 #[derive(Serialize, Deserialize, Clone)]
@@ -1439,7 +1443,8 @@ pub async fn run_tunnel_loop(
                 cfg.url.trim_end_matches('/'),
                 cfg.device_id,
             );
-            let port = TUNNEL_LOCAL_ADDR.rsplit(':').next().unwrap_or("18772");
+            // dev 沙箱：端口取自 NUPHUS_MOBILE_PORT；未设置时缺省 18772。
+            let port = nuphus::utils::mobile_server_port();
             if let Some(ip) = local_lan_ip() {
                 url.push_str(&format!("&lan_url=http://{}:{}", ip, port));
             }
@@ -1623,7 +1628,9 @@ async fn spawn_local_tunnel(
 ) {
     use base64::Engine as _;
     let tunnel_id = tunnel_id.to_string();
-    match tokio::net::TcpStream::connect(TUNNEL_LOCAL_ADDR).await {
+    // dev 沙箱：连接地址按 NUPHUS_MOBILE_PORT 运行时解析。
+    let addr = tunnel_local_addr();
+    match tokio::net::TcpStream::connect(&addr).await {
         Ok(tcp) => {
             // TCP_NODELAY：本地回环转发禁用 Nagle，避免 HTTP 响应分块 40ms ACK 延迟累积
             let _ = tcp.set_nodelay(true);
@@ -1715,17 +1722,13 @@ async fn spawn_local_tunnel(
                 let _ = tcp_w.shutdown().await;
             });
 
-            tracing::info!(
-                "[Relay-Tunnel] 隧道 {} 已投递本地 {}",
-                tunnel_id,
-                TUNNEL_LOCAL_ADDR
-            );
+            tracing::info!("[Relay-Tunnel] 隧道 {} 已投递本地 {}", tunnel_id, addr);
         }
         Err(e) => {
             tracing::warn!(
                 "[Relay-Tunnel] 隧道 {} 本地连接失败（{} 未启动?）: {}",
                 tunnel_id,
-                TUNNEL_LOCAL_ADDR,
+                addr,
                 e
             );
             let err = serde_json::to_string(&TunnelFrame::Error {

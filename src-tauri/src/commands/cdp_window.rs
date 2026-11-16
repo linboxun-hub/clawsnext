@@ -35,13 +35,18 @@ fn should_navigate_default(
 /// 这里自己落一份可读的文件，排查问题时看 `%APPDATA%\Nuphus\cdp_window.log`。
 fn diag(line: &str) {
     use std::io::Write;
-    let path = std::env::var("APPDATA")
-        .map(|d| {
-            std::path::PathBuf::from(d)
-                .join("Nuphus")
-                .join("cdp_window.log")
-        })
-        .unwrap_or_else(|_| std::path::PathBuf::from("cdp_window.log"));
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时写入沙箱，避免污染正式安装版的
+    // %APPDATA%\Nuphus\cdp_window.log；未设置时保持原拼法不变。
+    let path = match std::env::var("NUPHUS_APP_DATA_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => std::path::PathBuf::from(dir).join("cdp_window.log"),
+        _ => std::env::var("APPDATA")
+            .map(|d| {
+                std::path::PathBuf::from(d)
+                    .join("Nuphus")
+                    .join("cdp_window.log")
+            })
+            .unwrap_or_else(|_| std::path::PathBuf::from("cdp_window.log")),
+    };
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)

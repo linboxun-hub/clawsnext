@@ -241,12 +241,17 @@ fn main() {
     }
 
     // Install panic hook to persist panic info to file (preserved even if terminal closes)
-    let panic_path = std::env::var("USERPROFILE")
-        .or_else(|_| std::env::var("HOME"))
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| std::path::PathBuf::from("."))
-        .join(".nuphus")
-        .join("panic.log");
+    // dev 沙箱：NUPHUS_DATA_DIR 非空时 panic 日志写入沙箱，避免覆盖正式安装版的
+    // %USERPROFILE%\.nuphus\panic.log；未设置时保持原拼法不变。
+    let panic_path = match std::env::var("NUPHUS_DATA_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => std::path::PathBuf::from(dir).join("panic.log"),
+        _ => std::env::var("USERPROFILE")
+            .or_else(|_| std::env::var("HOME"))
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::path::PathBuf::from("."))
+            .join(".nuphus")
+            .join("panic.log"),
+    };
     std::panic::set_hook(Box::new(move |info| {
         let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
             s.to_string()
@@ -318,9 +323,21 @@ fn main() {
         }));
     }
 
+    // dev 沙箱：debug 构建默认不注册 updater —— 否则 dev 实例启动 5 秒后会自动向
+    // 官方源查版本，用户一旦点「安装」就会用官方安装包覆盖正式安装版。
+    // release 构建行为不变；也可用 NUPHUS_DISABLE_UPDATER=1 显式关闭。
+    let updater_disabled = std::env::var("NUPHUS_DISABLE_UPDATER")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(cfg!(debug_assertions));
+
+    let builder = builder.plugin(tauri_plugin_dialog::init());
+    let builder = if updater_disabled {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    };
+
     let app = builder
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()

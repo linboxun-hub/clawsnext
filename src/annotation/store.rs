@@ -46,14 +46,20 @@ fn load_data_cached() -> AnnotationStoreData {
 
 fn store_path() -> &'static PathBuf {
     STORE_PATH.get_or_init(|| {
-        let path = dirs::data_dir()
-            .map(|d| d.join(".nuphus").join("annotations"))
-            .unwrap_or_else(|| {
-                let home = std::env::var("HOME")
-                    .or_else(|_| std::env::var("USERPROFILE"))
-                    .unwrap_or_else(|_| ".".to_string());
-                PathBuf::from(home).join(".nuphus").join("annotations")
-            });
+        // annotations 属于 runtime 家族（NUPHUS_DATA_DIR 可覆盖）；
+        // dev 沙箱未设置该变量时，dirs::data_dir() 可用则与原拼法一致，
+        // 不可用则保留原 HOME/USERPROFILE 兜底（缺省行为不变）。
+        let runtime_override = std::env::var("NUPHUS_DATA_DIR")
+            .ok()
+            .is_some_and(|d| !d.trim().is_empty());
+        let path = if runtime_override || dirs::data_dir().is_some() {
+            crate::utils::nuphus_data_dir().join("annotations")
+        } else {
+            let home = std::env::var("HOME")
+                .or_else(|_| std::env::var("USERPROFILE"))
+                .unwrap_or_else(|_| ".".to_string());
+            PathBuf::from(home).join(".nuphus").join("annotations")
+        };
         if let Err(e) = std::fs::create_dir_all(&path) {
             tracing::warn!("[AnnotationStore] failed to create dir: {}", e);
         }

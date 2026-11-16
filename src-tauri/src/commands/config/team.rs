@@ -457,11 +457,11 @@ fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
 // ────────────────────────────────────────────────────────────────────────────
 
 /// 应用图标库目录：%APPDATA%/nuphus/icons/
+///
+/// dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 config 家族解析器；
+/// 未设置时缺省 dirs::config_dir()/nuphus，行为不变。
 fn app_icons_dir() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("nuphus")
-        .join("icons")
+    nuphus::utils::nuphus_app_config_dir().join("icons")
 }
 
 /// icon 值是否为文件系统路径（对齐前端 isIconPath：盘符/UNC/带扩展名）

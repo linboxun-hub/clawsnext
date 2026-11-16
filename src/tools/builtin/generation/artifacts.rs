@@ -53,9 +53,17 @@ pub(super) fn classify_reqwest_error(e: &reqwest::Error) -> String {
 }
 
 /// 产出目录：~/.nuphus/generated/（自动创建）
+///
+/// dev 沙箱：`NUPHUS_DATA_DIR` 非空时走权威生成目录解析器；
+/// 未设置时仍按 `dirs::home_dir()` 是否可用决定错误语义（缺省行为不变）。
 pub(super) fn generated_dir() -> Result<PathBuf, GenError> {
-    let home = dirs::home_dir().ok_or_else(|| GenError::transport("无法定位用户主目录"))?;
-    let dir = home.join(".nuphus").join("generated");
+    let runtime_override = std::env::var("NUPHUS_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if !runtime_override && dirs::home_dir().is_none() {
+        return Err(GenError::transport("无法定位用户主目录"));
+    }
+    let dir = crate::utils::nuphus_generated_dir();
     std::fs::create_dir_all(&dir)
         .map_err(|e| GenError::transport(format!("创建产出目录失败 {}: {e}", dir.display())))?;
     Ok(dir)

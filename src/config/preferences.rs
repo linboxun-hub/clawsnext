@@ -325,6 +325,13 @@ impl UserPreferences {
     }
 
     fn path() -> PathBuf {
+        // dev 沙箱：NUPHUS_DATA_DIR 非空时写入沙箱，避免与正式安装版共用同一份
+        // preferences.json（改设置会互相干扰）；未设置时保持原拼法不变。
+        if let Ok(dir) = std::env::var("NUPHUS_DATA_DIR") {
+            if !dir.trim().is_empty() {
+                return std::path::PathBuf::from(dir).join("preferences.json");
+            }
+        }
         let home = std::env::var("HOME")
             .or_else(|_| std::env::var("USERPROFILE"))
             .unwrap_or_else(|_| ".".to_string());

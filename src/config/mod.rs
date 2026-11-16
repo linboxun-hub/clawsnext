@@ -113,9 +113,15 @@ pub fn config_search_paths() -> Vec<PathBuf> {
 
     // 4. AppData Roaming (Windows desktop)
     // providers.toml first — the canonical TOML config; config.toml is the JSON key file (plaintext).
-    if let Some(config_dir) = dirs::config_dir() {
-        paths.push(config_dir.join("nuphus").join("providers.toml"));
-        paths.push(config_dir.join("nuphus").join("config.toml"));
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 config 家族解析器；
+    // 未设置时仍按 dirs::config_dir() 是否可用决定是否追加（缺省行为不变）。
+    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if sandbox_override || dirs::config_dir().is_some() {
+        let config_dir = crate::utils::nuphus_app_config_dir();
+        paths.push(config_dir.join("providers.toml"));
+        paths.push(config_dir.join("config.toml"));
     }
 
     paths

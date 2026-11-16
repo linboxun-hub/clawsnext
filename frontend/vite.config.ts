@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+/** 移动服务端口：dev 实例用 NUPHUS_MOBILE_PORT 换端口（避免与正式安装版撞 18772），
+ *  未设置时保持上游默认 18772。 */
+const MOBILE_PORT = process.env.NUPHUS_MOBILE_PORT || '18772'
+
 export default defineConfig({
   plugins: [react()],
   base: './',
@@ -11,11 +15,11 @@ export default defineConfig({
     proxy: {
       '/api': 'http://127.0.0.1:9090',
       // 移动端开发期代理 → mobile_server（P1，默认端口 18772）
-      '/message': 'http://127.0.0.1:18772',
-      '/history': 'http://127.0.0.1:18772',
-      '/health': 'http://127.0.0.1:18772',
+      '/message': `http://127.0.0.1:${MOBILE_PORT}`,
+      '/history': `http://127.0.0.1:${MOBILE_PORT}`,
+      '/health': `http://127.0.0.1:${MOBILE_PORT}`,
       '/ws': {
-        target: 'ws://127.0.0.1:18772',
+        target: `ws://127.0.0.1:${MOBILE_PORT}`,
         ws: true,
       },
     },

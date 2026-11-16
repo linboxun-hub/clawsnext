@@ -157,9 +157,9 @@ pub struct VisionModelsStatus {
 }
 
 /// Write target for downloads (mirrors desktop-api's `models_dir_for_write`:
-/// `NUPHUS_MODELS_DIR` → `data_dir/Nuphus/models`), creating it if needed.
-/// Kept local so this module stays self-contained and the read path
-/// `nuphus::desktop::resolve_models_dir` hits the same dir.
+/// `NUPHUS_MODELS_DIR` → `NUPHUS_APP_DATA_DIR` > `data_dir/Nuphus/models`),
+/// creating it if needed. Kept local so this module stays self-contained and
+/// the read path `nuphus::desktop::resolve_models_dir` hits the same dir.
 fn models_dir_for_write() -> Result<PathBuf, String> {
     if let Ok(dir) = std::env::var("NUPHUS_MODELS_DIR") {
         let p = PathBuf::from(&dir);
@@ -167,9 +167,16 @@ fn models_dir_for_write() -> Result<PathBuf, String> {
             .map_err(|e| format!("创建模型目录失败 {}: {e}", p.display()))?;
         return Ok(p);
     }
-    let data_dir = dirs::data_dir()
-        .ok_or_else(|| "无法定位用户数据目录 (dirs::data_dir 返回 None)".to_string())?;
-    let p = data_dir.join("Nuphus").join("models");
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+    // 未设置时仍按 dirs::data_dir() 是否可用决定错误语义（缺省行为不变）。
+    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    let p = if sandbox_override || dirs::data_dir().is_some() {
+        nuphus::utils::nuphus_app_data_dir().join("models")
+    } else {
+        return Err("无法定位用户数据目录 (dirs::data_dir 返回 None)".to_string());
+    };
     std::fs::create_dir_all(&p).map_err(|e| format!("创建模型目录失败 {}: {e}", p.display()))?;
     Ok(p)
 }
@@ -179,7 +186,16 @@ fn models_dir_hint() -> Option<PathBuf> {
     if let Ok(dir) = std::env::var("NUPHUS_MODELS_DIR") {
         return Some(PathBuf::from(dir));
     }
-    dirs::data_dir().map(|d| d.join("Nuphus").join("models"))
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+    // 未设置时仍按 dirs::data_dir() 是否可用决定 None（缺省行为不变）。
+    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if sandbox_override || dirs::data_dir().is_some() {
+        Some(nuphus::utils::nuphus_app_data_dir().join("models"))
+    } else {
+        None
+    }
 }
 
 /// Bundled ("内置") vision-models directory shipped with the app: the

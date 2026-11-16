@@ -53,9 +53,12 @@ pub fn resolve_models_dir() -> Option<PathBuf> {
         }
     }
 
-    // 2. 用户数据目录
-    if let Some(data_dir) = dirs::data_dir() {
-        let p = data_dir.join("Nuphus").join("models");
+    // 2. 用户数据目录（dev 沙箱：NUPHUS_APP_DATA_DIR 覆盖；缺省 dirs::data_dir()/Nuphus/models）
+    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if sandbox_override || dirs::data_dir().is_some() {
+        let p = crate::utils::nuphus_app_data_dir().join("models");
         if p.exists() {
             tracing::debug!("[models] 从 data_dir 加载: {}", p.display());
             return Some(p);

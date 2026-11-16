@@ -769,6 +769,91 @@ pub fn nuphus_data_dir() -> PathBuf {
     resolve_project_root().join(".nuphus")
 }
 
+/// 应用数据根（"data 家族"）—— models / browser_profile_v2 / dicts / stt / tools /
+/// dropped / nuphus-mcp / nuphus.db 等功能数据的写入根。
+///
+/// 上游各处拼法为 `dirs::data_dir()/Nuphus`（Windows: `%APPDATA%\Nuphus`）。
+///
+/// dev 沙箱覆盖：`NUPHUS_APP_DATA_DIR` 非空时直接作为根目录，正式安装版
+/// （未设置该变量）行为与改动前完全一致。
+pub fn nuphus_app_data_dir() -> PathBuf {
+    app_data_dir_from_env(std::env::var("NUPHUS_APP_DATA_DIR").ok().as_deref())
+}
+
+/// data 家族根的纯解析逻辑（便于单测，不读进程环境）。
+fn app_data_dir_from_env(env_value: Option<&str>) -> PathBuf {
+    if let Some(dir) = env_value {
+        if !dir.trim().is_empty() {
+            return PathBuf::from(dir);
+        }
+    }
+    dirs::data_dir()
+        .map(|d| d.join("Nuphus"))
+        .unwrap_or_else(|| PathBuf::from(".").join("Nuphus"))
+}
+
+/// 应用配置根（"config 家族"）—— providers.toml / relation.json /
+/// tool_permissions.json / icons / relay_client.json / mobile_server.json /
+/// shelf 历史镜像等配置文件的写入根。
+///
+/// 上游拼法为 `dirs::config_dir()/nuphus`（Windows: `%APPDATA%\nuphus`）。
+/// `team.toml` 实际由 `plugin_root()` 解析，不归本解析器覆盖。
+///
+/// dev 沙箱覆盖：`NUPHUS_APP_DATA_DIR` 非空时直接作为根目录，正式安装版
+/// （未设置该变量）行为与改动前完全一致。
+pub fn nuphus_app_config_dir() -> PathBuf {
+    config_dir_from_env(std::env::var("NUPHUS_APP_DATA_DIR").ok().as_deref())
+}
+
+/// config 家族根的纯解析逻辑（便于单测，不读进程环境）。
+fn config_dir_from_env(env_value: Option<&str>) -> PathBuf {
+    if let Some(dir) = env_value {
+        if !dir.trim().is_empty() {
+            return PathBuf::from(dir);
+        }
+    }
+    dirs::config_dir()
+        .map(|d| d.join("nuphus"))
+        .unwrap_or_else(|| PathBuf::from(".").join("nuphus"))
+}
+
+/// 生成产物目录—— `~/.nuphus/generated`（图片 / 音视频等生成工具落盘处）。
+///
+/// dev 沙箱覆盖：`NUPHUS_DATA_DIR` 非空时取 `<NUPHUS_DATA_DIR>/generated`，
+/// 正式安装版（未设置该变量）行为与改动前完全一致。
+pub fn nuphus_generated_dir() -> PathBuf {
+    generated_dir_from_env(std::env::var("NUPHUS_DATA_DIR").ok().as_deref())
+}
+
+/// 生成产物目录的纯解析逻辑（便于单测，不读进程环境）。
+fn generated_dir_from_env(env_value: Option<&str>) -> PathBuf {
+    if let Some(dir) = env_value {
+        if !dir.trim().is_empty() {
+            return PathBuf::from(dir).join("generated");
+        }
+    }
+    dirs::home_dir()
+        .map(|home| home.join(".nuphus").join("generated"))
+        .unwrap_or_else(|| PathBuf::from(".").join(".nuphus").join("generated"))
+}
+
+/// 移动服务默认端口——与 `src-tauri/src/mobile_server.rs` 的 `DEFAULT_PORT`
+/// 对齐（core 不依赖 Tauri crate，故在此保留同一字面量）。
+pub const DEFAULT_MOBILE_SERVER_PORT: u16 = 18772;
+
+/// 移动服务端口——`NUPHUS_MOBILE_PORT` 非空且能解析为 `u16` 时采用，
+/// 非法值 / 未设置时回退 [`DEFAULT_MOBILE_SERVER_PORT`]（正式安装版行为不变）。
+pub fn mobile_server_port() -> u16 {
+    mobile_port_from_env(std::env::var("NUPHUS_MOBILE_PORT").ok().as_deref())
+}
+
+/// 移动端口的纯解析逻辑（便于单测，不读进程环境）。
+fn mobile_port_from_env(env_value: Option<&str>) -> u16 {
+    env_value
+        .and_then(|v| v.trim().parse::<u16>().ok())
+        .unwrap_or(DEFAULT_MOBILE_SERVER_PORT)
+}
+
 /// 构建这个二进制的源码树根目录——**仅供判断"是否跑在源码检出里"**。
 ///
 /// ⚠️ 不要拿它做运行时路径：发布版里它是 CI runner 的检出目录
@@ -2740,5 +2825,83 @@ mod tests {
             b"existing customization"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn app_data_dir_defaults_to_dirs_data_dir_nuphus() {
+        let expected = dirs::data_dir().expect("test env must provide dirs::data_dir");
+        assert_eq!(super::app_data_dir_from_env(None), expected.join("Nuphus"));
+    }
+
+    #[test]
+    fn app_config_dir_defaults_to_dirs_config_dir_nuphus() {
+        let expected = dirs::config_dir().expect("test env must provide dirs::config_dir");
+        assert_eq!(super::config_dir_from_env(None), expected.join("nuphus"));
+    }
+
+    #[test]
+    fn generated_dir_defaults_to_home_nuphus_generated() {
+        let expected = dirs::home_dir().expect("test env must provide dirs::home_dir");
+        assert_eq!(
+            super::generated_dir_from_env(None),
+            expected.join(".nuphus").join("generated")
+        );
+    }
+
+    #[test]
+    fn app_data_and_config_dirs_honor_sandbox_env() {
+        let sandbox = std::env::temp_dir().join("nuphus-resolver-sandbox-test");
+        let sandbox_str = sandbox.to_string_lossy();
+        assert_eq!(
+            super::app_data_dir_from_env(Some(sandbox_str.as_ref())),
+            sandbox
+        );
+        assert_eq!(
+            super::config_dir_from_env(Some(sandbox_str.as_ref())),
+            sandbox
+        );
+    }
+
+    #[test]
+    fn generated_dir_honors_runtime_env() {
+        let runtime = std::env::temp_dir().join("nuphus-resolver-runtime-test");
+        let runtime_str = runtime.to_string_lossy();
+        assert_eq!(
+            super::generated_dir_from_env(Some(runtime_str.as_ref())),
+            runtime.join("generated")
+        );
+    }
+
+    #[test]
+    fn whitespace_only_env_values_are_ignored() {
+        let data = dirs::data_dir().expect("data_dir");
+        let config = dirs::config_dir().expect("config_dir");
+        let home = dirs::home_dir().expect("home_dir");
+        assert_eq!(
+            super::app_data_dir_from_env(Some("   ")),
+            data.join("Nuphus")
+        );
+        assert_eq!(
+            super::config_dir_from_env(Some("\t")),
+            config.join("nuphus")
+        );
+        assert_eq!(
+            super::generated_dir_from_env(Some("  ")),
+            home.join(".nuphus").join("generated")
+        );
+    }
+
+    #[test]
+    fn mobile_server_port_defaults_and_overrides() {
+        assert_eq!(
+            super::mobile_port_from_env(None),
+            super::DEFAULT_MOBILE_SERVER_PORT
+        );
+        assert_eq!(super::mobile_port_from_env(Some("18782")), 18782);
+        assert_eq!(
+            super::mobile_port_from_env(Some("not-a-port")),
+            super::DEFAULT_MOBILE_SERVER_PORT
+        );
+        assert_eq!(super::mobile_port_from_env(Some(" 0 ")), 0);
     }
 }

@@ -176,9 +176,21 @@ fn expand_env_vars(path: &str) -> String {
 }
 
 /// Get the Nuphus browser Profile directory
+///
+/// dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时取 `<...>/browser_profile_v2`；
+/// 未设置时保持原 `dirs::data_dir()/Nuphus/browser_profile_v2`（缺省行为不变）。
+/// 本 crate 不依赖 nuphus core（core 反向依赖本 crate），故在此本地复刻解析逻辑。
 pub fn get_profile_dir() -> PathBuf {
-    let base = dirs::data_dir().unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    base.join("Nuphus").join("browser_profile_v2")
+    let base = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .filter(|d| !d.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            dirs::data_dir()
+                .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
+                .join("Nuphus")
+        });
+    base.join("browser_profile_v2")
 }
 
 /// Ensure the Profile directory exists

@@ -53,8 +53,17 @@ fn stt_dir_candidates() -> Vec<PathBuf> {
     if let Ok(dir) = std::env::var("NUPHUS_STT_MODELS_DIR") {
         v.push(PathBuf::from(dir));
     }
-    if let Some(data_dir) = dirs::data_dir() {
-        v.push(data_dir.join("Nuphus").join("models").join("stt"));
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
+    // 未设置时仍按 dirs::data_dir() 是否可用决定是否追加（缺省行为不变）。
+    let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+        .ok()
+        .is_some_and(|d| !d.trim().is_empty());
+    if sandbox_override || dirs::data_dir().is_some() {
+        v.push(
+            nuphus::utils::nuphus_app_data_dir()
+                .join("models")
+                .join("stt"),
+        );
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(p) = exe.parent() {
@@ -398,10 +407,18 @@ mod tests {
     #[test]
     #[ignore]
     fn stt_degrade_missing_model_dir() {
-        let Some(data_dir) = dirs::data_dir() else {
+        // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时针对沙箱目录降级；
+        // 未设置时缺省 dirs::data_dir()/Nuphus/models/stt（缺省行为不变）。
+        let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
+            .ok()
+            .is_some_and(|d| !d.trim().is_empty());
+        let stt = if sandbox_override || dirs::data_dir().is_some() {
+            nuphus::utils::nuphus_app_data_dir()
+                .join("models")
+                .join("stt")
+        } else {
             return;
         };
-        let stt = data_dir.join("Nuphus").join("models").join("stt");
         if !stt.is_dir() {
             eprintln!(
                 "[stt_degrade] {} not present, nothing to test",

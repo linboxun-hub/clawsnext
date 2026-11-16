@@ -36,6 +36,9 @@ use nuphus::agent::events::{EventEmitter, NuphusEvent};
 /// 默认端口（避开 handoff 门铃 18771）
 pub const DEFAULT_PORT: u16 = 18772;
 
+// 本地默认端口必须与 core 解析器的兜底值一致，防止两处字面量漂移。
+const _: () = assert!(DEFAULT_PORT == nuphus::utils::DEFAULT_MOBILE_SERVER_PORT);
+
 /// WS broadcast channel 容量（满时慢客户端 lagged 丢帧，不阻塞桌面事件路径）
 const WS_BROADCAST_CAPACITY: usize = 256;
 
@@ -101,7 +104,9 @@ impl Default for MobileServerConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            port: DEFAULT_PORT,
+            // dev 沙箱：NUPHUS_MOBILE_PORT 非空且合法时覆盖；
+            // 非法 / 未设置回退 DEFAULT_PORT（正式安装版行为不变）。
+            port: nuphus::utils::mobile_server_port(),
             token: String::new(),
             password_hash: String::new(),
         }
@@ -109,10 +114,9 @@ impl Default for MobileServerConfig {
 }
 
 fn config_path() -> std::path::PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("nuphus")
-        .join("mobile_server.json")
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 config 家族解析器；
+    // 未设置时缺省 dirs::config_dir()/nuphus，行为不变。
+    nuphus::utils::nuphus_app_config_dir().join("mobile_server.json")
 }
 
 /// 剥离 UTF-8 BOM：外部编辑器（记事本等）保存配置常带 BOM，

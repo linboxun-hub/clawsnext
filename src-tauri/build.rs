@@ -886,12 +886,17 @@ fn sync_models_to_data_dir() {
         .join("desktop")
         .join("models");
 
-    let data_dir = match std::env::var("APPDATA") {
-        Ok(d) => std::path::PathBuf::from(d).join("Nuphus").join("models"),
-        Err(_) => {
-            println!("cargo:warning=无法获取 APPDATA，跳过模型同步");
-            return;
-        }
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时同步到 <沙箱>/models，避免构建污染正式安装版；
+    // 未设置时保持原 APPDATA/Nuphus/models 行为（缺省不变）。
+    let data_dir = match std::env::var("NUPHUS_APP_DATA_DIR") {
+        Ok(d) if !d.trim().is_empty() => std::path::PathBuf::from(d).join("models"),
+        _ => match std::env::var("APPDATA") {
+            Ok(d) => std::path::PathBuf::from(d).join("Nuphus").join("models"),
+            Err(_) => {
+                println!("cargo:warning=无法获取 APPDATA，跳过模型同步");
+                return;
+            }
+        },
     };
 
     // 检查源目录
