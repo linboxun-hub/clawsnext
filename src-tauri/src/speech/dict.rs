@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 /// Canonical dictionary entries — first form is the replacement casing.
 /// Keep aligned with tools/stt-proto/eval_live.py TECH list for regression parity.
 const DEFAULT_DICT: &[&str] = &[
-    // Nuphus domain verbs / nouns (prototype evidence: report-live.md §2)
+    // ClawsNext domain verbs / nouns (prototype evidence: report-live.md §2)
     "dispatch",
     "commit",
     "build",
@@ -30,7 +30,7 @@ const DEFAULT_DICT: &[&str] = &[
     "sherpa-onnx",
     "sherpa",
     "onnx",
-    "nuphus",
+    "clawsnext",
     // Extended closed vocab (~50 total): agent / dev-tooling terms
     "agent",
     "subagent",

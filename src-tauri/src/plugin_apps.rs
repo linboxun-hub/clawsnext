@@ -444,7 +444,7 @@ pub async fn plugin_market_install(
         return Err(format!("下载插件包失败: HTTP {}", resp.status()));
     }
     let tmp = std::env::temp_dir().join(format!(
-        "nuphus-market-{}.nuph",
+        "clawsnext-market-{}.nuph",
         uuid::Uuid::new_v4().simple()
     ));
     let result: Result<PluginManifest, String> = async {
