@@ -2742,7 +2742,7 @@ impl BrowserClient {
             .execute(
                 EvaluateParams::builder()
                     .expression(expression)
-                    .context_id(world.result.execution_context_id.clone())
+                    .context_id(world.result.execution_context_id)
                     .return_by_value(true)
                     .await_promise(true)
                     .build()
@@ -2802,7 +2802,7 @@ impl BrowserClient {
             .execute(
                 EvaluateParams::builder()
                     .expression(expression)
-                    .context_id(world.result.execution_context_id.clone())
+                    .context_id(world.result.execution_context_id)
                     .return_by_value(false)
                     .build()
                     .map_err(BrowserError::Execution)?,

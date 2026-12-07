@@ -388,7 +388,7 @@ pub fn rail_terminal_kill(id: String) -> Result<(), String> {
 }
 
 /// 当前会话数（诊断用：测试与「终端占着不放」的排查）。
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rail_terminal_session_count() -> usize {
     lock_sessions().len()
 }

@@ -2421,8 +2421,8 @@ mod tests {
         );
         assert_eq!(
             nuphus::utils::derive_project_tag_from_dir("E:\\NUS\\ClawsNext").as_deref(),
-            Some("ClawsNext-9102132f"),
-            "真实库 tag ClawsNext-9102132f ⇒ E:\\NUS\\ClawsNext（Windows 派生）"
+            Some("ClawsNext-3752fb3f"),
+            "真实库 tag ClawsNext-3752fb3f ⇒ E:\\NUS\\ClawsNext（Windows 派生）"
         );
     }
 
@@ -2530,7 +2530,7 @@ mod tests {
 
         // 候选目录为空 → 直接短路，不查询、不 panic
         let conn2 = backfill_conn();
-        insert_meta(&conn2, "s1", "ClawsNext-9102132f", None);
+        insert_meta(&conn2, "s1", "ClawsNext-3752fb3f", None);
         assert_eq!(
             nuphus::store::session::backfill_session_project_paths_with_conn(&conn2, &[]).unwrap(),
             0

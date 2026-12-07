@@ -129,13 +129,17 @@ struct StataDoneEvent {
 /// 探测是便利功能，猜错不如不猜（前端照样显示路径）。
 fn parse_flavor_version(exe: &str) -> (String, String) {
     let lower = exe.to_lowercase();
-    let flavor = if lower.contains("statamp") {
+    let compact: String = lower
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    let flavor = if compact.contains("statamp") {
         "MP"
-    } else if lower.contains("statase") {
+    } else if compact.contains("statase") {
         "SE"
-    } else if lower.contains("statabe") {
+    } else if compact.contains("statabe") {
         "BE"
-    } else if lower.contains("stataic") {
+    } else if compact.contains("stataic") {
         "IC"
     } else {
         "未知"
@@ -726,7 +730,7 @@ pub fn stata_config_set(cfg: StataConfig) -> Result<(), String> {
 }
 
 /// 当前 run 数（面板挂载时探测用：>0 显示「运行中」徽标）。
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stata_run_count() -> usize {
     lock_runs().len()
 }

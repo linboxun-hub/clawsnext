@@ -63,7 +63,7 @@ fn spawn_clawsherdr(embedded: bool) -> Result<Child, String> {
         .map_err(|error| format!("启动 ClawsHerdr 失败：{error}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn launch_clawsherdr() -> Result<(), String> {
     spawn_clawsherdr(false).map(|_| ())
 }
@@ -344,7 +344,7 @@ mod windows_embed {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn embed_clawsherdr(app: AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -357,7 +357,7 @@ pub fn embed_clawsherdr(app: AppHandle) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn close_clawsherdr(state: State<'_, ClawsHerdrEmbedState>) -> Result<(), String> {
     #[cfg(windows)]
     {
