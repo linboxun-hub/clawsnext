@@ -962,12 +962,12 @@ mod tests {
 
     /// ② platform: online video with subtitles → source=platform, fast.
     /// URL is supplied via env to avoid hardcoding a rotting link:
-    ///   set NUPHUS_VIDEO_TEST_URL=https://...
+    ///   set the video test URL environment variable to https://...
     #[test]
     #[ignore]
     fn url_platform_subtitles() {
         let Ok(url) = std::env::var("NUPHUS_VIDEO_TEST_URL") else {
-            eprintln!("[verify] NUPHUS_VIDEO_TEST_URL not set, skipping");
+            eprintln!("[verify] video test URL environment variable not set, skipping");
             return;
         };
         let t0 = std::time::Instant::now();

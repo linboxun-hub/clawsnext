@@ -602,7 +602,7 @@ pub fn ensure_vision_models_blocking(app: &AppHandle) -> Result<(), String> {
     // 诊断：目录视图一行汇总——排障「为何要下载 / 为何误报后台下载」的关键证据
     //（splash 判定只看 data_dir；bundled 是随应用分发的 desktop/models）。
     if let Ok(env_dir) = std::env::var("NUPHUS_MODELS_DIR") {
-        tracing::warn!("[vision-dl] NUPHUS_MODELS_DIR 覆盖生效: {env_dir}");
+        tracing::warn!("[vision-dl] 模型目录环境变量覆盖生效: {env_dir}");
     }
     tracing::info!(
         "[vision-dl] scan: dir={:?} ocr={} yolo={} missing={:?} bundled={:?}",

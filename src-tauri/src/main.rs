@@ -963,8 +963,7 @@ commands::set_raise_on_done,
                         }
                         Err(e) => {
                             tracing::error!(
-                                "WorkflowEngine init 失败: {} (plugin root: {} — 可用 NUPHUS_WORKSPACE / \
-                                 NUPHUS_PLUGIN_DIR 覆盖)",
+                                "WorkflowEngine init 失败: {} (plugin root: {} — 可用工作区或插件目录环境变量覆盖)",
                                 e,
                                 nuphus::utils::plugin_root().display()
                             );

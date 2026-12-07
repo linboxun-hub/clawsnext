@@ -38,22 +38,24 @@ use std::path::PathBuf;
 /// 解析模型目录 — paddle_ocr 的入口（yolo 已收编至 desktop-api，用其自身 vision::models::resolve_models_dir）
 ///
 /// 优先级：
-/// 1. 环境变量 NUPHUS_MODELS_DIR
-/// 2. 用户数据目录 (data_dir/Nuphus/models/)
+/// 1. 环境变量 CLAWSNEXT_MODELS_DIR（兼容旧环境变量）
+/// 2. 用户数据目录 (data_dir/ClawsNext/models/)
 /// 3. exe 相对路径候选
 /// 4. cwd 相对路径候选（开发/测试环境）
 /// 5. CARGO_MANIFEST_DIR 开发路径
 pub fn resolve_models_dir() -> Option<PathBuf> {
-    // 1. 环境变量 NUPHUS_MODELS_DIR
-    if let Ok(dir) = std::env::var("NUPHUS_MODELS_DIR") {
+    // 1. 环境变量 CLAWSNEXT_MODELS_DIR（兼容旧环境变量）
+    if let Ok(dir) =
+        std::env::var("CLAWSNEXT_MODELS_DIR").or_else(|_| std::env::var("NUPHUS_MODELS_DIR"))
+    {
         let p = PathBuf::from(&dir);
         if p.exists() {
-            tracing::debug!("[models] 从 NUPHUS_MODELS_DIR 加载: {}", p.display());
+            tracing::debug!("[models] 从模型目录环境变量加载: {}", p.display());
             return Some(p);
         }
     }
 
-    // 2. 用户数据目录（dev 沙箱：NUPHUS_APP_DATA_DIR 覆盖；缺省 dirs::data_dir()/Nuphus/models）
+    // 2. 用户数据目录（dev 沙箱覆盖；缺省 dirs::data_dir()/ClawsNext/models）
     let sandbox_override = std::env::var("NUPHUS_APP_DATA_DIR")
         .ok()
         .is_some_and(|d| !d.trim().is_empty());

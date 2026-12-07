@@ -20,12 +20,12 @@ pub struct MemoryConfig {
 }
 
 impl MemoryConfig {
-    /// Initialize from `NUPHUS_MEMORY_DIR` env var, fallback to `dirs::data_local_dir()/nuphus/memory`
+    /// Initialize from the memory directory env override, fallback to `dirs::data_local_dir()/clawsnext/memory`
     pub fn from_env() -> Self {
         let base_path = match std::env::var("NUPHUS_MEMORY_DIR") {
             Ok(dir) => {
                 let p = PathBuf::from(dir);
-                tracing::info!("[MemoryConfig] using NUPHUS_MEMORY_DIR={}", p.display());
+                tracing::info!("[MemoryConfig] using memory dir override={}", p.display());
                 p
             }
             Err(_) => {

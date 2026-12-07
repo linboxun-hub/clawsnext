@@ -62,16 +62,16 @@ pub const PADDLE_OCR_FILES: [&str; 3] = [PADDLE_DET_MODEL, PADDLE_REC_MODEL, PAD
 
 /// 解析已存在的模型目录（只读，不创建）。
 pub fn resolve_models_dir() -> Option<PathBuf> {
-    // 1. 环境变量 NUPHUS_MODELS_DIR
+    // 1. 环境变量 CLAWSNEXT_MODELS_DIR（兼容旧环境变量）
     if let Some(dir) = env_path("CLAWSNEXT_MODELS_DIR", "NUPHUS_MODELS_DIR") {
         let p = PathBuf::from(&dir);
         if p.exists() {
-            tracing::debug!("[models] 从 CLAWSNEXT_MODELS_DIR 加载: {}", p.display());
+            tracing::debug!("[models] 从模型目录环境变量加载: {}", p.display());
             return Some(p);
         }
     }
 
-    // 2. 用户数据目录（dev 沙箱：NUPHUS_APP_DATA_DIR 覆盖；缺省 dirs::data_dir()/ClawsNext/models）
+    // 2. 用户数据目录（dev 沙箱覆盖；缺省 dirs::data_dir()/ClawsNext/models）
     if let Some(p) = app_data_dir().map(|d| d.join("models")) {
         if p.exists() {
             tracing::debug!("[models] 从 data_dir 加载: {}", p.display());

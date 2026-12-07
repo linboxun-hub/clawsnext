@@ -481,7 +481,8 @@ impl PaddleOcr {
     /// 获取模型目录 — 委托给公共 resolve_models_dir()
     fn models_dir() -> Result<PathBuf, String> {
         resolve_models_dir().ok_or_else(|| {
-            "未找到模型目录，请设置 NUPHUS_MODELS_DIR 环境变量或确保模型文件在正确位置".to_string()
+            "未找到模型目录，请设置 CLAWSNEXT_MODELS_DIR 环境变量或确保模型文件在正确位置"
+                .to_string()
         })
     }
 }

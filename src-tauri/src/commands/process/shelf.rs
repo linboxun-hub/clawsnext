@@ -2627,7 +2627,7 @@ mod tests {
             .ok()
             .filter(|p| !p.trim().is_empty())
         else {
-            println!("[probe] 未设置 NUPHUS_BACKFILL_PROBE_DB（数据库副本路径），跳过");
+            println!("[probe] 未设置数据库副本路径环境变量，跳过");
             return;
         };
         // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时识别沙箱库为"真实库"；

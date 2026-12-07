@@ -21,7 +21,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::commands::toolbar::STARTUP_FINISHED;
 
-/// 默认静默阈值（秒）。`NUPHUS_STARTUP_TIMEOUT_SECS` 可覆盖，0 = 禁用看门狗。
+/// 默认静默阈值（秒）。启动超时环境变量可覆盖，0 = 禁用看门狗。
 /// 45s 的取舍：正常启动（含首次模型下载）全程有进度事件，够不到这个数；
 /// 而卡死时用户等待时间也可接受。
 pub const DEFAULT_TIMEOUT_SECS: u64 = 45;
@@ -41,7 +41,7 @@ fn parse_timeout(raw: Option<&str>) -> u64 {
 pub fn spawn(app: AppHandle) {
     let timeout_secs = parse_timeout(std::env::var("NUPHUS_STARTUP_TIMEOUT_SECS").ok().as_deref());
     if timeout_secs == 0 {
-        tracing::info!("[StartupGuard] 看门狗已禁用（NUPHUS_STARTUP_TIMEOUT_SECS=0）");
+        tracing::info!("[StartupGuard] 看门狗已禁用（超时环境变量=0）");
         return;
     }
     crate::splash::mark_activity();
