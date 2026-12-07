@@ -218,7 +218,8 @@ const en: Record<string, string> = {
   'preview.externalCopied': 'Copied',
   'preview.externalPathCopied': 'File path copied to clipboard',
   'preview.fileInfoTitle': 'File information',
-  'preview.fileInfoLead': 'Inline content preview is unavailable for this type. View its details or locate it from Agent.',
+  'preview.fileInfoLead':
+    'Inline content preview is unavailable for this type. View its details or locate it from Agent.',
   'preview.fileInfoType': 'Type',
   'preview.fileInfoSize': 'Size',
   'preview.fileInfoModified': 'Modified',
@@ -340,7 +341,8 @@ const en: Record<string, string> = {
   // ── Sidekick (ephemeral panel) ──
   'sideChat.title': 'Sidekick',
   'sideChat.railName': 'Side Chat',
-  'sideChat.railEmptyHint': 'A second thread beside the main one: no persistence, no memory, not in Leader context.',
+  'sideChat.railEmptyHint':
+    'A second thread beside the main one: no persistence, no memory, not in Leader context.',
   'sideChat.railStart': 'Start',
   'sideChat.close': 'Close sidekick',
   // Tool row status: text instead of ✓/✗, paired with ms duration
@@ -725,7 +727,8 @@ const en: Record<string, string> = {
   'app.update': 'Version & Updates',
   'update.current': 'Current version',
   'update.unconfigured': 'No update source configured',
-  'update.unconfiguredHint': 'ClawsNext ships no update server, so it never checks for updates on its own. Enter your own update manifest URL to enable it.',
+  'update.unconfiguredHint':
+    'ClawsNext ships no update server, so it never checks for updates on its own. Enter your own update manifest URL to enable it.',
   'update.sourceTitle': 'Update source',
   'update.endpointLabel': 'Update manifest URL',
   'update.endpointPlaceholder': 'https://example.com/latest.json',
@@ -1033,13 +1036,13 @@ const en: Record<string, string> = {
     "Configure ClawsNext's website and GitHub repository here; unset entries stay hidden so nothing points at unrelated sites.",
   'github.websiteEntry': 'Official website {0}',
   'github.repoEntry': 'Open the repository {0}',
-    'github.linksConfigure': 'Configure website & repository',
-    'github.linksCancel': 'Collapse',
-    'github.websiteLabel': 'Website',
-    'github.repoLabel': 'GitHub repository',
-    'github.websitePlaceholder': 'https://clawsnext.dev',
-    'github.repoPlaceholder': 'owner/repo',
-    'github.linksSave': 'Save',
+  'github.linksConfigure': 'Configure website & repository',
+  'github.linksCancel': 'Collapse',
+  'github.websiteLabel': 'Website',
+  'github.repoLabel': 'GitHub repository',
+  'github.websitePlaceholder': 'https://clawsnext.dev',
+  'github.repoPlaceholder': 'owner/repo',
+  'github.linksSave': 'Save',
   'github.authorWechat': 'Author WeChat: {0}',
 
   'plugins.listTitle': 'Plugin Marketplace',
@@ -2485,7 +2488,8 @@ const en: Record<string, string> = {
   'browser.envTitle': 'Browser Execution Environment',
   'browser.envDesc': 'Choose which browser the Agent drives for browser operations',
   'browser.captchaTitle': 'CAPTCHA Automation',
-  'browser.captchaDesc': 'Automatically detect and solve CAPTCHA challenges after browser navigation or clicks; use only on sites you own or are authorized to automate',
+  'browser.captchaDesc':
+    'Automatically detect and solve CAPTCHA challenges after browser navigation or clicks; use only on sites you own or are authorized to automate',
   'browser.captchaEnable': 'Enable CAPTCHA automation',
   'browser.captchaProvider': 'Solver backend',
   'browser.captchaProviderLocal': 'Local OCR + vision model',
@@ -2883,7 +2887,8 @@ const en: Record<string, string> = {
   'rail.hintChanges': 'Workspace changes: click one to see its diff',
   'rail.hintCommit': 'Pick files to stage, write a message, then commit',
   'rail.hintTerminal': 'Embedded shell: type commands directly, output scrolls live',
-  'rail.hintBrowser': 'Address bar + page canvas (local files work; remote sites may refuse embedding)',
+  'rail.hintBrowser':
+    'Address bar + page canvas (local files work; remote sites may refuse embedding)',
   'rail.hintTools': 'Reserved: toggles for desktop automation / browser control / workflows',
   'rail.stata': 'Stata',
   'rail.hintStata': 'Run .do scripts; preview code, live results, tables and graphs',
@@ -2910,7 +2915,8 @@ const en: Record<string, string> = {
   'rail.stataCodeLoadFailed': 'Failed to read code',
   'rail.stataLogIdle': '// Hit Run to execute the .do script; output streams here',
   'rail.stataArtifacts': 'Artifacts',
-  'rail.stataNoArtifacts': 'No artifacts yet. After a run, tables and graphs in results/ show up here',
+  'rail.stataNoArtifacts':
+    'No artifacts yet. After a run, tables and graphs in results/ show up here',
   'rail.stataBack': 'Back to list',
   'rail.stataOpenedExternal': 'This file type was opened with the system default app',
   'rail.stataRemote': 'Remote',
@@ -2942,10 +2948,13 @@ const en: Record<string, string> = {
   'rail.browserGo': 'Go',
   'rail.browserOpenAgent': 'Open in Agent browser',
   'rail.browserOpenAgentHint': 'Open in the Chrome the agent automates (carries your login state)',
-  'rail.browserBadUrl': 'Unrecognised: enter an http(s) URL, a preview:// local file, or a domain like example.com',
+  'rail.browserBadUrl':
+    'Unrecognised: enter an http(s) URL, a preview:// local file, or a domain like example.com',
   'rail.browserBlocked': 'This site refused to be embedded',
-  'rail.browserBlockedHint': 'Most remote sites send X-Frame-Options to block iframes — a hard browser limit. Open it in the Agent browser instead.',
-  'rail.browserTip': 'Local files / preview:// always work; remote sites depend on their response headers',
+  'rail.browserBlockedHint':
+    'Most remote sites send X-Frame-Options to block iframes — a hard browser limit. Open it in the Agent browser instead.',
+  'rail.browserTip':
+    'Local files / preview:// always work; remote sites depend on their response headers',
   // ── Terminal panel ──
   'rail.termClear': 'Clear',
   'rail.termRestart': 'Restart',

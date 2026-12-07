@@ -64,8 +64,7 @@ const resizeMock = vi.fn(async (_id: string, _cols: number, _rows: number) => {}
 const killMock = vi.fn(async (_id: string) => {})
 
 vi.mock('../main-window/lib/api', () => ({
-  railTerminalSpawn: (cwd: string, cols: number, rows: number) =>
-    spawnMock(cwd, cols, rows),
+  railTerminalSpawn: (cwd: string, cols: number, rows: number) => spawnMock(cwd, cols, rows),
   railTerminalWrite: (id: string, data: string) => writeMock(id, data),
   railTerminalResize: (id: string, cols: number, rows: number) => resizeMock(id, cols, rows),
   railTerminalKill: (id: string) => killMock(id),
@@ -125,7 +124,7 @@ describe('IPC 形状契约（rail_terminal_spawn 平铺参数）', () => {
 
   it('前端平铺传键，与签名逐一对上', () => {
     expect(apiSrc).toContain(
-      "invoke<{ id: string; shell: string; cwd: string; cols: number; rows: number }>(",
+      'invoke<{ id: string; shell: string; cwd: string; cols: number; rows: number }>(',
     )
     expect(apiSrc).toContain("'rail_terminal_spawn',")
     expect(apiSrc).toContain('{ cwd, cols, rows }')
@@ -296,9 +295,7 @@ describe('RailTerminalPanel 生命周期', () => {
     render(<RailTerminalPanel t={t} />)
     await waitForLive()
 
-    screen
-      .getByText('rail.termRestart')
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    screen.getByText('rail.termRestart').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await waitFor(() => expect(spawnMock).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(killMock).toHaveBeenCalledWith('sess-1'))
     // 顶栏显示的 shell 仍是一个（第二个会话的），不会堆成两行

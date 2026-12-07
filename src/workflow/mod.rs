@@ -1,4 +1,4 @@
-//! Nuphus Workflow Engine
+//! ClawsNext Workflow Engine
 //!
 //! Streamlined architecture: single-pass planning → deterministic execution.
 //! Removed multi-turn dialogue, step-by-step debugging, simulation, and self-healing state machines.

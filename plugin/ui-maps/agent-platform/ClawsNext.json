@@ -1,5 +1,5 @@
 {
-  "app_name": "Nuphus",
+  "app_name": "ClawsNext",
   "app_category": "agent-platform",
   "updated_at": "2026-07-24T02:54:10.871415300+00:00",
   "screens": {
@@ -30,7 +30,7 @@
             "width": 360,
             "height": 20
           },
-          "description": "Nuphus 正在执行中，你想怎么处理？",
+          "description": "ClawsNext 正在执行中，你想怎么处理？",
           "elements": []
         },
         {

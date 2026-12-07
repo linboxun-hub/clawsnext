@@ -634,7 +634,7 @@ export default function App() {
                 }
                 /* 临时伙伴面板的「主会话执行中」细提示：与 ExecIndicator **同一份**
                    task_runs 快照（零新订阅 / 零轮询），取第一个 running 条目的标题。
-                   Nuphus 串行派发是铁律，同时 running 至多一笔，find 即等价于
+                   ClawsNext 串行派发是铁律，同时 running 至多一笔，find 即等价于
                    「当前在跑的那笔」。无在途 → null，侧边整条不渲染。 */
                 mainExecTitle={s.taskRuns.find(r => r.state === 'running')?.title ?? null}
                 /* 本轮计划 + task_runs 台账快照：喂给 ChatPanel 内的 PlanInlineCard
@@ -643,9 +643,7 @@ export default function App() {
                 planData={s.planData}
                 taskRuns={s.taskRuns}
                 workflowStepCount={s.workflowRunSteps.length}
-                workflowPanelOpen={
-                  s.workflowRunSteps.length > 0 && !s.workflowPanelDismissed
-                }
+                workflowPanelOpen={s.workflowRunSteps.length > 0 && !s.workflowPanelDismissed}
                 workflowPaused={s.isWorkflowPaused}
                 onToggleWorkflowPanel={() => {
                   if (s.workflowPanelDismissed) s.showWorkflowPanel()
@@ -1210,9 +1208,7 @@ export default function App() {
             </Suspense>
           )}
           {/* ── 应用插件宿主：全屏覆盖层（App Plugin 体系 §4.2）── */}
-          {showClawsHerdr && (
-            <ClawsHerdrPanel onClose={() => setShowClawsHerdr(false)} />
-          )}
+          {showClawsHerdr && <ClawsHerdrPanel onClose={() => setShowClawsHerdr(false)} />}
           {runningPluginId && (
             <Suspense fallback={null}>
               <AppShellPage

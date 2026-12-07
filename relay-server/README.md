@@ -1,10 +1,10 @@
-# Nuphus Relay Server（中继服务）
+# ClawsNext Relay Server（中继服务）
 
-Nuphus 中继服务（`relay-server`）：为手机端提供**异地访问桌面 Nuphus** 的公网通道。桌面端建立出站长连接接入中继，手机端经中继访问桌面——无需公网 IP、无需端口映射。
+ClawsNext 中继服务（`relay-server`）：为手机端提供**异地访问桌面 ClawsNext** 的公网通道。桌面端建立出站长连接接入中继，手机端经中继访问桌面——无需公网 IP、无需端口映射。
 
 > 技术定位：中继**不落盘存储内容**，只做身份校验与转发路由。
 >
-> 中继是 Nuphus 专用协议通道（承载远程控制数据），**不是通用代理/VPN**。部署方式与用途由部署者自行决定。
+> 中继是 ClawsNext 专用协议通道（承载远程控制数据），**不是通用代理/VPN**。部署方式与用途由部署者自行决定。
 
 ---
 
@@ -12,7 +12,7 @@ Nuphus 中继服务（`relay-server`）：为手机端提供**异地访问桌面
 
 ```
 ┌────────────┐  ① 设备 WS（/ws/device，令牌鉴权）  ┌──────────────┐
-│  桌面 Nuphus│ ─────────────────────────────────→│              │
+│  桌面 ClawsNext│ ─────────────────────────────────→│              │
 │ (relay_client)│                                   │  relay-server │
 │  建立隧道   │  ② 隧道 WS（/ws/tunnel）            │  (中继中心)  │
 │             │ ─────────────────────────────────→│              │
@@ -65,7 +65,7 @@ token 解析优先级：**数据目录文件 > 环境变量**。
 
 ```bash
 # 示例：以数据目录方式配置（内容为纯 token，无换行）
-export RELAY_DATA_DIR=/etc/nuphus-relay
+export RELAY_DATA_DIR=/etc/clawsnext-relay
 echo "$RELAY_DEVICE_TOKEN_VALUE" > ${RELAY_DATA_DIR}/relay_device.token
 echo "$RELAY_CALLER_TOKEN_VALUE" > ${RELAY_DATA_DIR}/relay_caller.token
 ```
@@ -80,7 +80,7 @@ echo "$RELAY_CALLER_TOKEN_VALUE" > ${RELAY_DATA_DIR}/relay_caller.token
 
 ### 3.3 桌面端配置（`relay_client.json`）
 
-位置：`config_dir/nuphus/relay_client.json`（如 Windows `%APPDATA%\nuphus\relay_client.json`）
+位置：`config_dir/clawsnext/relay_client.json`（如 Windows `%APPDATA%\clawsnext\relay_client.json`）
 
 ```json
 {
@@ -93,7 +93,7 @@ echo "$RELAY_CALLER_TOKEN_VALUE" > ${RELAY_DATA_DIR}/relay_caller.token
 }
 ```
 
-> ⚠️ **不要填 `relay.nuphus.com` / `r.nuphus.com`**。当前版本桌面端把这两个官方域名列为拒绝名单
+> ⚠️ **不要填旧版官方中继域名**。当前版本桌面端把旧版官方域名列为拒绝名单
 > （`src-tauri/src/relay_client.rs` 的 `is_official_relay_url` → `retire_official_config`）：一旦命中，
 > 启动时会清空 `enabled` / `url` / `public_url` / `token` / `caller_token`，表现为
 > **「填了地址却一直连不上、配置看起来被重置」**。一律使用你自己的域名。
@@ -109,7 +109,7 @@ echo "$RELAY_CALLER_TOKEN_VALUE" > ${RELAY_DATA_DIR}/relay_caller.token
 
 ### 3.4 手机端服务配置（`mobile_server.json`）
 
-位置：`config_dir/nuphus/mobile_server.json`
+位置：`config_dir/clawsnext/mobile_server.json`
 
 ```json
 {
@@ -128,7 +128,7 @@ echo "$RELAY_CALLER_TOKEN_VALUE" > ${RELAY_DATA_DIR}/relay_caller.token
 cd relay-server
 cargo build --release
 # 以数据目录方式启动（token 文件已配置）
-RELAY_PORT=18080 RELAY_TUNNEL_PORT=18081 RELAY_DATA_DIR=/etc/nuphus-relay ./target/release/relay-server
+RELAY_PORT=18080 RELAY_TUNNEL_PORT=18081 RELAY_DATA_DIR=/etc/clawsnext-relay ./target/release/relay-server
 ```
 
 **TLS 终结**（生产必做）：`relay-server` 为 http/ws，需在反向代理（Nginx / Caddy）终结 TLS 并转发到 `18080` / `18081`。两个端口分工不同，**分流写错会直接导致手机端白屏**：
@@ -239,7 +239,7 @@ ss -tlnp | grep -E '18080|18081'
 | 手机打开白屏 / 一直转圈 | ① 确认用的是「复制远程链接」的地址而非局域网 `192.168.x.x`；② 回第四节核对分流，静态资源必须走 `18081`；③ `curl https://<你的域名>/health` 是否 200 |
 | 页面能开、JS 全 404 | 分流缺失：域名只转到了 `18080`，而 HTML 里的 `/d/<device_id>/…` 由 `18081` 提供 |
 | Safari 白屏、微信端正常 | 先排除地址差异（两次打开的是否同一入口）；再在反代关掉 HTTP/3 通告（`header -Alt-Svc`）强制 TCP 后复测——Safari 会优先尝试 QUIC，跨境 UDP 丢包时容易挂起而不回退 |
-| 填了地址但配置像被重置 | `url` / `public_url` 用了 `relay.nuphus.com` 或 `r.nuphus.com`，被客户端清退（见 3.3 警告） |
+| 填了地址但配置像被重置 | `url` / `public_url` 用了 旧版官方中继域名，被客户端清退（见 3.3 警告） |
 | 日志里出现 `X-Mobile-Token` 原文 | 关闭该站点的访问日志（见第六节） |
 
 ---
@@ -254,6 +254,6 @@ relay-server/
 └── README.md        # 本说明
 
 注：vps_ssh.py、_deploy*.py 为本地运维/部署脚本，含基础设施信息，
-已移出仓库目录（仅保留在本地 Nuphus-local-tools/relay-deploy-scripts/），
+已移出仓库目录（仅保留在本地 ClawsNext-local-tools/relay-deploy-scripts/），
 不随仓库分发。
 ```

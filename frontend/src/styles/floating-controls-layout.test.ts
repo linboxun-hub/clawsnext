@@ -73,7 +73,11 @@ describe('悬浮控件布局', () => {
   })
 
   it('回底进场动画保留水平居中，不在动画期间跳回右边', () => {
-    expect(chatMessagesCss).toMatch(/@keyframes chat-jump-bottom-in\s*\{[\s\S]*?translate\(-50%,\s*4px\)/)
-    expect(chatMessagesCss).toMatch(/@keyframes chat-jump-bottom-in\s*\{[\s\S]*?translate\(-50%,\s*0\)/)
+    expect(chatMessagesCss).toMatch(
+      /@keyframes chat-jump-bottom-in\s*\{[\s\S]*?translate\(-50%,\s*4px\)/,
+    )
+    expect(chatMessagesCss).toMatch(
+      /@keyframes chat-jump-bottom-in\s*\{[\s\S]*?translate\(-50%,\s*0\)/,
+    )
   })
 })

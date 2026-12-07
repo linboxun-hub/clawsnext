@@ -1,6 +1,6 @@
 # Agent 问答台（样板插件）
 
-Nuphus App Plugin（`.nuph`）P1 样板：经 Bridge `agent.chat` 调 Agent 问答的完整链路
+ClawsNext App Plugin（`.nuph`）P1 样板：经 Bridge `agent.chat` 调 Agent 问答的完整链路
 （插件 → 桥接器鉴权 → `plugin_agent_chat` command → `submit_user_message` 共享入口，
 `source="plugin:{id}"` 可溯）。
 
@@ -25,7 +25,7 @@ Nuphus App Plugin（`.nuph`）P1 样板：经 Bridge `agent.chat` 调 Agent 问�
 在 `examples/agent-chat/` 目录下执行：
 
 ```powershell
-cd C:\Users\Administrator\Nuphus\examples\agent-chat
+cd examples/agent-chat
 Compress-Archive -Path manifest.json, index.html -DestinationPath agent-chat.nuph -Force
 ```
 
@@ -33,7 +33,7 @@ Compress-Archive -Path manifest.json, index.html -DestinationPath agent-chat.nup
 
 ## 安装与验证
 
-1. 启动 Nuphus（插件伺服复用移动端 server，宿主会自动拉起）。
+1. 启动 ClawsNext（插件伺服复用移动端 server，宿主会自动拉起）。
 2. 主窗口按 `Ctrl+K` → 输入「插件」→ 打开插件页。
 3. 点击「安装插件」选择 `agent-chat.nuph`，或把文件拖入插件页。
 4. 列表出现 **Agent 问答台** → 点击条目打开全屏宿主。

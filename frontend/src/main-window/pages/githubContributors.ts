@@ -755,7 +755,7 @@ export const CONTRIBUTOR_ROUNDS: GithubRound[] = [
           {
             pr: null,
             commit: '9306f969',
-            summary: '更新检查优先走 dl.nuphus.com，自建线路国内外可达并保留三级兜底',
+            summary: '更新检查优先走自建下载线路，国内外可达并保留三级兜底',
           },
           {
             pr: null,
@@ -1373,7 +1373,7 @@ export const CONTRIBUTOR_ROUNDS: GithubRound[] = [
  *
  * ⛔ 更新本表必须重跑（禁止凭印象增删）：
  *   curl -H 'Accept: application/vnd.github+json' \
- *     'https://api.github.com/repos/mrpulor-gh/nuphus/contributors?per_page=100'
+ *     'https://api.github.com/repos/linboxun-hub/clawsnext/contributors?per_page=100'
  */
 export const REPO_COMMITTERS: string[] = [
   'yuansui486', // 78 commits（2026-10-28 API）

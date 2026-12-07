@@ -132,7 +132,7 @@ async fn run(
         None,
         llm.model_name().into(),
         "用户".into(),
-        "Nuphus".into(),
+        "ClawsNext".into(),
         ToolPermissions {
             file_access: true,
             web_search: false,
@@ -142,7 +142,7 @@ async fn run(
     );
     agent.set_workflow_engine(engine.clone());
     let prompt = format!(
-        "请创建并实际运行一个临时文件工作流：id=communication-smoke，使用 Write 工具将 Nuphus communication smoke 写入 {}，再用 Read 读回验证。工作流文件保存到 {}；可按需写同目录 params.json、guide.md 和上级 index.json，schema 位于 {}。只使用这些临时文件和现有工具，完成一次真实运行后结束，不操作其他应用或文件。",
+        "请创建并实际运行一个临时文件工作流：id=communication-smoke，使用 Write 工具将 ClawsNext communication smoke 写入 {}，再用 Read 读回验证。工作流文件保存到 {}；可按需写同目录 params.json、guide.md 和上级 index.json，schema 位于 {}。只使用这些临时文件和现有工具，完成一次真实运行后结束，不操作其他应用或文件。",
         root.join("result.txt").display(), root.join("plugin/workflows/communication-smoke/workflow.json").display(), root.join("src/workflow/step_schema.json").display()
     );
     let cancel = AtomicBool::new(false);
@@ -158,7 +158,7 @@ async fn run(
         .and_then(|w| w.last_run())
         .is_some_and(|r| r.status == RunStatus::Success);
     let file_ok = std::fs::read_to_string(root.join("result.txt"))
-        .is_ok_and(|s| s.trim() == "Nuphus communication smoke");
+        .is_ok_and(|s| s.trim() == "ClawsNext communication smoke");
     let events = recorder.events.lock().unwrap();
     let first_progress = events.iter().position(|e| e["kind"] == "progress");
     let first_tool = events.iter().position(|e| e["kind"] == "tool");

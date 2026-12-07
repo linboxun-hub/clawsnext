@@ -1,4 +1,4 @@
-# Nuphus 前端（React + TypeScript）
+# ClawsNext 前端（React + TypeScript）
 
 > **路径**: `frontend/` | **框架**: React 18 + TypeScript | **构建**: Vite 6
 
@@ -64,7 +64,7 @@ src/
 │   ├── ErrorScreen.tsx      # 错误屏幕
 │   ├── SplashScreen.tsx     # 启动闪屏
 │   ├── MoodFace.tsx         # 情绪表情
-│   ├── NuphusLogo.tsx       # Logo 组件
+│   ├── ClawsNextAvatar.tsx   # 品牌头像与状态动画
 │   └── Toast.tsx            # 消息提示
 ├── hooks/                # 自定义 React Hooks
 │   ├── useSession.ts     # 会话状态管理（消息/执行/暂停/模式切换）

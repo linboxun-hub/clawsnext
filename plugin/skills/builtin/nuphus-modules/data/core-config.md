@@ -1,6 +1,6 @@
 # 配置管理（src/config/）
 
-> 定位：Nuphus 的**模型注册表与凭据保险库**——以 `providers.toml` 为唯一权威配置源，把「有哪些 Provider 段 / 模型 / 能力绑定 / OAuth 令牌」解析成 `ModelRegistry`，并经 DPAPI 加密、文件锁与原子写保证凭据安全，供传输层（transports）、Agent、桌面 IPC 三方消费。
+> 定位：ClawsNext 的**模型注册表与凭据保险库**——以 `providers.toml` 为唯一权威配置源，把「有哪些 Provider 段 / 模型 / 能力绑定 / OAuth 令牌」解析成 `ModelRegistry`，并经 DPAPI 加密、文件锁与原子写保证凭据安全，供传输层（transports）、Agent、桌面 IPC 三方消费。
 > 规模：31 文件（29 rs + 2 个 OIDC 测试夹具）。
 
 ## 结构

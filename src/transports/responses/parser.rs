@@ -1,4 +1,4 @@
-//! Responses SSE → Nuphus StreamEvent 状态机（纯解析，不依赖网络）。
+//! Responses SSE → ClawsNext StreamEvent 状态机（纯解析，不依赖网络）。
 //!
 //! 事件名与载荷以官方 OpenAPI spec 生成的 SDK 源码为准（见 mod.rs 锚点）：
 //! - `response.output_text.delta`            → `StreamEvent::TextDelta(delta)`
@@ -68,7 +68,7 @@ impl ResponsesStreamParser {
         }
     }
 
-    /// 解析一段原始 SSE 文本（0..n 条事件），返回归一化 Nuphus 事件。
+    /// 解析一段原始 SSE 文本（0..n 条事件），返回归一化 ClawsNext 事件。
     ///
     /// SSE 线格式：`event: <type>` / `data: <json>`，事件间空行分隔；`data:`
     /// 可多行（按 `\n` 拼接）。兼容 OpenAI Responses 实际输出与 mock 单测。
@@ -297,7 +297,7 @@ impl ResponsesStreamParser {
         }])
     }
 
-    /// 把 failed / error 事件转成结构化 Nuphus 错误。
+    /// 把 failed / error 事件转成结构化 ClawsNext 错误。
     ///
     /// 文本保留官方 code 与 message 原文，让 is_retryable_llm_error 的分类
     /// （400/401/403/404/422/429/5xx/rate limit/model 关键字）可直接命中。

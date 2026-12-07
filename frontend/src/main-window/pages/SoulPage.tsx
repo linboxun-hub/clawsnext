@@ -4,7 +4,7 @@
  * 大王 2026-09-28 定稿：头像与关系本来就是一件事（「谁在说话、长什么样、叫什么」），
  * 不拆两个模块照搬照抄 —— 一个模块内：
  *   ① 「在消息中显示头像」总开关；
- *   ② 用户 / Nuphus 两条身份行：**点头像即上传**（pickAndImportImage 入库只存路径），
+ *   ② 用户 / ClawsNext 两条身份行：**点头像即上传**（pickAndImportImage 入库只存路径），
  *      「称呼」即关系字段 —— 保存时 saveRelation 落 localStorage + setRelation
  *      同步后端 relation.json（手机端 /identity 经 relation_cache 下发显示名）。
  *
@@ -30,15 +30,15 @@ import '../../styles/themes.css'
 
 const LS_SHOW_AVATAR = 'clawsnext_show_avatar'
 const LS_USER_AVATAR = 'clawsnext_user_avatar'
-const LS_NUPHUS_AVATAR = 'clawsnext_avatar'
+const LS_CLAWSNEXT_AVATAR = 'clawsnext_avatar'
 
 /** 两条身份行同构（头像位 + 称呼字段成对），仅数据不同 —— 配置化避免照搬。
     侧别不配可见文字（大王定稿）：由头像本身（U / A 字母或上传图）与固定次序区分 */
 const IDENTITY_SIDES = [
   { side: 'user', nameKey: 'userLabel', placeholder: 'USER' },
-  { side: 'nuphus', nameKey: 'assistantName', placeholder: 'ClawsNext' },
+  { side: 'clawsnext', nameKey: 'assistantName', placeholder: 'ClawsNext' },
 ] as const satisfies readonly {
-  side: 'user' | 'nuphus'
+  side: 'user' | 'clawsnext'
   nameKey: keyof RelationConfig
   placeholder: string
 }[]
@@ -80,7 +80,7 @@ function useAvatarUrl(src: string): string | null {
  * 抽成组件而非行内调用，是因为 useAvatarUrl 内部是 hook —— 在 `.map()` 里直接
  * 调用会让 hook 顺序随条目数变化，违反 React 规则。
  */
-function AvatarSlot({ src, side }: { src: string; side: 'user' | 'nuphus' }) {
+function AvatarSlot({ src, side }: { src: string; side: 'user' | 'clawsnext' }) {
   const url = useAvatarUrl(src)
   if (!src || !url) {
     return <LetterAvatar letter={side === 'user' ? 'U' : 'A'} size={34} />
@@ -94,12 +94,12 @@ export function SoulPage({ onClose }: { onClose: () => void }) {
   const [saved, setSaved] = useState(false)
   const [showAvatar, setShowAvatar] = useState(false)
   const [userAvatar, setUserAvatar] = useState('')
-  const [nuphusAvatar, setNuphusAvatar] = useState('')
+  const [clawsnextAvatar, setClawsnextAvatar] = useState('')
 
   useEffect(() => {
     setShowAvatar(localStorage.getItem(LS_SHOW_AVATAR) === 'true')
     setUserAvatar(localStorage.getItem(LS_USER_AVATAR) || '')
-    setNuphusAvatar(localStorage.getItem(LS_NUPHUS_AVATAR) || '')
+    setClawsnextAvatar(localStorage.getItem(LS_CLAWSNEXT_AVATAR) || '')
   }, [])
 
   const handleSave = () => {
@@ -115,13 +115,13 @@ export function SoulPage({ onClose }: { onClose: () => void }) {
     setSaved(false)
   }
 
-  const handleAvatarSelect = async (type: 'user' | 'nuphus') => {
+  const handleAvatarSelect = async (type: 'user' | 'clawsnext') => {
     // 与皮肤背景同一套本地架构：入库到磁盘、只存路径（见 lib/localImage.ts）
     try {
       const path = await pickAndImportImage()
       if (!path) return
-      const key = type === 'user' ? LS_USER_AVATAR : LS_NUPHUS_AVATAR
-      const setter = type === 'user' ? setUserAvatar : setNuphusAvatar
+      const key = type === 'user' ? LS_USER_AVATAR : LS_CLAWSNEXT_AVATAR
+      const setter = type === 'user' ? setUserAvatar : setClawsnextAvatar
       setter(path)
       localStorage.setItem(key, path)
     } catch (e) {
@@ -130,9 +130,9 @@ export function SoulPage({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const clearAvatar = (type: 'user' | 'nuphus') => {
-    const key = type === 'user' ? LS_USER_AVATAR : LS_NUPHUS_AVATAR
-    ;(type === 'user' ? setUserAvatar : setNuphusAvatar)('')
+  const clearAvatar = (type: 'user' | 'clawsnext') => {
+    const key = type === 'user' ? LS_USER_AVATAR : LS_CLAWSNEXT_AVATAR
+    ;(type === 'user' ? setUserAvatar : setClawsnextAvatar)('')
     localStorage.removeItem(key)
   }
 
@@ -160,7 +160,7 @@ export function SoulPage({ onClose }: { onClose: () => void }) {
 
       {/* ② 两条身份行：头像（点击即上传）+ 称呼输入，无解释性文字 */}
       {IDENTITY_SIDES.map(({ side, nameKey, placeholder }) => {
-        const avatar = side === 'user' ? userAvatar : nuphusAvatar
+        const avatar = side === 'user' ? userAvatar : clawsnextAvatar
         return (
           <FormRow
             key={side}

@@ -142,7 +142,7 @@ with = { hwnd = "{hwnd}", … } # 参数表；值中的 {hwnd}/{message} 等占�
 
 **Step 3 首轮手动启动并记录 PID**：无实例才执行——`system_shell` 用 `Start-Process` 以 **`-WindowStyle Normal` 显式带窗启动** `launch` 命令；等待窗口出现后记录 PID 与 hwnd。禁止依赖工具内部的隐式冷启动或历史缓存句柄（易变事实不可作为派发依据，§1 铁律）。自启失败请用户手动打开。
 
-**Step 4 首次握手验证状态通路**：派发前先让外部 Agent 读取协议文件（`.nuphus/handoff/{agent}/read.md`）并按其中契约回报一次门铃事件（progress 含关键理解）——收到即证明「投递通道 + 门铃回传」双向打通，再进入正式任务（§7.0）。通路未验证就发正式任务 = 状态盲飞。
+**Step 4 首次握手验证状态通路**：派发前先让外部 Agent 读取协议文件（`.clawsnext/handoff/{agent}/read.md`）并按其中契约回报一次门铃事件（progress 含关键理解）——收到即证明「投递通道 + 门铃回传」双向打通，再进入正式任务（§7.0）。通路未验证就发正式任务 = 状态盲飞。
 
 ---
 
@@ -153,7 +153,7 @@ with = { hwnd = "{hwnd}", … } # 参数表；值中的 {hwnd}/{message} 等占�
 ```
 ├─ 后续有内部任务 → 先发指令 → 立即 dispatch → 内部完成后验证外部
 ├─ 无需确认的结果 → 发送即止
-├─ 需确认的结果（如源码修改）→ 一律走 §7 门铃交接（含 Nuphus 自身源码：发送即止不打断，完工经门铃/自然验收点收 report）
+├─ 需确认的结果（如源码修改）→ 一律走 §7 门铃交接（含 ClawsNext 自身源码：发送即止不打断，完工经门铃/自然验收点收 report）
 └─ 多个 Agent → 依次发完 → 先完成的先验证
 ```
 
@@ -181,7 +181,7 @@ with = { hwnd = "{hwnd}", … } # 参数表；值中的 {hwnd}/{message} 等占�
 3. 桌面 UI 定位失败 → 分页/局部语义观察 → 能力不足才走本地 OCR/视觉锚点；目标仍不清晰时请用户帮助（见 §6）
 4. ui-maps 缓存失效（布局实质变化）→ 重新识别并更新参数文件
 5. 产出不合格 → §7.4 返工（brief 升版本重发 ≤3 轮）→ 超限报告用户
-6. **agent_dispatch 工具超时/失败接管 SOP**（实测有效）：① Read `.nuphus/handoff/{agent}/status.json` + briefs/ —— 确认上板是否已完成（brief 存在即算）；若 `state=error` 先读 `error_reason`——派发链路八个失败点（未登记 / workspace 非目录 / 上板失败 / desktop_client 缺失 / 进程窗口捕获失败 / 项目名非法 / 产物目录失败 / 投递步骤失败）都会把可指认环节写在这里，先于任何终端排查；② process_list/windows_list 按 team 配置核对进程与窗口实况；③ **超时≠取消**：工具层超时（180s）或投递步骤失败时，同步序列不会被取消、可能仍在后台逐条执行——先截图/看回显确认指令是否已进入终端：**已进入则勿重投**（两条序列会交错敲键、任务被执行两遍），确认未进入才 `desktop_window_activate` 激活窗口后 `desktop_input` 直输「Read {brief_path} and execute it.」补完投递；④ 进程已死或从未启动 → 重走 §2 启动 SOP；⑤ 全程以文件与实况为准，禁止凭工具报错文本猜根因。
+6. **agent_dispatch 工具超时/失败接管 SOP**（实测有效）：① Read `.clawsnext/handoff/{agent}/status.json` + briefs/ —— 确认上板是否已完成（brief 存在即算）；若 `state=error` 先读 `error_reason`——派发链路八个失败点（未登记 / workspace 非目录 / 上板失败 / desktop_client 缺失 / 进程窗口捕获失败 / 项目名非法 / 产物目录失败 / 投递步骤失败）都会把可指认环节写在这里，先于任何终端排查；② process_list/windows_list 按 team 配置核对进程与窗口实况；③ **超时≠取消**：工具层超时（180s）或投递步骤失败时，同步序列不会被取消、可能仍在后台逐条执行——先截图/看回显确认指令是否已进入终端：**已进入则勿重投**（两条序列会交错敲键、任务被执行两遍），确认未进入才 `desktop_window_activate` 激活窗口后 `desktop_input` 直输「Read {brief_path} and execute it.」补完投递；④ 进程已死或从未启动 → 重走 §2 启动 SOP；⑤ 全程以文件与实况为准，禁止凭工具报错文本猜根因。
 
 ---
 
@@ -235,7 +235,7 @@ with = { hwnd = "{hwnd}", … } # 参数表；值中的 {hwnd}/{message} 等占�
    → brief 结构见 7.3；★「门铃契约」段由 dispatch 自动拼接 contract 原文，
      禁止手写转述、省略字段（实测事故：手写契约漏 token/header，agent 端 403/422 连环试错）。
 2. 首次握手（本生命周期第一次对接该 agent）：终端只发
-   「Read .nuphus/handoff/{agent}/read.md and report your understanding via the doorbell.」
+   「Read .clawsnext/handoff/{agent}/read.md and report your understanding via the doorbell.」
    → agent 读协议文件 → 回报 progress（含关键理解）→ Leader 核对理解一致（不符返工重读）
    → 同时完成「投递通道 + 门铃回传」双向通路验证 → 共识建立。
 3. 正式任务派发：共识已立，直接 agent_dispatch 发正式 brief → 等门铃注入（progress/done/blocked），
@@ -290,7 +290,7 @@ GET /handoff/health → 免令牌自检
 
 ### 7.3 brief 结构
 
-`.nuphus/handoff/{agent}/briefs/{task_id}-brief.md`（dispatch 自动落盘，禁止手写绕过）：任务定义（+成功标准）/ 上下文（文件:行号）/ 质量基线 / 反模式 / 歧义处理（按最合理假设推进并记入遗留，禁止停摆）/ 报告契约（四段：✅完成项 / 📄改动文件 / 🔍验证证据 / ⚠️遗留）；文末由 dispatch 自动拼接门铃契约原文（agent/task_id/端点/令牌/CLI 上报示例/产物与 report 绝对路径）——禁止手写转述、省略字段。
+`.clawsnext/handoff/{agent}/briefs/{task_id}-brief.md`（dispatch 自动落盘，禁止手写绕过）：任务定义（+成功标准）/ 上下文（文件:行号）/ 质量基线 / 反模式 / 歧义处理（按最合理假设推进并记入遗留，禁止停摆）/ 报告契约（四段：✅完成项 / 📄改动文件 / 🔍验证证据 / ⚠️遗留）；文末由 dispatch 自动拼接门铃契约原文（agent/task_id/端点/令牌/CLI 上报示例/产物与 report 绝对路径）——禁止手写转述、省略字段。
 
 ### 7.4 验收（禁止轮询）
 
@@ -298,11 +298,11 @@ GET /handoff/health → 免令牌自检
 
 门铃未响 → 不主动空等；自然验收点（内部任务完成/下游需要/用户询问）时：report 已存在 → 验收；不存在 → 终端 OCR 看一眼（仍在跑→搁置；安全确认弹窗→放行；卡死→介入）。
 
-Nuphus 重启（有在途任务）→ 令牌已轮换（旧令牌 403，契约已要求降级到 report）→ 重启后查 `.nuphus/handoff/` report 状态；续派用新令牌。
+ClawsNext 重启（有在途任务）→ 令牌已轮换（旧令牌 403，契约已要求降级到 report）→ 重启后查 `.clawsnext/handoff/` report 状态；续派用新令牌。
 
 ### 7.5 状态栏协同（外部 Agent 状态可视化）
 
-前端 `ExternalAgentsStatusBar`（桌面底部）每 3s 轮询 `list_agent_statuses`，读取 `.nuphus/handoff/{agent}/status.json`（门铃 POST 驱动 state 流转）。Leader 利用它做**自然验收点的一眼确认**，不替代门铃/报告：
+前端 `ExternalAgentsStatusBar`（桌面底部）每 3s 轮询 `list_agent_statuses`，读取 `.clawsnext/handoff/{agent}/status.json`（门铃 POST 驱动 state 流转）。Leader 利用它做**自然验收点的一眼确认**，不替代门铃/报告：
 
 | 状态栏 state | 含义 | Leader 动作 |
 |---|---|---|
@@ -316,12 +316,12 @@ Nuphus 重启（有在途任务）→ 令牌已轮换（旧令牌 403，契约�
 
 注意：状态栏**只读不写**，state 由外部 Agent 门铃 POST 驱动（`progress`/`done`/`blocked`/`cancelled`）；Leader 不要试图直接改 status.json。取消在途任务用契约内的 CLI：`<桌面壳 exe> task cancel --id {agent}::{task_id} --token <令牌> --reason "..."`（`cancelled` 同为终态，放行在途闸；cancel 是派发方收口动词，不写进 brief 契约，禁止让外部 Agent 自行取消任务）。状态栏与门铃同源（status.json），门铃已响则状态栏必同步，二者互证。列表栏的「从列表栏移除」是**后端共享显示态**（应用生命周期内保持、重启即净；被再次调用或配置中心保存时撤销）——Leader 不要据此判断 agent 已注销，注销以配置中心删除为准（删除联动清 status.json，列表立即消失且重启不复活）。例外：`agent_dispatch` 派发失败（上板前未登记 / 上板或投递失败）会由后端写 `error` 并把人类可读原因落在 `error_reason`——此时按原因判断是进程没起来、窗口没捕获还是输入没进去，照 §5 接管 SOP 处置，不要当成 agent 自己出的错。工具返回里的 `submitted=true` 只表示 brief 已上板、不代表指令已送达外部 Agent——是否补投以终端实况为准（§5 第 6 条），勿据该字段直接重投。
 
-**重启重置（设计意图）**：应用重启会把 status.json 重置为 idle/空 task_id（运行时态不跨重启）。在途任务经重启后，验收依据 = brief/report 文件（`.nuphus/handoff/`），状态栏只反映重启后的新事件；续派需重新 dispatch。
+**重启重置（设计意图）**：应用重启会把 status.json 重置为 idle/空 task_id（运行时态不跨重启）。在途任务经重启后，验收依据 = brief/report 文件（`.clawsnext/handoff/`），状态栏只反映重启后的新事件；续派需重新 dispatch。
 
 **两个探测信号（`in_progress` 停留 + `last_event` 长时间 null）**：终端无任何反应 = 投递断裂（agent 从未收到指令）；终端反复试错探测端点 = 契约未送达（上报被拒 403/422，查 7.2 错误码表）。两者处置同一条路——§5 第 6 条接管 SOP：Read brief 核对契约原文 → 核对进程/窗口实况 → 截图确认指令是否已进终端：未进才补输「Read {brief_path} and execute it.」（无需重新上板），已进则勿重投（序列可能仍在后台跑），转交门铃验证。
 
 ### 7.6 归档
 
-brief + report 保留 `.nuphus/handoff/`（外部产出无 task_trace，这是唯一追溯链）；经验入记忆；新平台补登 team.toml。
+brief + report 保留 `.clawsnext/handoff/`（外部产出无 task_trace，这是唯一追溯链）；经验入记忆；新平台补登 team.toml。
 
-**路径与登记边界（实测）**：handoff 根 dev 机 = `<repo>/.nuphus/handoff`，发布版 = `%APPDATA%\.nuphus\handoff`（agent 侧一律用契约绝对路径；Leader 手动 Read status/report 时按此定位，不要去 `%APPDATA%\.nuphus\handoff` 找 dev 机的文件）。`plugin/team.toml` 被 `.gitignore` 显式忽略——登记簿**本机独有、不随仓库分发**，换机/干净克隆后需重新登记（设计意图：含机器相关 launch 路径，非配置丢失）。
+**路径与登记边界（实测）**：handoff 根 dev 机 = `<repo>/.clawsnext/handoff`，发布版 = `%APPDATA%\.clawsnext\handoff`（agent 侧一律用契约绝对路径；Leader 手动 Read status/report 时按此定位，不要去 `%APPDATA%\.clawsnext\handoff` 找 dev 机的文件）。`plugin/team.toml` 被 `.gitignore` 显式忽略——登记簿**本机独有、不随仓库分发**，换机/干净克隆后需重新登记（设计意图：含机器相关 launch 路径，非配置丢失）。

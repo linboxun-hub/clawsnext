@@ -27,7 +27,13 @@ vi.mock('@tauri-apps/api/core', () => ({
     if (cmd === 'check_app_update') {
       const found = await mockCheck()
       return found
-        ? { configured: true, available: true, version: found.version, currentVersion: '1.0.0', body: found.body ?? '' }
+        ? {
+            configured: true,
+            available: true,
+            version: found.version,
+            currentVersion: '1.0.0',
+            body: found.body ?? '',
+          }
         : { configured: true, available: false, version: '', currentVersion: '1.0.0', body: '' }
     }
     return null

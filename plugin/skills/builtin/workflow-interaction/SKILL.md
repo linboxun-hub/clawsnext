@@ -20,7 +20,7 @@ tags: [workflow, 交互, 探索, 语义, 增强模式, 输入]
 
 ## 二、目标绑定（桌面任务第一步）
 
-- 用户在前台 Nuphus 提交任务，**前台 ≠ 任务目标**。
+- 用户在前台 ClawsNext 提交任务，**前台 ≠ 任务目标**。
 - 先 `desktop_targets_list` 查本机应用/窗口 → 主模型结合任务选择 → `desktop_target_bind` 启动/激活，后续观察与增强判断传返回的 `target_token`。
 - 多窗口从返回候选选，不猜窗口句柄。合法跨应用步骤重新绑定，不另向用户确认。
 - 启动 GUI 优先用 bind 的本机目录入口；旧环境用 `system_shell` 时必须非阻塞（Windows `Start-Process` / macOS `open` / Linux 后台），禁止前台等待退出的启动方式。

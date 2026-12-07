@@ -604,7 +604,7 @@ describe('注入 overlay 脚本：真实 JS 语法校验（防 Rust 内嵌脚本
    * 配色必须走主题令牌下发，禁止把色值硬编码进脚本（2026-10-08 大王指令）。
    *
    * 事故背景：脚本原先直接写死蓝 `#2f6fdd` / 琥珀 `#f59e0b`，那是从**外部产品**
-   * 的设计文档抄来的数值，既不属于 Nuphus 的 token 体系，也会让标注器配色
+   * 的设计文档抄来的数值，既不属于 ClawsNext 的 token 体系，也会让标注器配色
    * 与界面 accent 脱钩（切简白/深色/tech 后仍是旧色）。现改为父窗口读自己的
    * CSS 变量（--accent/--on-accent/--warning/--accent-rgb）经postMessage 下发，
    *脚本只认 --pv-annot-* 自定义属性。
@@ -631,7 +631,7 @@ describe('注入 overlay 脚本：真实 JS 语法校验（防 Rust 内嵌脚本
     for (const bannedHex of ['#2f6fdd', 'rgba(47, 111, 221', 'rgba(245, 158, 11']) {
       expect(js, `脚本不应再硬编码外部色值 ${bannedHex}`).not.toContain(bannedHex)
     }
-    // 兜底默认值允许存在（Nuphus 自己 token 的字面值：--accent/--on-accent/--warning
+    // 兜底默认值允许存在（ClawsNext 自己 token 的字面值：--accent/--on-accent/--warning
     // 在 dark 主题的值），但**只允许**出现在 :host 令牌声明块内；样式规则里必须一律
     // 走 var(--pv-annot-*)，否则父窗口下发的主题令牌会失效（硬编码规则不读变量）。
     const styleStart = js.indexOf('<style>')

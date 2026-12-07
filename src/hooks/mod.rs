@@ -4,7 +4,7 @@
 //!
 //! ## 设计参考
 //! 外部脚本可以挂载到生命周期事件上，无需写 Python 插件。
-//! Nuphus 实现 `pre_tool_call`、`post_tool_call`、`on_session_start`、`on_session_end` 等钩子。
+//! ClawsNext 实现 `pre_tool_call`、`post_tool_call`、`on_session_start`、`on_session_end` 等钩子。
 //!
 //! ## 支持的钩子类型
 //! - `pre_tool_call`: 工具执行前调用，可返回 Veto 阻止执行

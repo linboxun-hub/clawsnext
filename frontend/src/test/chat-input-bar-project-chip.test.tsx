@@ -49,7 +49,9 @@ describe('ModeSwitcher', () => {
 
   it('locks switching while the backend is executing', () => {
     renderSwitcher({ executing: true })
-    const trigger = screen.getByRole('button', { name: /ClawsNext · 切换模式/ }) as HTMLButtonElement
+    const trigger = screen.getByRole('button', {
+      name: /ClawsNext · 切换模式/,
+    }) as HTMLButtonElement
     expect(trigger.disabled).toBe(true)
     fireEvent.click(trigger)
     expect(screen.queryByRole('menu')).toBeNull()

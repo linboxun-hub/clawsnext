@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
  * 思考球 —— thinking-orbs 引擎（MIT，vendored 在 frontend/vendor/thinking-orbs）。
  *
  * 画法沿用 StatG 的实现：引擎只画线框，着色靠「画完用 source-in + 品牌色整块填充」
- * 做单色化。品牌色取 Nuphus 的 `--accent`（暗色 #3b82f6 / 浅色 #111111 / 清新 #0b7a52），
+ * 做单色化。品牌色取 ClawsNext 的 `--accent`（暗色 #3b82f6 / 浅色 #111111 / 清新 #0b7a52），
  * 因此自动跟随主题。
  *
  * 引擎加载失败时降级为三个点的省略号——绝不因动画崩掉整个消息流。

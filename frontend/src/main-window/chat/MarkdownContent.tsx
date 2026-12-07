@@ -543,13 +543,7 @@ function effectiveAlignment(column: MarkdownTableColumn): 'left' | 'center' | 'r
   return column.numeric ? 'right' : column.align
 }
 
-function TableHeaderCell({
-  column,
-  first,
-}: {
-  column: MarkdownTableColumn
-  first: boolean
-}) {
+function TableHeaderCell({ column, first }: { column: MarkdownTableColumn; first: boolean }) {
   return (
     <th
       scope="col"
@@ -1132,7 +1126,11 @@ const TOKEN_RULES: Record<string, TokenRule[]> = {
         /\b(?:clear|set|use|save|gen|generate|replace|drop|keep|by|sort|merge|joinby|append|collapse|reshape|egen|regress|logit|probit|ivregress|xtreg|reghdfe|areg|fe|xtset|tsset|eststo|esttab|xml_tab|graph|twoway|scatter|lfit|local|global|foreach|forvalues|if|else|capture|program|define|mata|tempfile|tempvar|export|import|delimit|insheet|outsheet|describe|summarize|tabulate|tab|count|list|display|assert|confirm|return|scalar|matrix|macro|args|syntax|preserve|restore|quietly|noisily|version|adopath|ssc|net|findfile|include|run|erase|mkdir|cd|log|translate|putexcel|putdocx|statsby|bootstrap|simulate|sampling|seed|set seed)\b/g,
       className: 'token-keyword',
     },
-    { regex: /\b(?:e\([A-Za-z_][A-Za-z0-9_]*\)|r\([A-Za-z_][A-Za-z0-9_]*\)|_all|_n|_N|_b|_se|_cons|_pi)\b/g, className: 'token-builtin' },
+    {
+      regex:
+        /\b(?:e\([A-Za-z_][A-Za-z0-9_]*\)|r\([A-Za-z_][A-Za-z0-9_]*\)|_all|_n|_N|_b|_se|_cons|_pi)\b/g,
+      className: 'token-builtin',
+    },
     { regex: /\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g, className: 'token-number' },
   ],
   diff: [

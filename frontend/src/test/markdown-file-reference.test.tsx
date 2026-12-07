@@ -91,7 +91,7 @@ describe('MarkdownContent 文件引用', () => {
   })
 
   it('含空格的合法路径仍可识别', () => {
-    const text = String.raw`C:\Program Files\Nuphus\nuphus.exe`
+    const text = String.raw`C:\Program Files\ClawsNext\clawsnext.exe`
     expect(extractFilePaths(text).map(range => text.slice(range.start, range.end))).toEqual([text])
   })
 
@@ -110,7 +110,9 @@ describe('MarkdownContent 文件引用', () => {
       String.raw`C:\repo\results\run.smcl`,
     ]
     for (const path of paths) {
-      expect(extractFilePaths(path).map(range => path.slice(range.start, range.end))).toEqual([path])
+      expect(extractFilePaths(path).map(range => path.slice(range.start, range.end))).toEqual([
+        path,
+      ])
     }
   })
 })

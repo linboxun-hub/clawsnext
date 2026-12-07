@@ -5,7 +5,7 @@
    ① 语义层   —— 新代码唯一允许引用的变量：
                    --surface-*、--fg-*、--line-*、--accent 系、状态色系、
                    --fz-*、--radius-N、--space-N、--dur-*、--ease-* 等
-    ①b 默认视觉层 —— Nuphus 默认视觉语言（--wash / --ink-* / --solid / --rule-* /
+    ①b 默认视觉层 —— ClawsNext 默认视觉语言（--wash / --ink-* / --solid / --rule-* /
                     --ok / --signal / --ember），新代码优先引用；
                     权威定义见 plugin/skills/builtin/ui-design/SKILL.md
     ② 基础层   —— 阴影 / 玻璃 / 字体族 / 组件尺寸（语义化命名，继续可用）
@@ -45,7 +45,7 @@
   --line-2: rgba(255, 255, 255, 0.09); /* 常规边框 */
   --line-3: rgba(255, 255, 255, 0.14); /* 强边框 */
 
-  /* ── ①b 语义层：默认视觉层（Nuphus 默认视觉语言，新代码优先引用）──
+  /* ── ①b 语义层：默认视觉层（ClawsNext 默认视觉语言，新代码优先引用）──
      与上方 --surface-* / --fg-* / --line-* 并列：旧层属存量 CSS，逐块迁移。
      语义：wash = 容器/控件洗底；ink-1..5 = 墨色文字阶；solid = 深色块底；
      rule = 描边（仅密集列表用）；ok/signal/ember = 成功/极少信号/警示强调。 */

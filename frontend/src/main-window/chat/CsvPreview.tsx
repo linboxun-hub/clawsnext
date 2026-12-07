@@ -22,20 +22,21 @@ export function CsvPreview({ content, delimiter }: { content: string; delimiter?
     <div className="pv-dta pv-csv">
       <div className="pv-dta-meta">
         <span className="pv-dta-count">
-          {t('preview.csvMeta', parsed.totalRows.toLocaleString(), parsed.totalColumns.toLocaleString())}
+          {t(
+            'preview.csvMeta',
+            parsed.totalRows.toLocaleString(),
+            parsed.totalColumns.toLocaleString(),
+          )}
         </span>
         <span className="pv-dta-label">{parsed.delimiter === '\t' ? 'TSV' : 'CSV'}</span>
       </div>
-      <div
-        className="pv-dta-scroll"
-        role="region"
-        aria-label={t('preview.csvRegion')}
-        tabIndex={0}
-      >
+      <div className="pv-dta-scroll" role="region" aria-label={t('preview.csvRegion')} tabIndex={0}>
         <table className="pv-dta-table">
           <thead>
             <tr>
-              <th className="pv-dta-rownum" scope="col">#</th>
+              <th className="pv-dta-rownum" scope="col">
+                #
+              </th>
               {Array.from({ length: shownColumns }, (_, column) => (
                 <th key={column} scope="col" title={headers[column] ?? ''}>
                   {headers[column] ?? ''}
@@ -59,7 +60,11 @@ export function CsvPreview({ content, delimiter }: { content: string; delimiter?
       </div>
       {parsed.truncated && (
         <div className="pv-dta-more">
-          {t('preview.csvTruncated', parsed.rows.length.toLocaleString(), shownColumns.toLocaleString())}
+          {t(
+            'preview.csvTruncated',
+            parsed.rows.length.toLocaleString(),
+            shownColumns.toLocaleString(),
+          )}
         </div>
       )}
     </div>

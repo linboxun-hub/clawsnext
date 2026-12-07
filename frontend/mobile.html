@@ -26,7 +26,7 @@
       // 注：CSP script-src 'self' 会拒绝本内联脚本（外部 load-guard.js 不受影响）——
       // 主题预置属渐进增强，React 挂载后 theme.ts 仍会正确设置，不影响功能。
       try {
-        var t = localStorage.getItem('nuphus_mobile_theme')
+        var t = localStorage.getItem('clawsnext_mobile_theme') || localStorage.getItem('nuphus_mobile_theme')
         if (t !== 'light') document.documentElement.setAttribute('data-theme', 'dark')
       } catch (e) {}
       // PWA：注册 Service Worker（仅 secure context 生效——HTTPS 或 localhost；

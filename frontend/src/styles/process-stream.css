@@ -1,8 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════════════
    过程流（StatG 式行式过程流）—— 取代原「思考卡片」
    视觉规格来源：StatG design_preview/index_animated.html 的 .ix-* / .think-* /
-   .tt-* 规则；类名改 ps-* 前缀（避免与 Nuphus 自身样式相撞），令牌直接用
-   Nuphus 语义层，因此暗色 / 浅色 / 清新三套主题自动跟随。
+   .tt-* 规则；类名改 ps-* 前缀（避免与 ClawsNext 自身样式相撞），令牌直接用
+   ClawsNext 语义层，因此暗色 / 浅色 / 清新三套主题自动跟随。
    设计要点：没有图标、没有边框、没有底色块，全行只剩末尾一个 ›。
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -32,7 +32,9 @@
   font-size: 13px;
   line-height: 1.7;
   color: var(--fg-4);
-  transition: color 0.18s, background 0.15s;
+  transition:
+    color 0.18s,
+    background 0.15s;
 }
 .ps-head:hover {
   background: var(--wash);
@@ -100,7 +102,10 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font: 12px/1.7 ui-monospace, Consolas, monospace;
+  font:
+    12px/1.7 ui-monospace,
+    Consolas,
+    monospace;
   color: var(--fg-3);
 }
 .ps-cname {
@@ -140,7 +145,9 @@
   font-size: 13px;
   line-height: 1.7;
   color: var(--fg-4);
-  transition: color 0.18s, background 0.15s;
+  transition:
+    color 0.18s,
+    background 0.15s;
 }
 .ps-task-head:hover {
   background: var(--wash);

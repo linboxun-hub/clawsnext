@@ -828,9 +828,7 @@ function OfficeTextPreview({
   return (
     <div className="pv-md pv-office">
       <MarkdownContent content={result.text} />
-      {result.truncated && (
-        <div className="pv-dta-more">{t('preview.officeTruncated')}</div>
-      )}
+      {result.truncated && <div className="pv-dta-more">{t('preview.officeTruncated')}</div>}
     </div>
   )
 }
@@ -874,9 +872,7 @@ function FileInfoPreview({
     }
   }, [path])
 
-  const modified = metadata?.modified_ms
-    ? new Date(metadata.modified_ms).toLocaleString()
-    : '—'
+  const modified = metadata?.modified_ms ? new Date(metadata.modified_ms).toLocaleString() : '—'
 
   return (
     <div className="pv-file-info">

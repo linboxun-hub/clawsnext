@@ -39,7 +39,9 @@ const SRC = {
   path: 'D:\\proj\\src',
   truncated: false,
   skippedHidden: 0,
-  entries: [{ name: 'main.rs', path: 'D:\\proj\\src\\main.rs', kind: 'file', size: 512, mtime: '' }],
+  entries: [
+    { name: 'main.rs', path: 'D:\\proj\\src\\main.rs', kind: 'file', size: 512, mtime: '' },
+  ],
 }
 
 describe('RailFilesPanel（项目文件树）', () => {
@@ -102,7 +104,9 @@ describe('RailFilesPanel（项目文件树）', () => {
     render(<RailFilesPanel t={t} />)
     await waitFor(() => expect(screen.getByRole('button', { name: /archive/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: /archive/ }))
-    expect(await screen.findByTestId('agent-file-preview')).toHaveTextContent('D:\\proj\\archive.bin')
+    expect(await screen.findByTestId('agent-file-preview')).toHaveTextContent(
+      'D:\\proj\\archive.bin',
+    )
     expect(openSpy).not.toHaveBeenCalled()
   })
 
@@ -148,7 +152,12 @@ describe('RailFilesPanel（项目文件树）', () => {
   })
 
   it('空目录有提示', async () => {
-    listSpy.mockResolvedValueOnce({ path: 'D:\\proj', entries: [], truncated: false, skippedHidden: 0 })
+    listSpy.mockResolvedValueOnce({
+      path: 'D:\\proj',
+      entries: [],
+      truncated: false,
+      skippedHidden: 0,
+    })
     render(<RailFilesPanel t={t} />)
     await waitFor(() => expect(screen.getByText('rail.filesEmpty')).toBeTruthy())
   })

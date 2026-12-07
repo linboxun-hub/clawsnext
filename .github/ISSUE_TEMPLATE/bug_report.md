@@ -1,6 +1,6 @@
 ---
 name: Bug 报告
-about: 报告一个 bug，帮助我们改进 Nuphus
+about: 报告一个 bug，帮助我们改进 ClawsNext
 title: "[Bug] "
 labels: bug
 assignees: ''
@@ -12,7 +12,7 @@ assignees: ''
 
 ## 复现步骤
 
-1. 打开 Nuphus
+1. 打开 ClawsNext
 2. 执行 ...
 3. 观察到 ...
 
@@ -26,11 +26,11 @@ assignees: ''
 
 ## 环境信息
 
-- Nuphus 版本：[如 0.1.0 / commit hash]
+- ClawsNext 版本：[如 0.1.0 / commit hash]
 - 操作系统：[Windows / macOS / Linux + 版本]
 - 安装方式：[源码构建 / 预编译包]
 - LLM Provider：[DeepSeek / Anthropic / OpenAI / 其他]
 
 ## 截图 / 日志
 
-如有，请附上截图或 `nuphus-debug.log` 中的相关行。
+如有，请附上截图或 `clawsnext-debug.log` 中的相关行。

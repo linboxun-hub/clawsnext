@@ -74,7 +74,7 @@ async fn wait_stream_cancel(flag: Option<&AtomicBool>) {
 /// `data: [DONE]`、`finish_reason`（任意非空值）、以及对端关闭连接。
 /// 原实现只把「连接关闭」当正常结束，`[DONE]` 被 `continue` 掉、
 /// `finish_reason` 只识别 `"length"`，于是上游只要**发完内容不断连**
-/// （中转网关的常见行为），Nuphus 就空等 idle 超时 → 误判「流卡死」
+/// （中转网关的常见行为），ClawsNext 就空等 idle 超时 → 误判「流卡死」
 /// → 走断流 salvage → 前端收到 `stream_truncated`、消息被标记为传输中断
 /// ⇒ 用户看到「句子没说完直接停止」，而内容其实早已完整。
 ///
@@ -2077,7 +2077,7 @@ mod salvage_tests {
 
     /// 已有完整用例覆盖半截流（见 salvaging_partial_text_on_transport_break）。
     /// 这里补「**finish_reason 后上游不发 [DONE] 也不断连**」——生产里千问 3.8-max
-    /// 正是这个形态：内容早已完整，Nuphus 却用 60s idle 判成「流卡死」→ 走断流
+    /// 正是这个形态：内容早已完整，ClawsNext 却用 60s idle 判成「流卡死」→ 走断流
     /// salvage → 前端弹 `stream_truncated`、消息被标记为传输中断。
     ///
     /// 期望：宽限到期按**正常结束**收尾 —— Ok、MessageStop、文本完整、**没有**

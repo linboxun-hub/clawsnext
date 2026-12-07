@@ -76,18 +76,14 @@ describe('parseMarkdownTable', () => {
   })
 
   it('第二行不是分隔行时拒绝解析', () => {
-    expect(
-      parseMarkdownTable(['| A | B |', '| 不是 | 分隔行 |', '| 1 | 2 |']),
-    ).toBeNull()
+    expect(parseMarkdownTable(['| A | B |', '| 不是 | 分隔行 |', '| 1 | 2 |'])).toBeNull()
   })
 })
 
 describe('MarkdownContent 表格 DOM', () => {
   it('空列不再被吞：每行单元格数与表头一致', () => {
     const { container } = render(
-      <MarkdownContent
-        content={'| A | B | C |\n| --- | --- | --- |\n| 1 |  | 3 |\n| 4 | 5 |'}
-      />,
+      <MarkdownContent content={'| A | B | C |\n| --- | --- | --- |\n| 1 |  | 3 |\n| 4 | 5 |'} />,
     )
     const table = container.querySelector('table')!
     expect(table.querySelectorAll('thead th')).toHaveLength(3)
@@ -118,9 +114,7 @@ describe('MarkdownContent 表格 DOM', () => {
   it('数值列自动右对齐，显式左对齐不被覆盖', () => {
     const { container } = render(
       <MarkdownContent
-        content={
-          '| 自动数值 | 显式左 |\n| --- | :--- |\n| 1.23 | 1.23 |\n| -0.45 | -0.45 |'
-        }
+        content={'| 自动数值 | 显式左 |\n| --- | :--- |\n| 1.23 | 1.23 |\n| -0.45 | -0.45 |'}
       />,
     )
     const ths = container.querySelectorAll('th')

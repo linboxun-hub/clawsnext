@@ -1,6 +1,6 @@
-# Nuphus Shell Hooks 配置
-# 路径: Nuphus/hooks/hooks.yaml
-# 所有路径相对于 Nuphus 项目根目录
+# ClawsNext Shell Hooks 配置
+# 路径: ClawsNext/hooks/hooks.yaml
+# 所有路径相对于 ClawsNext 项目根目录
 
 hooks:
   pre_tool_call: hooks/pre_tool_call.sh

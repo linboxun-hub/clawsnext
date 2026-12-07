@@ -5,7 +5,7 @@
 //! （src-tauri/src/ext_agent/），本模块只注册工具定义并通过 ext_agent_bridge 桥接调用。
 //!
 //! 权限：注册归 ToolCategory::SystemAutomation（同 desktop_* 类），
-//! 首次调用走既有 SecurityCheck 审批流 —— 这是 Nuphus 自己的工具权限，
+//! 首次调用走既有 SecurityCheck 审批流 —— 这是 ClawsNext 自己的工具权限，
 //! 与外部 Agent 的确认态是两回事。
 
 use crate::permissions::ToolCategory;

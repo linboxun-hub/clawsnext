@@ -211,7 +211,7 @@ function IconInfo({ color }: { color: string }) {
   return <Info size={14} color={color} absoluteStrokeWidth strokeWidth={1.4} />
 }
 
-/** Nuphus-proprietary workflow glyph (three nodes + connectors) — no lucide equivalent, kept hand-rolled. */
+/** ClawsNext-proprietary workflow glyph (three nodes + connectors) — no lucide equivalent, kept hand-rolled. */
 function IconWorkflow({ color }: { color: string }) {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">

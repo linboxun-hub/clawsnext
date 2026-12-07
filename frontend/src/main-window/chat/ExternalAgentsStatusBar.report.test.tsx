@@ -5,6 +5,18 @@ import ExternalAgentsStatusBar from './ExternalAgentsStatusBar'
 import * as api from '../lib/api'
 import type { ExternalAgentStatus } from '../lib/api'
 
+const { openRailFileSpy } = vi.hoisted(() => ({ openRailFileSpy: vi.fn() }))
+
+vi.mock('../shell/railFilePreview', () => ({
+  openRailFile: (...args: unknown[]) => openRailFileSpy(...args),
+  closeRailFile: vi.fn(),
+  useRailFilePreview: () => null,
+}))
+
+vi.mock('./PreviewOverlay', () => ({
+  baseName: (path: string) => path.split(/[\\/]/).pop() || path,
+}))
+
 vi.mock('../lib/api', () => ({
   listAgentStatuses: vi.fn(),
   listAgentDeliverables: vi.fn(),
@@ -13,13 +25,7 @@ vi.mock('../lib/api', () => ({
   notifyExtAgentRemoved: vi.fn().mockResolvedValue(undefined),
   extractAgentIcon: vi.fn().mockResolvedValue(null),
   getLanguage: vi.fn().mockResolvedValue(null),
-  readFile: vi.fn(),
-  readFileBase64: vi.fn(),
-  openPath: vi.fn().mockResolvedValue(undefined),
-  revealPath: vi.fn().mockResolvedValue(undefined),
 }))
-
-vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }))
 
 const REPORT_PATH = String.raw`C:\项目 资料\reports\验收 报告.md`
 const LATEST_REPORT = '最近上报报告'
@@ -59,7 +65,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listAgentDeliverables).mockResolvedValue([])
   vi.mocked(api.listExternalAgents).mockResolvedValue([])
-  vi.mocked(api.readFile).mockResolvedValue('# 验收完成\n\n全部检查通过。')
 })
 
 afterEach(() => {
@@ -68,7 +73,7 @@ afterEach(() => {
 })
 
 describe('外部 Agent 最近上报报告预览', () => {
-  it('把旧事件的报告标为最近上报，使用原始中文空格路径打开真实预览并可关闭', async () => {
+  it('把旧事件的报告标为最近上报，并将原始中文空格路径交给右侧预览', async () => {
     const dialog = await openAgent({
       status: 'done',
       summary: '上一项任务完成',
@@ -77,20 +82,17 @@ describe('外部 Agent 最近上报报告预览', () => {
     })
 
     expect(within(dialog).queryByText('暂无交付物')).not.toBeInTheDocument()
-    expect(api.readFile).not.toHaveBeenCalled()
+    const latestReport = within(dialog).getByRole('button', { name: LATEST_REPORT })
+    expect(latestReport).toHaveAttribute('title', `${LATEST_REPORT}\n${REPORT_PATH}`)
+    expect(latestReport).toHaveTextContent('验收 报告.md')
+    expect(openRailFileSpy).not.toHaveBeenCalled()
+
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: LATEST_REPORT }))
+      fireEvent.click(latestReport)
     })
 
-    expect(api.readFile).toHaveBeenCalledWith(REPORT_PATH)
-    expect(screen.getByRole('heading', { name: '验收完成' })).toBeInTheDocument()
-    expect(screen.getByText('全部检查通过。')).toBeInTheDocument()
-    expect(screen.getByTitle(REPORT_PATH)).toHaveTextContent('验收 报告.md')
-    expect(api.openPath).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByTitle('关闭预览'))
-    expect(screen.queryByRole('heading', { name: '验收完成' })).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: LATEST_REPORT })).toBeInTheDocument()
+    expect(openRailFileSpy).toHaveBeenCalledWith(REPORT_PATH)
+    expect(screen.queryByRole('dialog', { name: 'opencode' })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -103,7 +105,7 @@ describe('外部 Agent 最近上报报告预览', () => {
   ])('没有有效报告路径时不显示入口：%j', async lastEvent => {
     const dialog = await openAgent(lastEvent)
     expect(within(dialog).queryByRole('button', { name: LATEST_REPORT })).not.toBeInTheDocument()
-    expect(api.readFile).not.toHaveBeenCalled()
+    expect(openRailFileSpy).not.toHaveBeenCalled()
   })
 
   it('交付物列表仍在加载时也可预览最近上报报告', async () => {
@@ -114,21 +116,17 @@ describe('外部 Agent 最近上报报告预览', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: LATEST_REPORT }))
     })
-    expect(screen.getByRole('heading', { name: '验收完成' })).toBeInTheDocument()
+    expect(openRailFileSpy).toHaveBeenCalledWith(REPORT_PATH)
   })
 
-  it('缺失文件沿用预览错误反馈，并可退出预览', async () => {
-    vi.mocked(api.readFile).mockRejectedValue('报告文件不存在')
-    const dialog = await openAgent({ report_path: REPORT_PATH })
+  it('非空报告路径不做 trim 改写，原始值交给右侧预览', async () => {
+    const paddedPath = ` \t${REPORT_PATH}\n `
+    const dialog = await openAgent({ report_path: paddedPath })
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: LATEST_REPORT }))
     })
 
-    expect(screen.getByText('无法预览此文件')).toBeInTheDocument()
-    expect(screen.getByText('报告文件不存在')).toBeInTheDocument()
-    fireEvent.keyDown(window, { key: 'Escape' })
-    expect(screen.queryByText('无法预览此文件')).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: LATEST_REPORT })).toBeInTheDocument()
+    expect(openRailFileSpy).toHaveBeenCalledWith(paddedPath)
   })
 
   it('英文界面明确标为上次上报的报告', async () => {

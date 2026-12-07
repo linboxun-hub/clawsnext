@@ -9,7 +9,7 @@
 |---|---|
 | `src/browser/mod.rs`（15） | 主 crate 侧重导出 shim（对外 API 不变），Tauri 壳经它取脚本常量而无需直接依赖 browser crate |
 | `crates/nuphus-browser/src/client.rs`（6111） | **核心**：BrowserClient 全量能力 + 启动/附着/自愈 + 单测与集成测试 |
-| `crates/nuphus-browser/src/chrome_finder.rs`（207） | 跨平台定位 Chrome/Chromium/Edge，管理 Nuphus 自管 profile 目录 |
+| `crates/nuphus-browser/src/chrome_finder.rs`（207） | 跨平台定位 Chrome/Chromium/Edge，管理 ClawsNext 自管 profile 目录 |
 | `crates/nuphus-browser/src/shared.rs`（71） | 进程级常驻 tokio runtime + 进程级共享 BrowserClient 单例 + get-or-launch |
 | `crates/nuphus-browser/src/cookie_source.rs`（51） | 可插拔 Cookie 数据源（host 注册 loader，模块不关心来源） |
 | `crates/nuphus-browser/src/annotation_overlay.rs`（770） | 标注 overlay JS 脚本常量（**生成物**，真源在前端） |
@@ -23,7 +23,7 @@
 
 - **把 Chrome/Edge 变成可编程的 Agent 之手**：导航、点击、输入、按键、滚动、截图、提取、批量执行，全部走 CDP。
 - **把「浏览器连接」当易碎资源治理**：连接会死（Chrome 被用户关掉/崩溃/指纹浏览器窗口重开换端口），内建「证明式判死 + 自愈重连」（ConnectionLiveness / heal_external_endpoint / reconnect）。
-- **把实例选择权交给用户**：既支持 Nuphus 自管 Chrome（固定 profile，登录态持久），也支持附着用户配置的指纹浏览器（AdsPower 等，经 --remote-debugging-port 暴露 CDP，窗口重开后按 exe 路径自动重新解析端口）。
+- **把实例选择权交给用户**：既支持 ClawsNext 自管 Chrome（固定 profile，登录态持久），也支持附着用户配置的指纹浏览器（AdsPower 等，经 --remote-debugging-port 暴露 CDP，窗口重开后按 exe 路径自动重新解析端口）。
 
 ## 规则与坑
 

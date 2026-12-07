@@ -557,7 +557,7 @@
   display: block;
 }
 /* 标题栏品牌：显示「标记 + ClawsNext + 下拉箭头」。
-   （图 2 的 Nuphus 原版就是「logo + 名称 ∨」这一组，名称可点开菜单。） */
+   （图 2 的 ClawsNext 原版就是「logo + 名称 ∨」这一组，名称可点开菜单。） */
 .app-shell .title-bar .title-bar-about {
   display: inline-flex;
   align-items: center;

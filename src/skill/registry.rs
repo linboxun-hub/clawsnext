@@ -112,7 +112,7 @@ impl SkillRegistry {
                     return Err(format!(
                         "无法从目录安装技能: {}\n\
                          skill.json 缺失或无法解析，且技能目录根没有 SKILL.md 可用于合成。\
-                         Nuphus 要求 SKILL.md 位于技能目录根；若这是一个包含多个技能的仓库根\
+                         ClawsNext 要求 SKILL.md 位于技能目录根；若这是一个包含多个技能的仓库根\
                          （如 Claude Code plugin 布局，技能在 skills/<分类>/<技能名>/ 下），\
                          请先取出目标技能目录（连同其 SKILL.md 与 data/）再安装。",
                         source
@@ -377,7 +377,7 @@ impl SkillRegistry {
                 }
             };
 
-            // 拒绝「哑巴技能」：Nuphus 的技能内容只取自技能目录根的 SKILL.md
+            // 拒绝「哑巴技能」：ClawsNext 的技能内容只取自技能目录根的 SKILL.md
             // （get_skill_md 不递归子目录）。缺它时安装会「成功」，列表里也能看到，
             // 但 skill_read 永远读不到正文——宁可在源头报错，也不产出这种半成品。
             if !tmp_dir.join("SKILL.md").exists() {
@@ -386,7 +386,7 @@ impl SkillRegistry {
                     "仓库根目录缺少 SKILL.md，已中止安装: {}\n\
                      该仓库大概率是 Claude Code plugin 型布局（技能位于 skills/<分类>/<技能名>/ 下，\
                      根目录只有 README 与 plugin 元数据），或根本不是技能仓库。\n\
-                     Nuphus 要求 SKILL.md 位于技能目录根，请先单独取出目标技能目录\
+                     ClawsNext 要求 SKILL.md 位于技能目录根，请先单独取出目标技能目录\
                      （连同其 SKILL.md 与 data/），再改用本地目录方式安装。",
                     url
                 ));

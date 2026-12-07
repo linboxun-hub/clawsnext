@@ -388,7 +388,7 @@ export function RailTerminalPanel({ t }: { t: RailTranslate }) {
     const id = sessionRef.current
     if (!grid || !id) return
     // 组合键（IME）与浏览器快捷键放行
-    if (e.metaKey || e.altKey && e.ctrlKey) return
+    if (e.metaKey || (e.altKey && e.ctrlKey)) return
     const bytes = keyToBytes(e.key, {
       ctrl: e.ctrlKey,
       alt: e.altKey,
@@ -424,7 +424,12 @@ export function RailTerminalPanel({ t }: { t: RailTranslate }) {
         >
           {t('rail.termClear')}
         </button>
-        <button type="button" className="rail-term-btn" onClick={restart} title={t('rail.termRestart')}>
+        <button
+          type="button"
+          className="rail-term-btn"
+          onClick={restart}
+          title={t('rail.termRestart')}
+        >
           {t('rail.termRestart')}
         </button>
       </div>

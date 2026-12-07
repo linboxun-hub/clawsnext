@@ -68,7 +68,10 @@ export function repoLabel(raw: string): string {
 
 /** 展示用：官网的主机名（去掉 www.） */
 export function websiteLabel(raw: string): string {
-  const v = raw.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+  const v = raw
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '')
   return v.replace(/^www\./i, '')
 }
 

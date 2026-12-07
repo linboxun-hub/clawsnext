@@ -1,6 +1,6 @@
 //! 外部 Agent 交接门铃 — HandoffStore
 //!
-//! 背景：Nuphus 派发任务给外部 Agent（终端 curl / 本地 WebUI 等）后，
+//! 背景：ClawsNext 派发任务给外部 Agent（终端 curl / 本地 WebUI 等）后，
 //! 外部 Agent 完工/进度通过 HTTP POST 上报到本模块维护的门铃端点。
 //! 本模块只负责「存」：事件入队后由 react_loop 在轮次边界被动 drain 注入
 //! Leader 上下文 —— 事件驱动，无任何轮询/定时器扫描。

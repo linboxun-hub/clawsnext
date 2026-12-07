@@ -5,15 +5,15 @@
  *   用户侧 = 「U」，智能体侧 = 「A」。两者**完全同构**，仅字母不同 ——
  *   角色辨识只靠字母本身，不靠底色差异、不靠描边、不靠角标。
  *
- * 为什么替换 NuphusLogo:
- *   原默认头像两侧共用同一个 `<NuphusLogo variant="mark">`（与 TitleBar 同款），
+ * 为什么替换 ClawsNextAvatar:
+ *   原默认头像两侧共用同一个 `<ClawsNextAvatar variant="mark">`（与 TitleBar 同款），
  *   为区分用户侧还把 logo 旋转 180°「拟人形」（themes.css 的
  *   `.avatar-preview--flip`）—— 那是 hack：既不成人形，也无法稳定区分，
  *   还把品牌标当成了头像。字母方案让「谁在说话」一眼可辨，同时把品牌标
  *   从头像位释放回它该在的地方（TitleBar / Splash / 关于页）。
  *
  * 尺寸语义与被替换物不同（有意为之）:
- *   NuphusLogo 是 20/22px 的小图标居中悬浮在 34/36px 容器里；
+ *   ClawsNextAvatar 是 20/22px 的小图标居中悬浮在 34/36px 容器里；
  *   字母头像 `size` 传**容器尺寸**（34/36）铺满 —— 与用户上传自定义图片时
  *   `.msg-avatar-img { width:100%; height:100% }` 的铺满行为一致，
  *   默认态与自定义态才统一（不会一个悬浮一个铺满）。

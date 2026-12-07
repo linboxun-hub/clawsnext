@@ -1,6 +1,6 @@
 # PaddleOCR ONNX 模型
 
-Nuphus 使用 PaddleOCR PP-OCRv4 进行 OCR 识别。
+ClawsNext 使用 PaddleOCR PP-OCRv4 进行 OCR 识别。
 
 ## 所需文件
 

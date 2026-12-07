@@ -241,13 +241,23 @@ export function RailStataPanel({ t }: { t: RailTranslate }) {
 
   const pickDir = useCallback(async () => {
     try {
-      const dir = await openDialog({ directory: true, multiple: false, title: t('rail.stataPickCwd') })
+      const dir = await openDialog({
+        directory: true,
+        multiple: false,
+        title: t('rail.stataPickCwd'),
+      })
       if (typeof dir === 'string' && dir) {
         setCwd(dir)
-        await stataConfigSet({ executable: manualPath.trim(), workingDir: dir, ssh, remoteCmd })
-          .catch(() => null)
+        await stataConfigSet({
+          executable: manualPath.trim(),
+          workingDir: dir,
+          ssh,
+          remoteCmd,
+        }).catch(() => null)
       }
-    } catch { /* 用户取消 */ }
+    } catch {
+      /* 用户取消 */
+    }
   }, [t, manualPath, ssh, remoteCmd])
 
   const pickDo = useCallback(async () => {
@@ -261,7 +271,9 @@ export function RailStataPanel({ t }: { t: RailTranslate }) {
         setDoFile(file)
         setPane('code')
       }
-    } catch { /* 用户取消 */ }
+    } catch {
+      /* 用户取消 */
+    }
   }, [t])
 
   const detected = install?.found === true
@@ -272,14 +284,18 @@ export function RailStataPanel({ t }: { t: RailTranslate }) {
       <div className="stata-head">
         <div className="stata-row">
           <span className="stata-label">{t('rail.stataCwd')}</span>
-          <span className="stata-path" title={cwd}>{cwd || '—'}</span>
+          <span className="stata-path" title={cwd}>
+            {cwd || '—'}
+          </span>
           <button type="button" className="stata-mini" onClick={pickDir}>
             {t('rail.stataChange')}
           </button>
         </div>
         <div className="stata-row">
           <span className="stata-label">{t('rail.stataDoFile')}</span>
-          <span className="stata-path" title={doFile}>{doFile || '—'}</span>
+          <span className="stata-path" title={doFile}>
+            {doFile || '—'}
+          </span>
           <button type="button" className="stata-mini" onClick={pickDo}>
             {t('rail.stataPick')}
           </button>
@@ -324,8 +340,12 @@ export function RailStataPanel({ t }: { t: RailTranslate }) {
             value={ssh}
             onChange={e => setSsh(e.target.value)}
             onBlur={() =>
-              stataConfigSet({ executable: manualPath.trim(), workingDir: cwd, ssh, remoteCmd })
-                .catch(() => null)
+              stataConfigSet({
+                executable: manualPath.trim(),
+                workingDir: cwd,
+                ssh,
+                remoteCmd,
+              }).catch(() => null)
             }
             placeholder="user@server"
             spellCheck={false}
@@ -378,9 +398,7 @@ export function RailStataPanel({ t }: { t: RailTranslate }) {
           </div>
         ) : pane === 'result' ? (
           <pre className="stata-log" ref={logRef}>
-            {logLines.length > 0
-              ? logLines.join('\n')
-              : t('rail.stataLogIdle')}
+            {logLines.length > 0 ? logLines.join('\n') : t('rail.stataLogIdle')}
           </pre>
         ) : (
           <div className="stata-artifacts">
@@ -401,7 +419,11 @@ export function RailStataPanel({ t }: { t: RailTranslate }) {
                   />
                 )}
                 {previewKind(preview.ext) === 'image' && (
-                  <img className="stata-img" alt={preview.name} src={convertFileSrc(preview.path, 'preview')} />
+                  <img
+                    className="stata-img"
+                    alt={preview.name}
+                    src={convertFileSrc(preview.path, 'preview')}
+                  />
                 )}
                 {previewKind(preview.ext) === 'text' && (
                   <pre className="stata-text">{previewText}</pre>

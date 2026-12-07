@@ -3,7 +3,9 @@ import { detectDelimiter, parseDelimitedText } from './csvParser'
 
 describe('parseDelimitedText', () => {
   it('支持引号内逗号、双引号转义、字段内换行和末尾空列', () => {
-    const result = parseDelimitedText('name,note,empty\r\nAlice,"hello, ""world""\nnext",\r\nBob,ok,\r\n')
+    const result = parseDelimitedText(
+      'name,note,empty\r\nAlice,"hello, ""world""\nnext",\r\nBob,ok,\r\n',
+    )
     expect(result.delimiter).toBe(',')
     expect(result.totalRows).toBe(3)
     expect(result.totalColumns).toBe(3)

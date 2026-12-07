@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  IconBrain,
-  IconCheck,
-  IconChevronDown,
-  IconSparkles,
-  IconWorkflow,
-} from '../../ui/Icons'
+import { IconBrain, IconCheck, IconChevronDown, IconSparkles, IconWorkflow } from '../../ui/Icons'
 import { useLanguage } from '../../locales'
 
 interface InputBarModeSwitcherProps {
@@ -26,9 +20,24 @@ const MODES: ReadonlyArray<{
   labelKey: string
   descKey: string
 }> = [
-  { id: 'leader', icon: IconBrain, labelKey: 'input.mode.leader', descKey: 'input.mode.leader.desc' },
-  { id: 'workflow', icon: IconWorkflow, labelKey: 'input.mode.workflow', descKey: 'input.mode.workflow.desc' },
-  { id: 'custom', icon: IconSparkles, labelKey: 'input.mode.custom', descKey: 'input.mode.custom.desc' },
+  {
+    id: 'leader',
+    icon: IconBrain,
+    labelKey: 'input.mode.leader',
+    descKey: 'input.mode.leader.desc',
+  },
+  {
+    id: 'workflow',
+    icon: IconWorkflow,
+    labelKey: 'input.mode.workflow',
+    descKey: 'input.mode.workflow.desc',
+  },
+  {
+    id: 'custom',
+    icon: IconSparkles,
+    labelKey: 'input.mode.custom',
+    descKey: 'input.mode.custom.desc',
+  },
 ]
 
 /** 输入栏模式胶囊：恢复可点击下拉，避免只读 chip 让人无法切回 Leader。 */
@@ -96,7 +105,9 @@ export function InputBarModeSwitcher({
         disabled={executing}
         onClick={() => setOpen(value => !value)}
       >
-        {executing && <span className="input-bar-status-dot" style={{ color: 'var(--mode-workflow)' }} />}
+        {executing && (
+          <span className="input-bar-status-dot" style={{ color: 'var(--mode-workflow)' }} />
+        )}
         <CurrentIcon size={13} />
         <span className="input-bar-mode-text">
           {currentMode === 'custom' ? 'CUSTOM' : currentMode === 'workflow' ? 'WORKFLOW' : 'LEADER'}

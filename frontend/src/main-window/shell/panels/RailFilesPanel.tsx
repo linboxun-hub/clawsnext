@@ -12,13 +12,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { railListDir, openPath, revealPath, type RailDirEntry } from '../../lib/api'
-import {
-  IconArrowLeft,
-  IconCopy,
-  IconExternalLink,
-  IconFile,
-  IconFolder,
-} from '../../../ui/Icons'
+import { IconArrowLeft, IconCopy, IconExternalLink, IconFile, IconFolder } from '../../../ui/Icons'
 import { showAppFeedback } from '../../../ui/islandChannel'
 import { RailIconFiles, RailIconArrowRight } from '../railIcons'
 import { closeRailFile, openRailFile, useRailFilePreview } from '../railFilePreview'
@@ -65,10 +59,15 @@ function fileTone(ext: string): string {
   if (['md', 'mdx', 'markdown', 'txt', 'log', 'rst'].includes(ext)) return 'doc'
   if (['csv', 'tsv', 'xls', 'xlsx', 'xlsm', 'ods', 'dta', 'parquet'].includes(ext)) return 'data'
   if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'bmp'].includes(ext)) return 'image'
-  if (['rs', 'ts', 'tsx', 'js', 'jsx', 'py', 'go', 'java', 'c', 'cpp', 'cs', 'php', 'rb'].includes(ext)) {
+  if (
+    ['rs', 'ts', 'tsx', 'js', 'jsx', 'py', 'go', 'java', 'c', 'cpp', 'cs', 'php', 'rb'].includes(
+      ext,
+    )
+  ) {
     return 'code'
   }
-  if (['json', 'jsonl', 'yaml', 'yml', 'toml', 'xml', 'ini', 'conf', 'env'].includes(ext)) return 'config'
+  if (['json', 'jsonl', 'yaml', 'yml', 'toml', 'xml', 'ini', 'conf', 'env'].includes(ext))
+    return 'config'
   if (['zip', 'rar', '7z', 'tar', 'gz', 'tgz'].includes(ext)) return 'archive'
   if (['mp4', 'mov', 'mkv', 'mp3', 'wav', 'flac'].includes(ext)) return 'media'
   return 'generic'
@@ -204,16 +203,13 @@ export function RailFilesPanel({ t }: { t: RailTranslate }) {
     [layers, load],
   )
 
-  const reveal = useCallback(
-    async (path: string) => {
-      try {
-        await revealPath(path)
-      } catch (e) {
-        showAppFeedback(e instanceof Error ? e.message : String(e), 'error')
-      }
-    },
-    [],
-  )
+  const reveal = useCallback(async (path: string) => {
+    try {
+      await revealPath(path)
+    } catch (e) {
+      showAppFeedback(e instanceof Error ? e.message : String(e), 'error')
+    }
+  }, [])
 
   const openExternally = useCallback(async (path: string) => {
     try {
@@ -259,7 +255,7 @@ export function RailFilesPanel({ t }: { t: RailTranslate }) {
     (dirPath: string, depth: number): React.ReactNode => {
       const state = layers.get(dirPath)
       if (!state) return null
-      const expandedSet = dirPath === '' ? state.expanded : layers.get('')?.expanded ?? new Set()
+      const expandedSet = dirPath === '' ? state.expanded : (layers.get('')?.expanded ?? new Set())
       const entries = [...state.entries].sort((a, b) => {
         const dirDiff = Number(b.kind === 'dir') - Number(a.kind === 'dir')
         return dirDiff || a.name.localeCompare(b.name, 'zh-CN', { numeric: true })
@@ -301,7 +297,9 @@ export function RailFilesPanel({ t }: { t: RailTranslate }) {
                 {ext ? <span className="rail-file-ext">.{ext}</span> : null}
               </span>
             </button>
-            {isDir && isOpen ? <div className="rail-file-children">{renderLayer(entry.path, depth + 1)}</div> : null}
+            {isDir && isOpen ? (
+              <div className="rail-file-children">{renderLayer(entry.path, depth + 1)}</div>
+            ) : null}
           </div>
         )
       })

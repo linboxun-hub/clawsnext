@@ -1,6 +1,6 @@
 # Tauri 壳 · desktop-api 底层桌面 API crate（src-tauri/crates/desktop-api/）
 
-> 定位：**把「截图 / OCR / YOLO / 键鼠输入 / 剪贴板 / 窗口枚举」这些与操作系统直接对话的底层桌面能力，收敛成一个可被 nuphus core 以 path 依赖引入、也可独立编译成 HTTP 服务二进制的 Rust crate**——它是 Nuphus 桌面自动化的执行层（effector），core 的 `src/desktop/` 是策略层（policy）。
+> 定位：**把「截图 / OCR / YOLO / 键鼠输入 / 剪贴板 / 窗口枚举」这些与操作系统直接对话的底层桌面能力，收敛成一个可被 nuphus core 以 path 依赖引入、也可独立编译成 HTTP 服务二进制的 Rust crate**——它是 ClawsNext 桌面自动化的执行层（effector），core 的 `src/desktop/` 是策略层（policy）。
 > 规模：28 文件约 6.3k 行；crate 版本 2.0.0。
 
 ## 结构

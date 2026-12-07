@@ -1,4 +1,4 @@
-//! Nuphus Memory System
+//! ClawsNext Memory System
 
 pub mod entry;
 pub mod tenets;

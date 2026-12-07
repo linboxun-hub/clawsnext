@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  IconBrain,
-  IconCheck,
-  IconChevronDown,
-  IconFlaskConical,
-} from '../../ui/Icons'
+import { IconBrain, IconCheck, IconChevronDown, IconFlaskConical } from '../../ui/Icons'
 import { useLanguage } from '../../locales'
 import { playUiSound } from '../../ui/sound'
 
@@ -16,12 +11,7 @@ interface ModeSwitcherProps {
   onOpenResearch?: () => void | Promise<void>
 }
 
-export function ModeSwitcher({
-  mode,
-  executing,
-  onSetMode,
-  onOpenResearch,
-}: ModeSwitcherProps) {
+export function ModeSwitcher({ mode, executing, onSetMode, onOpenResearch }: ModeSwitcherProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
@@ -41,7 +31,10 @@ export function ModeSwitcher({
     updatePosition()
     firstItemRef.current?.focus()
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) {
+      if (
+        !rootRef.current?.contains(event.target as Node) &&
+        !menuRef.current?.contains(event.target as Node)
+      ) {
         setOpen(false)
       }
     }
@@ -97,48 +90,59 @@ export function ModeSwitcher({
         aria-label={`${t('app.name')} · ${t('mode.switch')}`}
         title={executing ? t('mode.locked') : t('mode.switch')}
         disabled={executing || switching}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(value => !value)}
       >
         <IconBrain size={15} aria-hidden />
         <span className="mode-switcher__label">{t('app.name')}</span>
         <IconChevronDown size={12} aria-hidden />
       </button>
 
-      {open && createPortal(
-        <div
-          ref={menuRef}
-          className="mode-switcher__menu"
-          style={{ top: menuPos.top, left: menuPos.left }}
-          role="menu"
-          aria-label={t('mode.switch')}
-        >
-          <div className="mode-switcher__heading">{t('mode.heading')}</div>
-
-          <button
-            ref={firstItemRef}
-            type="button"
-            role="menuitemradio"
-            aria-checked="true"
-            className="mode-switcher__item"
-            onClick={selectClawsNext}
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="mode-switcher__menu"
+            style={{ top: menuPos.top, left: menuPos.left }}
+            role="menu"
+            aria-label={t('mode.switch')}
           >
-            <span className="mode-switcher__icon"><IconBrain size={16} aria-hidden /></span>
-            <span className="mode-switcher__copy"><strong>{t('app.name')}</strong><small>{t('mode.leader.desc')}</small></span>
-            <IconCheck size={14} className="mode-switcher__check" aria-hidden />
-          </button>
+            <div className="mode-switcher__heading">{t('mode.heading')}</div>
 
-          <button
-            type="button"
-            role="menuitem"
-            className="mode-switcher__item"
-            onClick={() => void openResearch()}
-          >
-            <span className="mode-switcher__icon mode-switcher__icon--research"><IconFlaskConical size={16} aria-hidden /></span>
-            <span className="mode-switcher__copy"><strong>ClawsHerdr</strong><small>{t('mode.research.desc')}</small></span>
-          </button>
-        </div>,
-        document.body,
-      )}
+            <button
+              ref={firstItemRef}
+              type="button"
+              role="menuitemradio"
+              aria-checked="true"
+              className="mode-switcher__item"
+              onClick={selectClawsNext}
+            >
+              <span className="mode-switcher__icon">
+                <IconBrain size={16} aria-hidden />
+              </span>
+              <span className="mode-switcher__copy">
+                <strong>{t('app.name')}</strong>
+                <small>{t('mode.leader.desc')}</small>
+              </span>
+              <IconCheck size={14} className="mode-switcher__check" aria-hidden />
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              className="mode-switcher__item"
+              onClick={() => void openResearch()}
+            >
+              <span className="mode-switcher__icon mode-switcher__icon--research">
+                <IconFlaskConical size={16} aria-hidden />
+              </span>
+              <span className="mode-switcher__copy">
+                <strong>ClawsHerdr</strong>
+                <small>{t('mode.research.desc')}</small>
+              </span>
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

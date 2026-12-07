@@ -46,7 +46,7 @@ vi.mock('./McpPage', () => ({ McpPage: () => <div data-testid="page-mcp" /> }))
 vi.mock('./GithubPage', () => ({
   GithubPage: () => <div data-testid="page-github" />,
 }))
-/* 灵魂：单模块（显示开关 + 用户 / Nuphus 两条身份行）—— 壳测试只钉「分区切换」，
+/* 灵魂：单模块（显示开关 + 用户 / ClawsNext 两条身份行）—— 壳测试只钉「分区切换」，
    模块内容由 SoulPage 自己的单测覆盖 */
 vi.mock('./SoulPage', () => ({ SoulPage: () => <div data-testid="page-soul" /> }))
 vi.mock('./MobilePage', () => ({ MobilePage: () => <div data-testid="page-mobile" /> }))

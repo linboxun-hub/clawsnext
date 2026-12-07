@@ -29,7 +29,7 @@ function isEgoLite(name: string | null | undefined): boolean {
 
 /**
  * Browser execution environment.
- * - Managed: Nuphus launches and manages its own browser (zero config).
+ * - Managed: ClawsNext launches and manages its own browser (zero config).
  * - External (fingerprint browser / ego lite): the user opens a window in
  *   their browser, taps "detect", and picks the detected window — no
  *   addresses, ports, or manual testing are ever exposed. ego lite keeps its

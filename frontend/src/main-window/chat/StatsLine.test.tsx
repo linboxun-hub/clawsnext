@@ -14,7 +14,12 @@ import { StatsLine } from './StatsLine'
 describe('StatsLine', () => {
   it('三段齐全：速度 / 缓存命中 / 上下文，顺序与分隔符固定', () => {
     const { container } = render(
-      <StatsLine tokensPerSecond={42.4} cacheHitPercent={72} contextUsed={12_800} contextLimit={128_000} />,
+      <StatsLine
+        tokensPerSecond={42.4}
+        cacheHitPercent={72}
+        contextUsed={12_800}
+        contextLimit={128_000}
+      />,
     )
 
     const items = [...container.querySelectorAll('.stats-line-item')].map(e => e.textContent)
@@ -35,7 +40,12 @@ describe('StatsLine', () => {
 
   it('缓存取整为 0 时隐藏该段（200/100000 不能印成 0%）', () => {
     const { container } = render(
-      <StatsLine tokensPerSecond={30} cacheHitPercent={0.2} contextUsed={1000} contextLimit={128_000} />,
+      <StatsLine
+        tokensPerSecond={30}
+        cacheHitPercent={0.2}
+        contextUsed={1000}
+        contextLimit={128_000}
+      />,
     )
     expect(container.textContent).not.toContain('0%')
     expect(container.textContent).not.toContain('缓存命中')

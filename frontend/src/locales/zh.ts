@@ -703,7 +703,8 @@ const zh: Record<string, string> = {
   'app.update': '版本与更新',
   'update.current': '当前版本',
   'update.unconfigured': '未配置更新源',
-  'update.unconfiguredHint': 'ClawsNext 不内置更新服务器，因此不会自动检查更新。填入你自己的更新清单地址后即可启用。',
+  'update.unconfiguredHint':
+    'ClawsNext 不内置更新服务器，因此不会自动检查更新。填入你自己的更新清单地址后即可启用。',
   'update.sourceTitle': '更新源设置',
   'update.endpointLabel': '更新清单地址',
   'update.endpointPlaceholder': 'https://example.com/latest.json',
@@ -990,16 +991,17 @@ const zh: Record<string, string> = {
   // ── 品牌与链接页（设置中心 · 管理组）：官网 / GitHub 仓库由用户自配 ──
   'github.title': '品牌与链接',
   'github.subtitle': 'ClawsNext 的官网与源码仓库入口',
-  'github.intro': '在这里配置 ClawsNext 的官网与 GitHub 仓库；未配置的入口不会显示，避免指向无关站点。',
+  'github.intro':
+    '在这里配置 ClawsNext 的官网与 GitHub 仓库；未配置的入口不会显示，避免指向无关站点。',
   'github.websiteEntry': '官方网站 {0}',
   'github.repoEntry': '打开仓库 {0}',
-    'github.linksConfigure': '配置官网与仓库',
-    'github.linksCancel': '收起',
-    'github.websiteLabel': '官网',
-    'github.repoLabel': 'GitHub 仓库',
-    'github.websitePlaceholder': 'https://clawsnext.dev',
-    'github.repoPlaceholder': 'owner/repo',
-    'github.linksSave': '保存',
+  'github.linksConfigure': '配置官网与仓库',
+  'github.linksCancel': '收起',
+  'github.websiteLabel': '官网',
+  'github.repoLabel': 'GitHub 仓库',
+  'github.websitePlaceholder': 'https://clawsnext.dev',
+  'github.repoPlaceholder': 'owner/repo',
+  'github.linksSave': '保存',
   'github.authorWechat': '作者微信：{0}',
 
   'plugins.listTitle': '插件市场',
@@ -2368,7 +2370,8 @@ const zh: Record<string, string> = {
   'browser.envTitle': '浏览器执行环境',
   'browser.envDesc': '选择 Agent 执行浏览器操作时使用的浏览器',
   'browser.captchaTitle': '验证码自动化',
-  'browser.captchaDesc': '开启后，浏览器导航或点击遇到验证码时自动识别并处理；仅用于自有或明确授权的站点',
+  'browser.captchaDesc':
+    '开启后，浏览器导航或点击遇到验证码时自动识别并处理；仅用于自有或明确授权的站点',
   'browser.captchaEnable': '启用验证码自动化',
   'browser.captchaProvider': '识别后端',
   'browser.captchaProviderLocal': '本地 OCR + 视觉模型',
@@ -2796,9 +2799,11 @@ const zh: Record<string, string> = {
   'rail.browserGo': '前往',
   'rail.browserOpenAgent': '在 Agent 浏览器打开',
   'rail.browserOpenAgentHint': '用 Agent 自动化的那个 Chrome 打开（带登录态）',
-  'rail.browserBadUrl': '无法识别：输入 http(s) 网址、preview:// 本地文件，或 example.com 这样的域名',
+  'rail.browserBadUrl':
+    '无法识别：输入 http(s) 网址、preview:// 本地文件，或 example.com 这样的域名',
   'rail.browserBlocked': '这个站点拒绝了嵌入',
-  'rail.browserBlockedHint': '多数远程站点会发 X-Frame-Options 禁止被 iframe 加载，这是浏览器厂商的硬限制。用 Agent 浏览器打开即可正常看。',
+  'rail.browserBlockedHint':
+    '多数远程站点会发 X-Frame-Options 禁止被 iframe 加载，这是浏览器厂商的硬限制。用 Agent 浏览器打开即可正常看。',
   'rail.browserTip': '本地文件 / preview:// 完全可用；远程站点视其响应头而定',
   // ── 右侧「终端」面板 ──
   'rail.termClear': '清屏',

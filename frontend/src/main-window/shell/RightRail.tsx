@@ -7,9 +7,9 @@
  *   ② closed → 28px 竖排恢复条（.rail-restore，文案 rail.showPanel）
  *
  * 状态归属：activeId / open / fullscreen / width 的唯一权威在**本组件**。
- * localStorage（nuphus_right_panel_state）只是持久化，命令式通道
+ * localStorage（clawsnext_right_panel_state）只是持久化，命令式通道
  * （openRailPanel 等）是单向请求 —— 不另存一份，避免双源不同步。
- * 旧 key nuphus_rail_state 按需求直接忽略，不做迁移。
+ * 旧 key nuphus_right_panel_state / nuphus_rail_state 按需求直接忽略，不做迁移。
  *
  * 扩展方式见 shell/railRegistry.ts 顶部注释。
  */
@@ -27,12 +27,7 @@ import {
   type RailPanelRequest,
 } from './railRegistry'
 import { registerAllRailPanels, registerDataRailPanels, type RailTokenUsage } from './panels'
-import {
-  RailIconMaximize,
-  RailIconMinimize,
-  RailIconPlus,
-  RailIconX,
-} from './railIcons'
+import { RailIconMaximize, RailIconMinimize, RailIconPlus, RailIconX } from './railIcons'
 
 // ─────────────────────────────────────────────────────────────
 // 常量与持久化
@@ -168,8 +163,7 @@ export function RightRail({ timeline, tokenUsage }: RightRailProps = {}) {
     [activeId, visiblePanels],
   )
 
-  const activePanel: RailPanelDef | null =
-    visiblePanels.find(p => p.id === resolvedId) ?? null
+  const activePanel: RailPanelDef | null = visiblePanels.find(p => p.id === resolvedId) ?? null
 
   // 持久化：每次**用户可见状态**变化写一次。
   useEffect(() => {

@@ -1,6 +1,6 @@
 # 会话/记忆/存储体系（src/session/ src/memory/ src/store/ src/embed.rs src/segmenter.rs）
 
-> 定位：Nuphus「记住什么、怎么压缩、存到哪里」的完整数据体系。以 Session 内存态会话为中心管理 LLM 上下文窗口，以 SQLite（WAL + FTS5 + HNSW）为唯一持久底座支撑 MemoryEntry 双通路检索（FTS5+BM25 关键词 / Embedding 语义），并以 TenetStore 承载用户不可变教导。
+> 定位：ClawsNext「记住什么、怎么压缩、存到哪里」的完整数据体系。以 Session 内存态会话为中心管理 LLM 上下文窗口，以 SQLite（WAL + FTS5 + HNSW）为唯一持久底座支撑 MemoryEntry 双通路检索（FTS5+BM25 关键词 / Embedding 语义），并以 TenetStore 承载用户不可变教导。
 > 规模：15 文件约 7070 行。
 
 ## 结构

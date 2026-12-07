@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════
    exec-indicator.css — 聊天区左上角「Exec 执行指示器」
 
-   一件常驻 chrome：圆形头像（Nuphus N 字标）+ 右下角固定 E 角标。
+   一件常驻 chrome：圆形头像（ClawsNext N 字标）+ 右下角固定 E 角标。
    展示 Leader 派发内部子 agent（task_dispatch）时的执行状态：
      执行中（.is-running）   = 头像边缘 1/4 弧环绕旋转
      已完成（.is-completed） = 环停止成闭环（--success）+ 右上角完成勾

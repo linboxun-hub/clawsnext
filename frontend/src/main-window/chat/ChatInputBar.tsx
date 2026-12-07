@@ -31,10 +31,7 @@ import ReferenceBar from './ReferenceBar'
 import { filesToAttachments, isImageName } from './attachments'
 import type { ChatReference, PendingImage, PendingFile, TurnMeta } from '../../core/types'
 import { resolveTurnCalls, resolveTurnDuration } from '../../core/types'
-import {
-  getAppendQueue,
-  removeAppendQueueItem,
-} from '../lib/api'
+import { getAppendQueue, removeAppendQueueItem } from '../lib/api'
 import type { ExecutionStage } from '../../hooks/useExecutionState'
 import { ApiHealthBadge, apiHealthRailLabel } from './ApiHealthBadge'
 import { EnhancedModeStatus } from '../workflow-canvas/EnhancedModeStatus'
@@ -623,425 +620,427 @@ export function ChatInputBar({
         {/* ── 输入卡（assistant-ui 单行形态）：[+] [文本 flex-grow] [模型] [语音] [发送] ── */}
         <div className="chat-input-card">
           <div className="chat-input-edit">
-              {/* assistant-ui ComposerPrimitive.Input：文本由 runtime 的 composer
+            {/* assistant-ui ComposerPrimitive.Input：文本由 runtime 的 composer
                   持有，高度自适应交给它；Enter 不自己提交（submitMode="none"），
                   提交仍走父级 handleKeyDown 的完整链路（追加/收尾/附件/队列）。 */}
-              <ComposerField
-                text={input}
-                onTextChange={onInputChange}
-                textareaRef={textareaRef}
-                className={`chat-input ${voicePartial ? 'voice-active ' : ''}`}
-                placeholder={placeholderText}
-                disabled={inputDisabled}
-                onPaste={async e => {
-                  // 剪贴板截图/图片 → pendingImages；文件复制 → pendingFiles。
-                  const items = e.clipboardData?.items
-                  if (!items) return
-                  // 同步固化文件列表：paste 事件一旦让出（await invoke），Chromium 会清空
-                  // clipboardData，迟到再读 items / getAsFile 只会拿到空 → 截图粘贴静默失效。
-                  const pastedFiles: File[] = []
-                  for (const item of Array.from(items)) {
-                    if (item.kind !== 'file') continue
-                    const file = item.getAsFile()
-                    if (file) pastedFiles.push(file)
-                  }
-                  if (pastedFiles.length > 0) {
-                    e.preventDefault() // 阻止图片二进制/文件被当文本粘入
-                    // 浏览器剪贴板不会暴露 Windows 资源管理器复制的绝对路径，
-                    // 通过 Tauri 原生 CF_HDROP 读取，再复用拖拽附件通道。
-                    // 位图截图没有 HDROP 条目（paths 为空）→ 落到下方 FileReader 通道。
-                    try {
-                      const { invoke } = await import('@tauri-apps/api/core')
-                      const result = await invoke<{ paths?: string[] }>(
-                        'desktop_clipboard_read_file_paths',
-                      )
-                      const paths = result.paths || []
-                      for (const path of paths) {
-                        const name = path.split('\\').pop()?.split('/').pop() || path
-                        if (isImageName(name)) {
-                          const raw = await invoke<{ base64: string; mime: string }>(
-                            'read_image_base64',
-                            { imagePath: path },
-                          )
-                          onImageAttachRef.current({
-                            name,
-                            dataUrl: `data:${raw.mime || 'image/png'};base64,${raw.base64}`,
-                          })
-                        } else {
-                          onFileAttachRef.current?.({ path, name })
-                        }
+            <ComposerField
+              text={input}
+              onTextChange={onInputChange}
+              textareaRef={textareaRef}
+              className={`chat-input ${voicePartial ? 'voice-active ' : ''}`}
+              placeholder={placeholderText}
+              disabled={inputDisabled}
+              onPaste={async e => {
+                // 剪贴板截图/图片 → pendingImages；文件复制 → pendingFiles。
+                const items = e.clipboardData?.items
+                if (!items) return
+                // 同步固化文件列表：paste 事件一旦让出（await invoke），Chromium 会清空
+                // clipboardData，迟到再读 items / getAsFile 只会拿到空 → 截图粘贴静默失效。
+                const pastedFiles: File[] = []
+                for (const item of Array.from(items)) {
+                  if (item.kind !== 'file') continue
+                  const file = item.getAsFile()
+                  if (file) pastedFiles.push(file)
+                }
+                if (pastedFiles.length > 0) {
+                  e.preventDefault() // 阻止图片二进制/文件被当文本粘入
+                  // 浏览器剪贴板不会暴露 Windows 资源管理器复制的绝对路径，
+                  // 通过 Tauri 原生 CF_HDROP 读取，再复用拖拽附件通道。
+                  // 位图截图没有 HDROP 条目（paths 为空）→ 落到下方 FileReader 通道。
+                  try {
+                    const { invoke } = await import('@tauri-apps/api/core')
+                    const result = await invoke<{ paths?: string[] }>(
+                      'desktop_clipboard_read_file_paths',
+                    )
+                    const paths = result.paths || []
+                    for (const path of paths) {
+                      const name = path.split('\\').pop()?.split('/').pop() || path
+                      if (isImageName(name)) {
+                        const raw = await invoke<{ base64: string; mime: string }>(
+                          'read_image_base64',
+                          { imagePath: path },
+                        )
+                        onImageAttachRef.current({
+                          name,
+                          dataUrl: `data:${raw.mime || 'image/png'};base64,${raw.base64}`,
+                        })
+                      } else {
+                        onFileAttachRef.current?.({ path, name })
                       }
-                      if (paths.length > 0) return
-                    } catch (error) {
-                      console.warn('[Clipboard] 读取复制文件失败:', error)
                     }
+                    if (paths.length > 0) return
+                  } catch (error) {
+                    console.warn('[Clipboard] 读取复制文件失败:', error)
                   }
-                  for (const file of pastedFiles) {
-                    if (file.type.startsWith('image/')) {
-                      const reader = new FileReader()
-                      reader.onload = () => {
-                        const dataUrl = reader.result as string
-                        if (!dataUrl) return
-                        const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg')
-                        const name = file.name || `pasted-${Date.now()}.${ext}`
-                        onImageAttachRef.current({ name, dataUrl })
-                      }
-                      reader.readAsDataURL(file)
-                      return // 一次只处理首个图片
+                }
+                for (const file of pastedFiles) {
+                  if (file.type.startsWith('image/')) {
+                    const reader = new FileReader()
+                    reader.onload = () => {
+                      const dataUrl = reader.result as string
+                      if (!dataUrl) return
+                      const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg')
+                      const name = file.name || `pasted-${Date.now()}.${ext}`
+                      onImageAttachRef.current({ name, dataUrl })
                     }
+                    reader.readAsDataURL(file)
+                    return // 一次只处理首个图片
                   }
-                }}
-                onKeyDown={e => {
-                  // 录音/识别中按 Enter = 说完发送：先冲刷语音会话再发送
-                  // （Ctrl/Cmd+Enter 不参与：它固定是换行，交回 handleKeyDown 处理；
-                  //   IME 组词态同样不参与——选词确认键交回 handleKeyDown 的守卫放行）
-                  if (
-                    e.key === 'Enter' &&
-                    !e.shiftKey &&
-                    !e.ctrlKey &&
-                    !e.metaKey &&
-                    !e.nativeEvent.isComposing &&
-                    e.nativeEvent.keyCode !== 229 &&
-                    !isProcessing &&
-                    voiceRef.current?.isActive()
-                  ) {
-                    e.preventDefault()
-                    flushThenSend()
-                    return
-                  }
-                  onInputKeyDown(e)
-                }}
-              />
-              {voicePartial && (
-                <span className="voice-mini-wave-input" aria-hidden>
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              )}
-              <input
-                type="file"
-                ref={imageInputRef as React.RefObject<HTMLInputElement>}
-                style={{ display: 'none' }}
-                onChange={onFileSelect}
-                accept="image/*"
-              />
-            </div>
-              {/* ── 卡片右端操作组：+ / 语音 / 发送（同一 30px flex 行）── */}
-              <div className="input-actions">
-          <div className="input-tool-plus-wrap" ref={toolMenuRef}>
-            <IconButton
-              variant="raw"
-              className="input-tool-plus-btn"
-              label={t('input.tools')}
-              title={t('input.tools')}
-              onClick={() => setToolMenuOpen(o => !o)}
-            >
-              <IconPlus size={16} />
-            </IconButton>
-            {toolMenuOpen && (
-              <div className="input-tool-menu" role="menu">
-                {/* ── 上组：附件 ── */}
-                <button
-                  type="button"
-                  className="input-tool-menu-item"
-                  role="menuitem"
-                  disabled={isProcessing && !pauseState}
-                  onClick={async () => {
-                    setToolMenuOpen(false)
-                    const { open } = await import('@tauri-apps/plugin-dialog')
-                    try {
-                      const selected = await open({ multiple: true })
-                      if (!selected) return
-                      // 与拖拽/图片入口同一条通道：一律进引用栏，不再把 [附件: path] 拼进输入框
-                      const paths = Array.isArray(selected)
-                        ? (selected as string[])
-                        : [selected as string]
-                      for (const p of paths) {
-                        const name = p.split('\\').pop()?.split('/').pop() || p
-                        if (isImageName(name)) {
-                          const { invoke } = await import('@tauri-apps/api/core')
-                          const raw = await invoke<{ base64: string; mime: string }>(
-                            'read_image_base64',
-                            { imagePath: p },
-                          )
-                          onImageAttachRef.current({
-                            name,
-                            dataUrl: `data:${raw.mime || 'image/png'};base64,${raw.base64}`,
-                          })
-                        } else {
-                          onFileAttachRef.current?.({ path: p, name })
-                        }
-                      }
-                    } catch (e) {
-                      console.error('文件选择失败:', e)
-                    }
-                  }}
-                >
-                  <IconPaperclip size={14} />
-                  <span className="input-tool-menu-label">{t('input.attach')}</span>
-                </button>
-                <button
-                  type="button"
-                  className="input-tool-menu-item"
-                  role="menuitem"
-                  disabled={isProcessing && !pauseState}
-                  onClick={() => {
-                    setToolMenuOpen(false)
-                    imageInputRef.current?.click()
-                  }}
-                >
-                  <IconImage size={14} />
-                  <span className="input-tool-menu-label">{t('input.image')}</span>
-                </button>
-                <div className="input-tool-menu-divider" />
-                {/* ── 下组：记忆与原则（项目目录已移出 + 菜单，常驻操作组）── */}
-                <button
-                  type="button"
-                  className="input-tool-menu-item"
-                  role="menuitem"
-                  onClick={() => {
-                    setToolMenuOpen(false)
-                    onOpenPrinciples?.()
-                  }}
-                >
-                  <IconShield size={14} />
-                  <span className="input-tool-menu-label">{t('memory.settings.subTenets')}</span>
-                </button>
-                <button
-                  type="button"
-                  className="input-tool-menu-item"
-                  role="menuitem"
-                  onClick={() => {
-                    setToolMenuOpen(false)
-                    onOpenAnnotations?.()
-                  }}
-                >
-                  <IconPin size={14} />
-                  <span className="input-tool-menu-label">
-                    {t('memory.settings.subAnnotations')}
-                  </span>
-                </button>
-              </div>
+                }
+              }}
+              onKeyDown={e => {
+                // 录音/识别中按 Enter = 说完发送：先冲刷语音会话再发送
+                // （Ctrl/Cmd+Enter 不参与：它固定是换行，交回 handleKeyDown 处理；
+                //   IME 组词态同样不参与——选词确认键交回 handleKeyDown 的守卫放行）
+                if (
+                  e.key === 'Enter' &&
+                  !e.shiftKey &&
+                  !e.ctrlKey &&
+                  !e.metaKey &&
+                  !e.nativeEvent.isComposing &&
+                  e.nativeEvent.keyCode !== 229 &&
+                  !isProcessing &&
+                  voiceRef.current?.isActive()
+                ) {
+                  e.preventDefault()
+                  flushThenSend()
+                  return
+                }
+                onInputKeyDown(e)
+              }}
+            />
+            {voicePartial && (
+              <span className="voice-mini-wave-input" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
             )}
+            <input
+              type="file"
+              ref={imageInputRef as React.RefObject<HTMLInputElement>}
+              style={{ display: 'none' }}
+              onChange={onFileSelect}
+              accept="image/*"
+            />
           </div>
-          <VoiceButton
-            ref={voiceRef}
-            onFinalText={handleVoiceFinal}
-            onPartialText={setVoicePartial}
-            // 与发送按钮一致：执行中（含 workflow 执行中）不禁用——
-            // 语音转文字后发送 = 追加指令插入队列（Leader 与 Workflow 统一）。
-            // 仅 workflow 权限锁定 / 暂停等待决策时禁用。
-            disabled={workflowLocked || !!pauseState}
-          />
-          {/* 发送 / 终止按钮三态（判定全部来自唯一执行态 executionStage）：
+          {/* ── 卡片右端操作组：+ / 语音 / 发送（同一 30px flex 行）── */}
+          <div className="input-actions">
+            <div className="input-tool-plus-wrap" ref={toolMenuRef}>
+              <IconButton
+                variant="raw"
+                className="input-tool-plus-btn"
+                label={t('input.tools')}
+                title={t('input.tools')}
+                onClick={() => setToolMenuOpen(o => !o)}
+              >
+                <IconPlus size={16} />
+              </IconButton>
+              {toolMenuOpen && (
+                <div className="input-tool-menu" role="menu">
+                  {/* ── 上组：附件 ── */}
+                  <button
+                    type="button"
+                    className="input-tool-menu-item"
+                    role="menuitem"
+                    disabled={isProcessing && !pauseState}
+                    onClick={async () => {
+                      setToolMenuOpen(false)
+                      const { open } = await import('@tauri-apps/plugin-dialog')
+                      try {
+                        const selected = await open({ multiple: true })
+                        if (!selected) return
+                        // 与拖拽/图片入口同一条通道：一律进引用栏，不再把 [附件: path] 拼进输入框
+                        const paths = Array.isArray(selected)
+                          ? (selected as string[])
+                          : [selected as string]
+                        for (const p of paths) {
+                          const name = p.split('\\').pop()?.split('/').pop() || p
+                          if (isImageName(name)) {
+                            const { invoke } = await import('@tauri-apps/api/core')
+                            const raw = await invoke<{ base64: string; mime: string }>(
+                              'read_image_base64',
+                              { imagePath: p },
+                            )
+                            onImageAttachRef.current({
+                              name,
+                              dataUrl: `data:${raw.mime || 'image/png'};base64,${raw.base64}`,
+                            })
+                          } else {
+                            onFileAttachRef.current?.({ path: p, name })
+                          }
+                        }
+                      } catch (e) {
+                        console.error('文件选择失败:', e)
+                      }
+                    }}
+                  >
+                    <IconPaperclip size={14} />
+                    <span className="input-tool-menu-label">{t('input.attach')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="input-tool-menu-item"
+                    role="menuitem"
+                    disabled={isProcessing && !pauseState}
+                    onClick={() => {
+                      setToolMenuOpen(false)
+                      imageInputRef.current?.click()
+                    }}
+                  >
+                    <IconImage size={14} />
+                    <span className="input-tool-menu-label">{t('input.image')}</span>
+                  </button>
+                  <div className="input-tool-menu-divider" />
+                  {/* ── 下组：记忆与原则（项目目录已移出 + 菜单，常驻操作组）── */}
+                  <button
+                    type="button"
+                    className="input-tool-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolMenuOpen(false)
+                      onOpenPrinciples?.()
+                    }}
+                  >
+                    <IconShield size={14} />
+                    <span className="input-tool-menu-label">{t('memory.settings.subTenets')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="input-tool-menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolMenuOpen(false)
+                      onOpenAnnotations?.()
+                    }}
+                  >
+                    <IconPin size={14} />
+                    <span className="input-tool-menu-label">
+                      {t('memory.settings.subAnnotations')}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+            <VoiceButton
+              ref={voiceRef}
+              onFinalText={handleVoiceFinal}
+              onPartialText={setVoicePartial}
+              // 与发送按钮一致：执行中（含 workflow 执行中）不禁用——
+              // 语音转文字后发送 = 追加指令插入队列（Leader 与 Workflow 统一）。
+              // 仅 workflow 权限锁定 / 暂停等待决策时禁用。
+              disabled={workflowLocked || !!pauseState}
+            />
+            {/* 发送 / 终止按钮三态（判定全部来自唯一执行态 executionStage）：
                   running 且输入框无内容（含语音 partial）→ 终止按钮（可点，终止当前执行）；
                   running + 有内容 → 发送按钮（追加指令）；
                   finalizing → 发送按钮：主循环已结束、收尾不可中断，故不显示终止；
                               此时提交会被后端拒收并退回输入框（见 handleSubmit 回填）；
                   idle + 空内容 → 发送按钮灰显（待命）；idle + 有内容 → 高亮 */}
-          {/* 停止 ↔ 发送：同一 MorphIcon 常驻，仅切换 icon prop → 触发形变
+            {/* 停止 ↔ 发送：同一 MorphIcon 常驻，仅切换 icon prop → 触发形变
               （分支条件渲染会导致组件重挂、动画失效，故用单实例 + 动态属性） */}
-          {(() => {
-            const isStop = executionStage === 'running' && !input.trim() && !voicePartial
-            const canSend = !workflowLocked && !!input.trim() && !pauseState
-            return (
-              <IconButton
-                variant={
-                  isStop
-                    ? 'input-send'
-                    : !isProcessing && input.trim()
-                      ? 'input-send-active'
-                      : 'input-send'
-                }
-                className={isStop ? 'interrupt' : isProcessing && !pauseState ? 'processing' : ''}
-                label={
-                  isStop
-                    ? t('input.interrupt')
-                    : isProcessing
-                      ? input.trim() || voicePartial
-                        ? '发送（追加指令）'
-                        : t('input.send')
-                      : t('input.send')
-                }
-                title={
-                  isStop
-                    ? t('input.interruptTitle')
-                    : workflowLocked
-                      ? 'WORKFLOW 需要打开全部安全权限'
+            {(() => {
+              const isStop = executionStage === 'running' && !input.trim() && !voicePartial
+              const canSend = !workflowLocked && !!input.trim() && !pauseState
+              return (
+                <IconButton
+                  variant={
+                    isStop
+                      ? 'input-send'
+                      : !isProcessing && input.trim()
+                        ? 'input-send-active'
+                        : 'input-send'
+                  }
+                  className={isStop ? 'interrupt' : isProcessing && !pauseState ? 'processing' : ''}
+                  label={
+                    isStop
+                      ? t('input.interrupt')
                       : isProcessing
                         ? input.trim() || voicePartial
-                          ? '执行中发送 = 追加指令，立即纳入当前任务'
-                          : '执行中请先输入内容，发送 = 追加指令'
-                        : executionStage === 'finalizing'
-                          ? // 收尾期：主循环已退出，追加无消费方 → 后端会拒收并把原文退回输入框
-                            t('toast.finalizingPleaseResend')
+                          ? '发送（追加指令）'
                           : t('input.send')
-                }
-                onClick={() => {
-                  if (isStop) {
-                    // 中断提示音：注意（即将终止当前执行）
-                    playPopupSound('confirm')
-                    // 应用内确认弹窗（window.confirm 在 Tauri WebView 中被屏蔽，用模态防误触）
-                    setStopConfirmOpen(true)
-                    return
+                        : t('input.send')
                   }
-                  // 单一发送语义（Leader 与 Workflow 一致）：空闲 = 新执行；执行中 = 追加指令（下一轮生效）。
-                  // 无暂停按钮/暂停弹窗——执行控制已从输入栏移除（与手机端一致）。
-                  // workflow 执行中也不禁用：发送 = 追加指令插入队列，由 workflow_agent 迭代边界注入。
-                  if (!isProcessing) flushThenSend()
-                  else if (input.trim() || voicePartial) flushThenSend()
-                }}
-                disabled={isStop ? false : !canSend}
-              >
-                <MorphIcon icon={isStop ? SquareIcon : SendIcon} size={16} spring="snappy" />
-              </IconButton>
-            )
-          })()}
-              </div>
+                  title={
+                    isStop
+                      ? t('input.interruptTitle')
+                      : workflowLocked
+                        ? 'WORKFLOW 需要打开全部安全权限'
+                        : isProcessing
+                          ? input.trim() || voicePartial
+                            ? '执行中发送 = 追加指令，立即纳入当前任务'
+                            : '执行中请先输入内容，发送 = 追加指令'
+                          : executionStage === 'finalizing'
+                            ? // 收尾期：主循环已退出，追加无消费方 → 后端会拒收并把原文退回输入框
+                              t('toast.finalizingPleaseResend')
+                            : t('input.send')
+                  }
+                  onClick={() => {
+                    if (isStop) {
+                      // 中断提示音：注意（即将终止当前执行）
+                      playPopupSound('confirm')
+                      // 应用内确认弹窗（window.confirm 在 Tauri WebView 中被屏蔽，用模态防误触）
+                      setStopConfirmOpen(true)
+                      return
+                    }
+                    // 单一发送语义（Leader 与 Workflow 一致）：空闲 = 新执行；执行中 = 追加指令（下一轮生效）。
+                    // 无暂停按钮/暂停弹窗——执行控制已从输入栏移除（与手机端一致）。
+                    // workflow 执行中也不禁用：发送 = 追加指令插入队列，由 workflow_agent 迭代边界注入。
+                    if (!isProcessing) flushThenSend()
+                    else if (input.trim() || voicePartial) flushThenSend()
+                  }}
+                  disabled={isStop ? false : !canSend}
+                >
+                  <MorphIcon icon={isStop ? SquareIcon : SendIcon} size={16} spring="snappy" />
+                </IconButton>
+              )
+            })()}
+          </div>
         </div>
 
         <div className="chat-input-meta">
-              {/* ── 卡下 meta：左模式，右模型 + ctx（与 StatG 的 composer-meta 同构）── */}
-              <div className="input-bar">
-                <div className="input-bar-left">
-                  {/* ── mode 胶囊：点击展开 Leader / Workflow / Custom 切换 ── */}
-                  <InputBarModeSwitcher
-                    mode={mode}
-                    executing={executing}
-                    onSetMode={onSetMode}
-                    onToggleWorkflowMode={onToggleWorkflowMode}
-                    onManageCustomAgents={onManageCustomAgents}
-                    onError={onModeSwitchError}
-                  />
-                  {/* ── model chip：点击切换模型；hover 弹出推理强度选择（默认/low/high/max）── */}
-                  <div
-                    className="input-bar-model"
-                    ref={modelEffortRef}
-                    onMouseEnter={openModelEffort}
-                    onMouseLeave={closeModelEffort}
-                  >
-                    <span className="input-bar-text input-bar-chip" onClick={onModelSwitch}>
-                      <span className="input-bar-model-dot" aria-hidden />
-                      <span className="input-bar-model-name">{modelLabel || modelName || '—'}</span>
-                      {effortMenuAvailable && (
-                        <IconChevronDown
-                          className="input-bar-effort-caret"
-                          aria-hidden
-                          size={9}
-                          strokeWidth={2.5}
-                        />
-                      )}
-                    </span>
-                    {effortMenuAvailable && modelEffortOpen && (
-                      <div className="input-bar-effort-menu">
-                        {effortAvailable && (
-                          <>
-                            <div
-                              className={`input-bar-effort-option ${!effort ? 'active' : ''}`}
-                              onClick={() => selectEffort(null)}
-                            >
-                              {t('models.reasoningDefault')}
-                            </div>
-                            {supportedEfforts.map(e => (
-                              <div
-                                key={e}
-                                className={`input-bar-effort-option ${effort === e ? 'active' : ''}`}
-                                onClick={() => selectEffort(e)}
-                              >
-                                {e}
-                                {e === 'high' ? ` (${t('models.reasoningHighHint')})` : ''}
-                              </div>
-                            ))}
-                          </>
-                        )}
-                        {/* ── 增强模式状态行（只读，无开关）：点击跳设置 → 模型 → 增强判断模型 ── */}
-                        {mode === 'workflow' && <EnhancedModeStatus />}
-                      </div>
+          {/* ── 卡下 meta：左模式，右模型 + ctx（与 StatG 的 composer-meta 同构）── */}
+          <div className="input-bar">
+            <div className="input-bar-left">
+              {/* ── mode 胶囊：点击展开 Leader / Workflow / Custom 切换 ── */}
+              <InputBarModeSwitcher
+                mode={mode}
+                executing={executing}
+                onSetMode={onSetMode}
+                onToggleWorkflowMode={onToggleWorkflowMode}
+                onManageCustomAgents={onManageCustomAgents}
+                onError={onModeSwitchError}
+              />
+              {/* ── model chip：点击切换模型；hover 弹出推理强度选择（默认/low/high/max）── */}
+              <div
+                className="input-bar-model"
+                ref={modelEffortRef}
+                onMouseEnter={openModelEffort}
+                onMouseLeave={closeModelEffort}
+              >
+                <span className="input-bar-text input-bar-chip" onClick={onModelSwitch}>
+                  <span className="input-bar-model-dot" aria-hidden />
+                  <span className="input-bar-model-name">{modelLabel || modelName || '—'}</span>
+                  {effortMenuAvailable && (
+                    <IconChevronDown
+                      className="input-bar-effort-caret"
+                      aria-hidden
+                      size={9}
+                      strokeWidth={2.5}
+                    />
+                  )}
+                </span>
+                {effortMenuAvailable && modelEffortOpen && (
+                  <div className="input-bar-effort-menu">
+                    {effortAvailable && (
+                      <>
+                        <div
+                          className={`input-bar-effort-option ${!effort ? 'active' : ''}`}
+                          onClick={() => selectEffort(null)}
+                        >
+                          {t('models.reasoningDefault')}
+                        </div>
+                        {supportedEfforts.map(e => (
+                          <div
+                            key={e}
+                            className={`input-bar-effort-option ${effort === e ? 'active' : ''}`}
+                            onClick={() => selectEffort(e)}
+                          >
+                            {e}
+                            {e === 'high' ? ` (${t('models.reasoningHighHint')})` : ''}
+                          </div>
+                        ))}
+                      </>
                     )}
+                    {/* ── 增强模式状态行（只读，无开关）：点击跳设置 → 模型 → 增强判断模型 ── */}
+                    {mode === 'workflow' && <EnhancedModeStatus />}
                   </div>
-                  {/* ── 状态：唯一常驻 ctx，迷你进度条 + hover 弹窗详情 ── */}
-                  {/* ── 模型运行态组：ctx 用量（唯一常驻元素）+ 连接健康（**仅问题态**）──
+                )}
+              </div>
+              {/* ── 状态：唯一常驻 ctx，迷你进度条 + hover 弹窗详情 ── */}
+              {/* ── 模型运行态组：ctx 用量（唯一常驻元素）+ 连接健康（**仅问题态**）──
                       同一模型的容量与可用性属同族信息，但显示策略相反：
                       ctx 常驻（容量是持续关注的量）；连接健康**健康时完全不渲染**——
                       常驻圆点没有信息量，只在出问题时出现「图标 + 短文本」（如 retry 1/3），
                       点击查看连接记录，恢复即隐藏。 */}
-                  <span className="input-bar-model-status">
-                    <span className="input-bar-ctx" onMouseEnter={openCtx} onMouseLeave={closeCtx}>
-                      <span className="input-bar-ctx-label">ctx</span>
-                      <span className="input-bar-ctx-value" style={{ color: ctxColor }}>
-                        {/* used 用状态色（红/黄/绿）暗示进度；sep + cap 中性不抢戏 */}
-                        {ctxUsed > 0 ? formatTokens(ctxUsed) : '--'}
-                        {/* 分母未知也给占位（`302k / --`）：只留分子会被读成「没有总量」。
+              <span className="input-bar-model-status">
+                <span className="input-bar-ctx" onMouseEnter={openCtx} onMouseLeave={closeCtx}>
+                  <span className="input-bar-ctx-label">ctx</span>
+                  <span className="input-bar-ctx-value" style={{ color: ctxColor }}>
+                    {/* used 用状态色（红/黄/绿）暗示进度；sep + cap 中性不抢戏 */}
+                    {ctxUsed > 0 ? formatTokens(ctxUsed) : '--'}
+                    {/* 分母未知也给占位（`302k / --`）：只留分子会被读成「没有总量」。
                               与 ctx 弹窗里的 capacity 行同口径（2026-10-26 大王实测）。 */}
-                        <span className="input-bar-ctx-sep">/</span>
-                        <span className="input-bar-ctx-cap">
-                          {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
-                        </span>
-                      </span>
-                      {/* 解码速度/首 token 延迟不占常驻位：明细在下方 ctx 弹窗（ttft / speed 两行） */}
-                      {ctxHover && (
-                        <span className="input-bar-ctx-detail">
-                          {/* 七行完整：StatusBar 已显示 cache% / ctx%，弹窗补 tok 数值 + cap 容量 +
+                    <span className="input-bar-ctx-sep">/</span>
+                    <span className="input-bar-ctx-cap">
+                      {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
+                    </span>
+                  </span>
+                  {/* 解码速度/首 token 延迟不占常驻位：明细在下方 ctx 弹窗（ttft / speed 两行） */}
+                  {ctxHover && (
+                    <span className="input-bar-ctx-detail">
+                      {/* 七行完整：StatusBar 已显示 cache% / ctx%，弹窗补 tok 数值 + cap 容量 +
                             cache 命中详情 + step 步数 + time 时长 + ttft 首 token 延迟 + speed 解码速度
                             ——hover 提供主显示缺失的「绝对值与执行细节」。
                             标签走 i18n（input.ctx.*）：中文统一 2 字，避免中英混排字数参差 */}
-                          {detailCacheRate >= 0 && (
-                            <span className="input-bar-ctx-row is-strong">
-                              <span className="input-bar-ctx-detail-label">{t('input.ctx.cache')}</span>
-                              <span className="input-bar-ctx-value">{detailCacheRate.toFixed(0)}%</span>
-                            </span>
-                          )}
-                          <span className="input-bar-ctx-row">
-                            <span className="input-bar-ctx-detail-label">{t('input.ctx.tokens')}</span>
-                            <span className="input-bar-ctx-value">{formatTokens(detailTokens)}</span>
-                          </span>
-                          {/* 模型上下文容量：ctx 百分比的分母；未知(0)显示 -- 不伪装 */}
-                          <span className="input-bar-ctx-row">
-                            <span className="input-bar-ctx-detail-label">{t('input.ctx.capacity')}</span>
-                            <span className="input-bar-ctx-value">
-                              {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
-                            </span>
-                          </span>
-                          {/* 步数 / 耗时：唯一出口 resolveTurnCalls / resolveTurnDuration，无兜底。
+                      {detailCacheRate >= 0 && (
+                        <span className="input-bar-ctx-row is-strong">
+                          <span className="input-bar-ctx-detail-label">{t('input.ctx.cache')}</span>
+                          <span className="input-bar-ctx-value">{detailCacheRate.toFixed(0)}%</span>
+                        </span>
+                      )}
+                      <span className="input-bar-ctx-row">
+                        <span className="input-bar-ctx-detail-label">{t('input.ctx.tokens')}</span>
+                        <span className="input-bar-ctx-value">{formatTokens(detailTokens)}</span>
+                      </span>
+                      {/* 模型上下文容量：ctx 百分比的分母；未知(0)显示 -- 不伪装 */}
+                      <span className="input-bar-ctx-row">
+                        <span className="input-bar-ctx-detail-label">
+                          {t('input.ctx.capacity')}
+                        </span>
+                        <span className="input-bar-ctx-value">
+                          {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
+                        </span>
+                      </span>
+                      {/* 步数 / 耗时：唯一出口 resolveTurnCalls / resolveTurnDuration，无兜底。
                               与消息底部、执行追踪面板读同一份 turnMeta（后端权威）。 */}
-                          <span className="input-bar-ctx-row">
-                            <span className="input-bar-ctx-detail-label">{t('input.ctx.steps')}</span>
-                            <span className="input-bar-ctx-value">{resolveTurnCalls(turnMeta)}</span>
-                          </span>
-                          <span className="input-bar-ctx-row">
-                            <span className="input-bar-ctx-detail-label">{t('input.ctx.time')}</span>
-                            <span className="input-bar-ctx-value">{fmtDur(ctxDurationMs)}</span>
-                          </span>
-                          {/* 生成速度与首 token 延迟：放在总耗时下方，便于按时间维度阅读 */}
-                          {ttftDisplay && (
-                            <span className="input-bar-ctx-row">
-                              <span className="input-bar-ctx-detail-label">{t('input.ctx.ttft')}</span>
-                              <span className="input-bar-ctx-value">{ttftDisplay}</span>
-                            </span>
-                          )}
-                          {tpsDisplay && (
-                            <span className="input-bar-ctx-row">
-                              <span className="input-bar-ctx-detail-label">{t('input.ctx.speed')}</span>
-                              <span className="input-bar-ctx-value">{tpsDisplay} tok/s</span>
-                            </span>
-                          )}
+                      <span className="input-bar-ctx-row">
+                        <span className="input-bar-ctx-detail-label">{t('input.ctx.steps')}</span>
+                        <span className="input-bar-ctx-value">{resolveTurnCalls(turnMeta)}</span>
+                      </span>
+                      <span className="input-bar-ctx-row">
+                        <span className="input-bar-ctx-detail-label">{t('input.ctx.time')}</span>
+                        <span className="input-bar-ctx-value">{fmtDur(ctxDurationMs)}</span>
+                      </span>
+                      {/* 生成速度与首 token 延迟：放在总耗时下方，便于按时间维度阅读 */}
+                      {ttftDisplay && (
+                        <span className="input-bar-ctx-row">
+                          <span className="input-bar-ctx-detail-label">{t('input.ctx.ttft')}</span>
+                          <span className="input-bar-ctx-value">{ttftDisplay}</span>
+                        </span>
+                      )}
+                      {tpsDisplay && (
+                        <span className="input-bar-ctx-row">
+                          <span className="input-bar-ctx-detail-label">{t('input.ctx.speed')}</span>
+                          <span className="input-bar-ctx-value">{tpsDisplay} tok/s</span>
                         </span>
                       )}
                     </span>
-                    {/* 连接健康：**只在出问题时渲染**（判据与 Badge 内部同源 = apiHealthRailLabel），
+                  )}
+                </span>
+                {/* 连接健康：**只在出问题时渲染**（判据与 Badge 内部同源 = apiHealthRailLabel），
                         健康时不占位、无圆点、无分隔线；点开记录弹窗仅在问题态可达 */}
-                    {apiHealth && apiHealthRailLabel(apiHealth) && (
-                      <div className="input-api-health-rail">
-                        <ApiHealthBadge state={apiHealth} compact onRead={onApiHealthRead} />
-                      </div>
-                    )}
-                  </span>
-                </div>
-              </div>
+                {apiHealth && apiHealthRailLabel(apiHealth) && (
+                  <div className="input-api-health-rail">
+                    <ApiHealthBadge state={apiHealth} compact onRead={onApiHealthRead} />
+                  </div>
+                )}
+              </span>
+            </div>
+          </div>
         </div>
 
-      {/* aui composer 没有状态行：StatsLine 文件保留，但不再渲染。 */}
+        {/* aui composer 没有状态行：StatsLine 文件保留，但不再渲染。 */}
       </div>
 
       {/* message 状态栏竖条：附着输入壳右外侧，承载追加消息队列（含角标） */}

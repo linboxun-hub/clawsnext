@@ -48,17 +48,17 @@ describe('sessionGroups 分组规则', () => {
         session('s-auto', 'E:\\NUS\\2', 300),
         session('s-none', null, 400),
         session('s-bm1', 'E:\\NUS\\1', 200),
-        session('s-bm2', 'E:\\NUS\\Nuphus', 100),
+        session('s-bm2', 'E:\\NUS\\ClawsNext', 100),
       ],
       [
         project('E:\\NUS\\1', '一号'),
-        project('E:\\NUS\\Nuphus', 'Nuphus', { is_current: true }),
+        project('E:\\NUS\\ClawsNext', 'ClawsNext', { is_current: true }),
         project('E:\\NUS\\2', '二号', { auto: true }),
       ],
       [],
     )
 
-    expect(groups.map(g => g.name)).toEqual(['一号', 'Nuphus', '二号', ''])
+    expect(groups.map(g => g.name)).toEqual(['一号', 'ClawsNext', '二号', ''])
     expect(groups[3].key).toBe(UNGROUPED_GROUP_KEY)
     expect(groups[3].path).toBeNull()
     expect(groups[3].sessions.map(s => s.id)).toEqual(['s-none'])
@@ -157,8 +157,8 @@ describe('sessionGroups 分组规则', () => {
   it('normalizePathKey / dirDisplayName 边界', () => {
     expect(normalizePathKey(null)).toBe('')
     expect(normalizePathKey('  E:\\a\\  ')).toBe('E:\\a')
-    expect(dirDisplayName('E:\\NUS\\Nuphus\\')).toBe('Nuphus')
-    expect(dirDisplayName('Nuphus')).toBe('Nuphus')
+    expect(dirDisplayName('E:\\NUS\\ClawsNext\\')).toBe('ClawsNext')
+    expect(dirDisplayName('ClawsNext')).toBe('ClawsNext')
   })
 })
 

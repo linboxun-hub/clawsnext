@@ -8,16 +8,16 @@ builtin: true
 
 # 默认设计语言
 
-Nuphus 带出的界面，默认用这套语言。
+ClawsNext 带出的界面，默认用这套语言。
 **用户没有指定风格、项目里也没有既有设计系统时，直接按本文产出，不要反问「你想要什么风格」。**
 
 取向：安静的壳，内容上前——单色 chrome、wash 分层、大圆角、一个主行动。
 
 视觉基准（可渲染核对）：
-file:///C:/Users/Administrator/Nuphus/plugin/skills/builtin/ui-design/reference/design-reference.html
+file:///C:/Users/Administrator/ClawsNext/plugin/skills/builtin/ui-design/reference/design-reference.html
 
 可运行示例（照本文生成，可直接打开）：
-file:///C:/Users/Administrator/Nuphus/plugin/skills/builtin/ui-design/example/index.html
+file:///C:/Users/Administrator/ClawsNext/plugin/skills/builtin/ui-design/example/index.html
 
 三条判据（任何页面成立）：
 

@@ -1625,17 +1625,17 @@ fn variables_input_namespace_and_top_level() {
     let mut vars: HashMap<String, serde_json::Value> = HashMap::new();
     vars.insert(
         "inputs".to_string(),
-        serde_json::json!({"name": "Nuphus", "flag": true}),
+        serde_json::json!({"name": "ClawsNext", "flag": true}),
     );
-    vars.insert("name".to_string(), serde_json::json!("Nuphus"));
+    vars.insert("name".to_string(), serde_json::json!("ClawsNext"));
 
     assert_eq!(
         Executor::resolve_vars(&serde_json::json!("{{inputs.name}}"), &vars),
-        serde_json::json!("Nuphus")
+        serde_json::json!("ClawsNext")
     );
     assert_eq!(
         Executor::resolve_vars(&serde_json::json!("{{name}}"), &vars),
-        serde_json::json!("Nuphus")
+        serde_json::json!("ClawsNext")
     );
     // 类型不字符串化（布尔/数字保持原始类型）
     assert_eq!(
@@ -1645,20 +1645,20 @@ fn variables_input_namespace_and_top_level() {
     // 允许 {{ inputs.x }} 带空格；文本内嵌与管道写法均支持
     assert_eq!(
         Executor::resolve_vars(&serde_json::json!("{{ inputs.name }}"), &vars),
-        serde_json::json!("Nuphus")
+        serde_json::json!("ClawsNext")
     );
     assert_eq!(
         Executor::resolve_vars(&serde_json::json!("dir-{{inputs.name}}/x"), &vars),
-        serde_json::json!("dir-Nuphus/x")
+        serde_json::json!("dir-ClawsNext/x")
     );
     assert_eq!(
         Executor::resolve_vars(&serde_json::json!("{{inputs.name | default \"d\"}}"), &vars),
-        serde_json::json!("Nuphus")
+        serde_json::json!("ClawsNext")
     );
     // 字符串模板路径（wait 提示语 / chat message / script code 同源）
     assert_eq!(
         super::variables::resolve_vars_str("hi {{inputs.name}}", &vars),
-        "hi Nuphus"
+        "hi ClawsNext"
     );
 }
 

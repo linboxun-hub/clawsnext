@@ -89,11 +89,7 @@ export function splitTableRow(line: string): string[] {
   if (cells.length > 1 && cells[0].trim() === '' && line.trimStart().startsWith('|')) {
     cells.shift()
   }
-  if (
-    cells.length > 1 &&
-    cells[cells.length - 1].trim() === '' &&
-    line.trimEnd().endsWith('|')
-  ) {
+  if (cells.length > 1 && cells[cells.length - 1].trim() === '' && line.trimEnd().endsWith('|')) {
     cells.pop()
   }
 

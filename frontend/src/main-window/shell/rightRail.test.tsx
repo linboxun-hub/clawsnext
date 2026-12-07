@@ -9,7 +9,7 @@
  *  5. openRailPanel / closeRailPanel / toggleRailPanel 能驱动组件，未知 id 被忽略；
  *  6. 拖拽调宽 clamp 到 360–560、pointerup 后监听幂等（不会叠加）；
  *  7. 全屏 = width:100% 且不渲染拖拽手柄；Tab 关闭 / + 号回到起始页；
- *  8. 起始页搜索框真能过滤 4 条快捷入口。
+ *  8. 起始页搜索框真能过滤 5 条快捷入口。
  */
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -185,7 +185,7 @@ describe('RightRail', () => {
   })
 
   // ── ② 状态持久化（新 schema，重挂载恢复 activeId）──
-  it('状态持久化：写入 nuphus_right_panel_state，重挂载后恢复 activeId', () => {
+  it('状态持久化：写入 clawsnext_right_panel_state，重挂载后恢复 activeId', () => {
     const { unmount } = render(<RightRail />)
 
     act(() => openRailPanel('terminal'))
@@ -241,7 +241,10 @@ describe('RightRail', () => {
     cleanup()
     localStorage.clear()
     // 旧 key 里写着 terminal，但新代码不读它 → 仍是 home
-    localStorage.setItem('clawsnext_rail_state', JSON.stringify({ activeId: 'terminal', hidden: false }))
+    localStorage.setItem(
+      'clawsnext_rail_state',
+      JSON.stringify({ activeId: 'terminal', hidden: false }),
+    )
     renderRail()
     expect(screen.getByRole('tab', { name: '起始页' })).toHaveAttribute('aria-selected', 'true')
   })
@@ -252,7 +255,7 @@ describe('RightRail', () => {
 
     // 打开非 home tab
     act(() => openRailPanel('files'))
-    expect(bodyText()).toContain('文件')
+    expect(screen.getByRole('tree', { name: '文件' })).toBeInTheDocument()
 
     // 已是该 tab 且面板打开 → toggle = 收起（与点击激活 tab 同义）
     act(() => toggleRailPanel('files'))
@@ -346,7 +349,7 @@ describe('RightRail', () => {
     renderRail()
 
     const input = screen.getByRole('textbox', { name: '搜索标签、文件、插件、子代理…' })
-    expect(document.querySelectorAll('.rail-home-row')).toHaveLength(4)
+    expect(document.querySelectorAll('.rail-home-row')).toHaveLength(5)
 
     fireEvent.change(input, { target: { value: '终端' } })
     expect(document.querySelectorAll('.rail-home-row')).toHaveLength(1)

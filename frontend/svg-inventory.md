@@ -1,4 +1,4 @@
-# Nuphus 前端手写内联 `<svg>` 图标清单
+# ClawsNext 前端手写内联 `<svg>` 图标清单
 
 > **⚠️ 部分失效（2026-10-08）**：本清点覆盖的 `ui-prototype/`（画布 · UI 原型设计）子系统已从仓库移除。
 > 下文所有 `ui-prototype/*` 行**已随该子系统一并失效**，不再需要迁移；§2.13 与 §3.3 可整节忽略。
@@ -35,7 +35,7 @@ Get-ChildItem -Recurse -Include *.tsx,*.ts,*.jsx,*.js | Select-String "<svg" -Al
 | # | 分类 | 数量 | 是否迁移目标 | 文件:行号列表 |
 |---|------|------|--------------|----------------|
 | 1 | **UI 图标（stroke 中心线 / 可归为图标）** | 78 | ⚠️ 部分 | 见 §1.1 分表（其中 45 高置信 / 33 需决策） |
-| 2 | 品牌/标识图形（Logo/Avatar/MoodFace/GitHub/Logo 组件） | 8 | ❌ 否 | `ui/NuphusLogo.tsx:41`、`ui/NuphusAvatar.tsx:73`、`ui/MoodFace.tsx:34`、`mobile/components/NavBar.tsx:111`、`mobile/components/MessageList.tsx:61`、`mobile/components/PairingGuide.tsx:66`、`ui-prototype/components/Logo.tsx:17`、`ui-prototype/components/Toolbar.tsx:35`（GitHub 品牌） |
+| 2 | 品牌/标识图形（Logo/Avatar/MoodFace/GitHub/Logo 组件） | 8 | ❌ 否 | `ui/ClawsNextAvatar.tsx:41`、`ui/ClawsNextAvatar.tsx:69`、`ui/MoodFace.tsx:34`、`mobile/components/NavBar.tsx:111`、`mobile/components/MessageList.tsx:61`、`mobile/components/PairingGuide.tsx:66`、`ui-prototype/components/Logo.tsx:17`、`ui-prototype/components/Toolbar.tsx:35`（GitHub 品牌） |
 | 3 | 数据可视化/进度/预览/二维码 | 9 | ❌ 否 | `ui/QrCode.tsx:40`、`ui-prototype/components/Loading.tsx:90/193/309`、`ui-prototype/components/Inspector.tsx:705`、`ui-prototype/components/ThemePanel.tsx:311/330`、`ui-prototype/components/M3Node.tsx:1058`、`ui-prototype/UiPrototypeCanvas.tsx:4134` |
 | 4 | defs / 遮罩 / hidden 占位 svg | 1 | ❌ 否 | `ui-prototype/UiPrototypeCanvas.tsx:4287`(width=0 height=0，纯 defs 载体) |
 | 5 | 状态语义 svg（特殊尺寸+多态+CSS 动画，morphicons 不兼容） | 1 | ❌ 否 | `chat/ApiHealthBadge.tsx:49`（16×16） |
@@ -235,12 +235,12 @@ Get-ChildItem -Recurse -Include *.tsx,*.ts,*.jsx,*.js | Select-String "<svg" -Al
 
 | 文件:行号 | 用途摘要 | 分类 | 备注 |
 |---|---|---|---|
-| `ui/NuphusLogo.tsx:41` | Nuphus 主 Logo（viewBox 256×256，含 defs/filter 光晕） | 品牌 | 与 `icon-source.svg` 精确一致；迁移会破坏品牌一致性 |
-| `ui/NuphusAvatar.tsx:73` | Nuphus 头像/眨眼动画（viewBox 256×256，状态机驱动 eye path） | 品牌 | 与 `NuphusLogo` 同源 shell；含 `nv-gaze` 注视偏移 |
+| `ui/ClawsNextAvatar.tsx:41` | ClawsNext 主 Logo（viewBox 256×256，含 defs/filter 光晕） | 品牌 | 与 `icon-source.svg` 精确一致；迁移会破坏品牌一致性 |
+| `ui/ClawsNextAvatar.tsx:69` | ClawsNext 头像/眨眼动画（viewBox 256×256，状态机驱动 eye path） | 品牌 | 与主 Logo 同源 shell；含 `nv-gaze` 注视偏移 |
 | `ui/MoodFace.tsx:34` | MoodFace 情绪表情（**单 svg，内部 11 种 mood 分支，:40-719 共 680 行**） | 品牌/表情 | viewBox 24×24 但为多色/多元素动画图形（含 fill 圆点、opacity 分层、CSS 类动画），**非单图标** |
-| `mobile/components/NavBar.tsx:111` | 移动端 Nuphus 眨眼 logo（256×256） | 品牌 | 与 `NuphusAvatar` 同款 shell 结构 |
-| `mobile/components/MessageList.tsx:61` | 移动端空状态 Nuphus logo（256×256） | 品牌 | 同上 |
-| `mobile/components/PairingGuide.tsx:66` | 配对页 Nuphus logo（256×256） | 品牌 | 同上；**移动端 4 处 logo 为同款复制**（NavBar/MessageList/PairingGuide）→ 三处重复实现，可收敛 |
+| `mobile/components/NavBar.tsx:111` | 移动端 ClawsNext 眨眼 logo（256×256） | 品牌 | 与 `ClawsNextAvatar` 同款 shell 结构 |
+| `mobile/components/MessageList.tsx:61` | 移动端空状态 ClawsNext logo（256×256） | 品牌 | 同上 |
+| `mobile/components/PairingGuide.tsx:66` | 配对页 ClawsNext logo（256×256） | 品牌 | 同上；**移动端 4 处 logo 为同款复制**（NavBar/MessageList/PairingGuide）→ 三处重复实现，可收敛 |
 | `ui-prototype/components/Logo.tsx:17` | ui-prototype 的 M3 应用标记（viewBox 144×144，cookie 形+layers glyph） | 品牌 | 完全不同的设计语言（Material 3 expressive） |
 | `ui-prototype/components/Toolbar.tsx:35` | GitHub 品牌图标（viewBox 0 0 16 16，fill） | 品牌 | 第三方商标，**不可替换** |
 

@@ -115,7 +115,15 @@ export function charWidth(cp: number): number {
 
 /** 控制字符判定：除 CR/LF/BS/TAB/BEL/ESC 外，其余 C0 一律吃掉不显示。 */
 function isSkippableControl(cp: number): boolean {
-  return cp < 0x20 && cp !== 0x0d && cp !== 0x0a && cp !== 0x08 && cp !== 0x09 && cp !== 0x07 && cp !== 0x1b
+  return (
+    cp < 0x20 &&
+    cp !== 0x0d &&
+    cp !== 0x0a &&
+    cp !== 0x08 &&
+    cp !== 0x09 &&
+    cp !== 0x07 &&
+    cp !== 0x1b
+  )
 }
 
 /**
@@ -442,9 +450,7 @@ export class TermGrid {
     }
     if (i >= text.length) return i // 序列被截断（read 边界）：丢
     const final = text[i]
-    const nums = params
-      .split(';')
-      .map(p => (p === '' ? 0 : Number.parseInt(p, 10) || 0))
+    const nums = params.split(';').map(p => (p === '' ? 0 : Number.parseInt(p, 10) || 0))
     this.dispatchCsi(final, nums, privateMark)
     return i + 1
   }
@@ -526,7 +532,8 @@ export class TermGrid {
         const count = n(0, 1)
         const row = this.cursorY * this.cols
         for (let x = this.cols - 1; x >= this.cursorX; x--) {
-          this.cells[row + x] = x - count >= this.cursorX ? this.cells[row + x - count] : blankCell()
+          this.cells[row + x] =
+            x - count >= this.cursorX ? this.cells[row + x - count] : blankCell()
         }
         return
       }

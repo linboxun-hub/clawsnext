@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hello Nuphus</title>
+  <title>Hello ClawsNext</title>
   <!-- 模板惯例（设计文档 §4.3）：语义 token 单一来源 + 共享基础样式 + 当前生效主题快照 -->
   <link rel="stylesheet" href="/plugins-shared/tokens.css" />
   <link rel="stylesheet" href="/plugins-shared/base.css" />
@@ -102,7 +102,7 @@
 </head>
 <body>
   <div class="card">
-    <h1>Hello Nuphus</h1>
+    <h1>Hello ClawsNext</h1>
     <p class="sub">App Plugin 示例：主题色卡 + KV 计数器 + Toast</p>
 
     <div class="swatches" id="swatches">
@@ -180,7 +180,7 @@
       })
 
       document.getElementById('toast').addEventListener('click', function () {
-        bridge.call('notify.toast', { text: '来自插件：Hello Nuphus！' }).then(function () {
+        bridge.call('notify.toast', { text: '来自插件：Hello ClawsNext！' }).then(function () {
           setStatus('Toast 已发送')
         }).catch(function (e) {
           setStatus('Toast 失败: ' + (e && e.error ? e.error.code : e), true)

@@ -367,7 +367,12 @@ export function useEvents(h: EventHandlers) {
       const runs: typeof pendingDeltas = []
       for (const d of pendingDeltas) {
         const last = runs[runs.length - 1]
-        if (last && last.kind === d.kind && last.fromTask === d.fromTask && last.refine === d.refine) {
+        if (
+          last &&
+          last.kind === d.kind &&
+          last.fromTask === d.fromTask &&
+          last.refine === d.refine
+        ) {
           last.text += d.text
         } else {
           runs.push({ ...d })

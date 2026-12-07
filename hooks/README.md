@@ -1,4 +1,4 @@
-# Nuphus Shell Hooks
+# ClawsNext Shell Hooks
 
 > Hermes 风格生命周期钩子，允许外部脚本在 Agent 关键节点自动调用。无需编写 Rust 插件。
 
@@ -30,7 +30,7 @@ hooks:
   on_session_end: hooks/session_end.sh
 ```
 
-所有路径相对于 Nuphus 项目根目录。每个钩子提供一个 `.ps1`（Windows）和一个 `.sh`（Unix）版本。
+所有路径相对于 ClawsNext 项目根目录。每个钩子提供一个 `.ps1`（Windows）和一个 `.sh`（Unix）版本。
 
 ## 文件清单
 
@@ -95,4 +95,4 @@ logs/
 每个脚本接收固定参数，可根据 `ToolName` / `SessionId` 等添加自定义逻辑。新增钩子只需：
 1. 编写 `.ps1` / `.sh` 脚本
 2. 在 `hooks.yaml` 注册路径
-3. 重启 Nuphus 生效
+3. 重启 ClawsNext 生效

@@ -1,4 +1,4 @@
-// Nuphus API — typed wrappers for all backend Tauri commands
+// ClawsNext API — typed wrappers for all backend Tauri commands
 import { invoke } from '../../core/bridge'
 import { showAppFeedbackByHudPhase } from '../../ui/islandChannel'
 import type { RelationConfig } from './relation'
@@ -2328,12 +2328,7 @@ export function stataDetect() {
 }
 
 /** 起一次批处理运行，立即返回 run_id；日志走 stata-log 事件 */
-export function stataRun(req: {
-  doFile: string
-  cwd: string
-  ssh?: string
-  remoteCmd?: string
-}) {
+export function stataRun(req: { doFile: string; cwd: string; ssh?: string; remoteCmd?: string }) {
   return invoke<string>('stata_run', {
     doFile: req.doFile,
     cwd: req.cwd,
@@ -2774,7 +2769,7 @@ export function closeClawsHerdr() {
 }
 
 /**
- * 唤起 Agent 浏览器窗口（Nuphus 自己的 CDP 浏览器，不是系统浏览器）。
+ * 唤起 Agent 浏览器窗口（ClawsNext 自己的 CDP 浏览器，不是系统浏览器）。
  *
  * 已有窗口则提到前台，没有则启动一个。返回窗口当前页URL，供调用方回显落点。
  * 只置前、**不导航**；要打开某个网址用 {@link browserOpenUrl}（新开标签）。

@@ -17,7 +17,8 @@ const DISMISSED_VERSION_KEY = 'clawsnext:update-dismissed-version'
 /** Rust 侧下载进度事件（累计字节）。 */
 const PROGRESS_EVENT = 'clawsnext-update-progress'
 
-type Status = 'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'error' | 'unconfigured'
+type Status =
+  'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'error' | 'unconfigured'
 
 /**
  * 更新信息（Rust command 返回）。
@@ -192,13 +193,16 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
 
       const source = loadUpdateSource()
       // 进度由 Rust 侧累加后广播（累计字节），这里只负责换算百分比。
-      unlisten = await listen<{ downloaded: number; total: number | null }>(PROGRESS_EVENT, event => {
-        bump()
-        const { downloaded: bytes, total } = event.payload
-        publish({
-          progress: total ? Math.min(100, (bytes / total) * 100) : 0,
-        })
-      })
+      unlisten = await listen<{ downloaded: number; total: number | null }>(
+        PROGRESS_EVENT,
+        event => {
+          bump()
+          const { downloaded: bytes, total } = event.payload
+          publish({
+            progress: total ? Math.min(100, (bytes / total) * 100) : 0,
+          })
+        },
+      )
 
       await invoke('install_app_update', {
         endpoint: source.endpoint,

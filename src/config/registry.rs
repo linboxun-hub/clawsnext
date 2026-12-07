@@ -35,7 +35,7 @@ pub struct FrontendProviderInfo {
 
 /// Normalize a model id for **fuzzy (tier-2) matching only**.
 ///
-/// Three naming conventions collide in practice: Nuphus built-in ids use
+/// Three naming conventions collide in practice: ClawsNext built-in ids use
 /// hyphens (`claude-opus-4-8`), OpenRouter publishes dots
 /// (`anthropic/claude-opus-4.6`), and relays expose their own aliases with
 /// capitals and dots (`Claude-Opus-4.6`). Exact matching always runs first

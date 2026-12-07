@@ -69,7 +69,7 @@ function sessionsFixture(overrides: Partial<ShelfSessions> = {}): ShelfSessions 
     ],
     projects: [
       { path: 'E:\\NUS\\1', name: '一号', is_current: false, auto: false },
-      { path: 'E:\\NUS\\Nuphus', name: 'Nuphus', is_current: true, auto: false },
+      { path: 'E:\\NUS\\ClawsNext', name: 'ClawsNext', is_current: true, auto: false },
     ],
     archived_projects: [
       { path: 'E:\\work\\Old', name: '已归档目录', is_current: false, auto: false },
@@ -107,7 +107,7 @@ describe('移动端会话列表分组', () => {
     const heads = Array.from(sheet.querySelectorAll('.mobile-sess-group-name')).map(
       e => e.textContent,
     )
-    expect(heads).toEqual(['一号', 'Nuphus', '未分组'])
+    expect(heads).toEqual(['一号', 'ClawsNext', '未分组'])
 
     // 归档组：组名与其会话都不可见
     expect(within(sheet).queryByText('已归档目录')).not.toBeInTheDocument()
@@ -120,12 +120,12 @@ describe('移动端会话列表分组', () => {
     const ungrouped = groupEl('未分组')
     expect(within(ungrouped).getByText('无归属会话')).toBeInTheDocument()
     // 空文件夹（书签存在但无会话）→ 组仍显示 + 弱提示
-    // （组名「Nuphus」与抽屉品牌名重复，故按组容器定位而非文本全局查找）
-    expect(within(groupEl('Nuphus')).getByText('该文件夹暂无会话')).toBeInTheDocument()
+    // （组名「ClawsNext」与抽屉品牌名重复，故按组容器定位而非文本全局查找）
+    expect(within(groupEl('ClawsNext')).getByText('该文件夹暂无会话')).toBeInTheDocument()
 
     // 「当前工作目录」所属组（is_current: true）不在组头留任何痕迹 —— 无「当前」文本、
     // 组名无 is-current 类、无徽标容器（与桌面 rail 同源同语义；「当前」只属于会话行）
-    const currentHead = groupEl('Nuphus').querySelector('.mobile-sess-group-head') as HTMLElement
+    const currentHead = groupEl('ClawsNext').querySelector('.mobile-sess-group-head') as HTMLElement
     expect(currentHead.querySelector('.mobile-sess-group-name')).not.toHaveClass('is-current')
     expect(currentHead.querySelector('.mobile-sess-group-badge')).toBeNull()
     expect(within(currentHead).queryByText('当前')).toBeNull()
@@ -178,12 +178,12 @@ describe('移动端会话列表分组', () => {
           {
             id: 'np',
             mode: 'leader',
-            title: 'Nuphus会话',
+            title: 'ClawsNext会话',
             message_count: 1,
             updated_at: 5_000,
             created_at: 1_000,
             is_active: true,
-            project_path: 'E:\\NUS\\Nuphus',
+            project_path: 'E:\\NUS\\ClawsNext',
           },
         ],
         // 桌面选了「近期项目 + 创建时间」
@@ -193,11 +193,11 @@ describe('移动端会话列表分组', () => {
     const sheet = screen.getByRole('dialog', { name: '会话' })
     await waitFor(() => expect(within(sheet).getByText('一号')).toBeInTheDocument())
 
-    // 组序维度：Nuphus 最近会话 5000 > 一号 2000（书签序本是一号在前）
+    // 组序维度：ClawsNext 最近会话 5000 > 一号 2000（书签序本是一号在前）
     const heads = Array.from(sheet.querySelectorAll('.mobile-sess-group-name')).map(
       e => e.textContent,
     )
-    expect(heads).toEqual(['Nuphus', '一号'])
+    expect(heads).toEqual(['ClawsNext', '一号'])
     // 组内键：创建时间升序（一号次 8000 在 一号 9000 之前）
     const group = within(sheet).getByText('一号').closest('.mobile-sess-group') as HTMLElement
     // 标题文本取 .mobile-sess-title 的直接文本节点（mode 徽标是 aria-hidden 的子元素）

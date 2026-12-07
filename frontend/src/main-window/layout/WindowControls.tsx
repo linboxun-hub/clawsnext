@@ -47,7 +47,11 @@ export function WindowControls() {
       <IconButton variant="win-btn" label={t('titleBar.minimize')} onClick={minimize}>
         <IconMinus size={14} strokeWidth={1.5} />
       </IconButton>
-      <IconButton variant="win-btn" label={t('titleBar.maximize')} onClick={() => void toggleMaximize()}>
+      <IconButton
+        variant="win-btn"
+        label={t('titleBar.maximize')}
+        onClick={() => void toggleMaximize()}
+      >
         <IconSquare size={14} strokeWidth={1.5} />
       </IconButton>
       <IconButton variant="win-close" label={t('titleBar.close')} onClick={closeWindow}>

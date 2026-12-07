@@ -23,7 +23,7 @@ pub struct ServerConfig {
     /// 调用超时 ms，默认 30000
     #[serde(default = "default_timeout")]
     pub timeout_ms: u64,
-    /// Nuphus 启动时自动拉起？
+    /// ClawsNext 启动时自动拉起？
     #[serde(default)]
     pub auto_start: bool,
 }

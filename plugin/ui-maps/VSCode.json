@@ -18,7 +18,7 @@
       { "step": 6, "action": "type", "detail": "对对话框 hwnd：先 ctrl+a 全选文件名框 → desktop_input mode=type 输入**完整绝对路径（含扩展名）**，send=enter → 直接落盘到该路径" },
       { "step": 7, "action": "verify", "detail": "读文件系统校验产物（存在性 + 大小 + 内容），不要只凭 UI 变化判定成功" }
     ],
-    "verified_response": "桌面生成 nuphus-auto-created.md（231 bytes，6 行 markdown，UTF-8 无乱码）；保存后『另存为』对话框消失、前台回到主窗口"
+    "verified_response": "桌面生成 clawsnext-auto-created.md（231 bytes，6 行 markdown，UTF-8 无乱码）；保存后『另存为』对话框消失、前台回到主窗口"
   },
   "verify_anchor": {
     "desc": "保存成功判据：对话框窗口消失 + 目标路径文件出现且内容一致",

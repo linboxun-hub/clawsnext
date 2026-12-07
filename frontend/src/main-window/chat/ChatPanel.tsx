@@ -63,16 +63,8 @@ import {
   sideChatClose,
 } from '../lib/api'
 import type { ProviderInfo, ModelInfo, ProjectBookmark, ToolPermissions } from '../lib/api'
-import {
-  approveOnceSecurity,
-  approveSessionSecurity,
-  rejectSecurity,
-} from '../lib/api'
-import {
-  clearSideChatStorage,
-  loadSideChatKey,
-  saveSideChatKey,
-} from './sideChatStorage'
+import { approveOnceSecurity, approveSessionSecurity, rejectSecurity } from '../lib/api'
+import { clearSideChatStorage, loadSideChatKey, saveSideChatKey } from './sideChatStorage'
 import { useVisionResolution } from '../../hooks/useVisionResolution'
 import { VisionHint, canAttachImages, showsImagesInline } from './VisionHint'
 import { friendlyIpcError } from '../lib/ipcError'
@@ -575,10 +567,7 @@ export function RuntimeToolRows({
           <div className="rt-line-fold">
             <div className="rt-line-fold-in">
               {completed.map(p => (
-                <div
-                  className={`rt-batch-call${p.isError ? ' is-error' : ''}`}
-                  key={p.toolCallId}
-                >
+                <div className={`rt-batch-call${p.isError ? ' is-error' : ''}`} key={p.toolCallId}>
                   <span className="cn">{p.toolName || 'tool'}</span>
                   <div className="res">
                     {partFile(p)}
@@ -864,9 +853,9 @@ export function ChatPanel({
    * 因此在这里预解析一次存 state，供消息渲染热路径同步取用。
    * 依赖是两个路径字符串：用户在设置页换头像后值变化 → 自动重新解析。
    */
-  const [avatarUrls, setAvatarUrls] = useState<{ user: string | null; nuphus: string | null }>({
+  const [avatarUrls, setAvatarUrls] = useState<{ user: string | null; assistant: string | null }>({
     user: null,
-    nuphus: null,
+    assistant: null,
   })
 
   const [pauseActionBusy, setPauseActionBusy] = useState(false)
@@ -878,7 +867,7 @@ export function ChatPanel({
    * 体现为这两个字符串变化 → effect 重跑 → 重新解析 URL。比自建版本号可靠。
    */
   const userAvatarPath = localStorage.getItem('clawsnext_user_avatar') || ''
-  const nuphusAvatarPath = localStorage.getItem('clawsnext_avatar') || ''
+  const assistantAvatarPath = localStorage.getItem('clawsnext_avatar') || ''
 
   /**
    * 预解析自定义头像：本地路径 → 可渲染 URL。
@@ -891,14 +880,14 @@ export function ChatPanel({
     let alive = true
     void Promise.all([
       resolveLocalImageUrl(userAvatarPath),
-      resolveLocalImageUrl(nuphusAvatarPath),
-    ]).then(([user, nuphus]) => {
-      if (alive) setAvatarUrls({ user, nuphus })
+      resolveLocalImageUrl(assistantAvatarPath),
+    ]).then(([user, assistant]) => {
+      if (alive) setAvatarUrls({ user, assistant })
     })
     return () => {
       alive = false
     }
-  }, [userAvatarPath, nuphusAvatarPath])
+  }, [userAvatarPath, assistantAvatarPath])
 
   // ── 点评弹窗 ──
   const [ratingMsg, setRatingMsg] = useState<{
@@ -1159,7 +1148,11 @@ export function ChatPanel({
   const anchorMenu = (el: HTMLElement | null): React.CSSProperties | undefined => {
     const r = el?.getBoundingClientRect()
     if (!r) return undefined
-    return menuAnchor({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }, window.innerWidth, window.innerHeight)
+    return menuAnchor(
+      { top: r.top, bottom: r.bottom, left: r.left, right: r.right },
+      window.innerWidth,
+      window.innerHeight,
+    )
   }
   const appearanceToggleRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -1735,7 +1728,7 @@ export function ChatPanel({
   const currentModelEfforts = useMemo(() => {
     const id = modelLabel || modelName || ''
     if (!id || !currentProvider) return []
-  return (
+    return (
       allModels.find(m => m.id === id && m.provider === currentProvider)?.reasoning_efforts ?? []
     )
   }, [allModels, modelLabel, modelName, currentProvider])
@@ -2324,102 +2317,102 @@ export function ChatPanel({
      （单测只渲染 ChatPanel / 顶栏尚未挂载）就地降级渲染 —— 收起展开侧栏、
      更多菜单、右栏开关都挂在这上面，绝不能整块消失。 */
   /**
- * 工具名 → 思考球形态（StatG2 的 TOOL_THINK 口径，按 Nuphus 自己的工具名重列）。
- *
- * 未登记的工具走兜底 `connecting`——球不该因为叫不出名字就退回默认态。
- * 键名与后端 `src/tools/definitions/*` 的 `name:` 一致（Read / Write / Edit 是首字母
- * 大写的那个口径，不是 read_file）。
- */
-const TOOL_THINK: Record<string, OrbState> = {
-  // 读 / 查：环视扫过
-  Read: 'searching',
-  ListDir: 'searching',
-  Glob: 'searching',
-  Grep: 'searching',
-  FilesInfo: 'searching',
-  Diff: 'searching',
-  memory_search: 'searching',
-  memory_recent: 'searching',
-  memory_session_context: 'searching',
-  memory_stats: 'searching',
-  knowledge_search: 'searching',
-  annotation_search: 'searching',
-  search_timeline: 'searching',
-  recent_timeline: 'searching',
-  session_context: 'searching',
-  skill_query: 'searching',
-  skill_read: 'searching',
-  experience_query: 'searching',
-  web_search: 'searching',
-  web_extract: 'searching',
-  http_request: 'searching',
-  // 写 / 改：塑形
-  Write: 'shaping',
-  Edit: 'shaping',
-  Append: 'shaping',
-  CreateDir: 'shaping',
-  Delete: 'shaping',
-  Rename: 'shaping',
-  Copy: 'shaping',
-  RemoveDir: 'shaping',
-  memory_update: 'shaping',
-  annotation_add: 'shaping',
-  annotation_remove: 'shaping',
-  tenet_add: 'shaping',
-  experience_save: 'shaping',
-  experience_delete: 'shaping',
-  ui_maps_save_experience: 'shaping',
-  ui_maps_save_screen: 'shaping',
-  // 跑命令：解谜
-  system_shell: 'solving',
-  execute_shell: 'solving',
-  process_list: 'solving',
-  process_kill: 'solving',
-  system_sleep: 'solving',
-  // 浏览器 / 桌面：勘察
-  browser_goto: 'working',
-  browser_click: 'working',
-  browser_fill: 'working',
-  browser_eval: 'working',
-  browser_screenshot: 'working',
-  browser_extract: 'working',
-  desktop_screenshot: 'working',
-  desktop_vision: 'working',
-  desktop_perceive: 'working',
-  desktop_mouse: 'working',
-  desktop_input: 'working',
-  desktop_semantic_observe: 'working',
-  desktop_semantic_candidate: 'working',
-  desktop_semantic_execute: 'working',
-  desktop_agent_step: 'working',
-  // 派发 / 委派 / 计划：编织
-  task_dispatch: 'weaving',
-  agent_dispatch: 'weaving',
-  side_chat_dispatch: 'weaving',
-  delegate_agent: 'weaving',
-  sub_task: 'weaving',
-  planner_create: 'weaving',
-  planner_parse: 'weaving',
-  planner_list: 'weaving',
-  planner_archive: 'weaving',
-  schedule_cron: 'weaving',
-  workflow_run: 'weaving',
-  workflow_validate: 'weaving',
-  // 兜底：外挂能力接通中
-  mcp_call: 'connecting',
-  mcp_list_tools: 'connecting',
-}
-/** 同屏多工具时的形态优先级（从高到低） */
-const ORB_PRIORITY: readonly OrbState[] = [
-  'solving',
-  'working',
-  'searching',
-  'shaping',
-  'connecting',
-  'weaving',
-]
+   * 工具名 → 思考球形态（StatG2 的 TOOL_THINK 口径，按 ClawsNext 自己的工具名重列）。
+   *
+   * 未登记的工具走兜底 `connecting`——球不该因为叫不出名字就退回默认态。
+   * 键名与后端 `src/tools/definitions/*` 的 `name:` 一致（Read / Write / Edit 是首字母
+   * 大写的那个口径，不是 read_file）。
+   */
+  const TOOL_THINK: Record<string, OrbState> = {
+    // 读 / 查：环视扫过
+    Read: 'searching',
+    ListDir: 'searching',
+    Glob: 'searching',
+    Grep: 'searching',
+    FilesInfo: 'searching',
+    Diff: 'searching',
+    memory_search: 'searching',
+    memory_recent: 'searching',
+    memory_session_context: 'searching',
+    memory_stats: 'searching',
+    knowledge_search: 'searching',
+    annotation_search: 'searching',
+    search_timeline: 'searching',
+    recent_timeline: 'searching',
+    session_context: 'searching',
+    skill_query: 'searching',
+    skill_read: 'searching',
+    experience_query: 'searching',
+    web_search: 'searching',
+    web_extract: 'searching',
+    http_request: 'searching',
+    // 写 / 改：塑形
+    Write: 'shaping',
+    Edit: 'shaping',
+    Append: 'shaping',
+    CreateDir: 'shaping',
+    Delete: 'shaping',
+    Rename: 'shaping',
+    Copy: 'shaping',
+    RemoveDir: 'shaping',
+    memory_update: 'shaping',
+    annotation_add: 'shaping',
+    annotation_remove: 'shaping',
+    tenet_add: 'shaping',
+    experience_save: 'shaping',
+    experience_delete: 'shaping',
+    ui_maps_save_experience: 'shaping',
+    ui_maps_save_screen: 'shaping',
+    // 跑命令：解谜
+    system_shell: 'solving',
+    execute_shell: 'solving',
+    process_list: 'solving',
+    process_kill: 'solving',
+    system_sleep: 'solving',
+    // 浏览器 / 桌面：勘察
+    browser_goto: 'working',
+    browser_click: 'working',
+    browser_fill: 'working',
+    browser_eval: 'working',
+    browser_screenshot: 'working',
+    browser_extract: 'working',
+    desktop_screenshot: 'working',
+    desktop_vision: 'working',
+    desktop_perceive: 'working',
+    desktop_mouse: 'working',
+    desktop_input: 'working',
+    desktop_semantic_observe: 'working',
+    desktop_semantic_candidate: 'working',
+    desktop_semantic_execute: 'working',
+    desktop_agent_step: 'working',
+    // 派发 / 委派 / 计划：编织
+    task_dispatch: 'weaving',
+    agent_dispatch: 'weaving',
+    side_chat_dispatch: 'weaving',
+    delegate_agent: 'weaving',
+    sub_task: 'weaving',
+    planner_create: 'weaving',
+    planner_parse: 'weaving',
+    planner_list: 'weaving',
+    planner_archive: 'weaving',
+    schedule_cron: 'weaving',
+    workflow_run: 'weaving',
+    workflow_validate: 'weaving',
+    // 兜底：外挂能力接通中
+    mcp_call: 'connecting',
+    mcp_list_tools: 'connecting',
+  }
+  /** 同屏多工具时的形态优先级（从高到低） */
+  const ORB_PRIORITY: readonly OrbState[] = [
+    'solving',
+    'working',
+    'searching',
+    'shaping',
+    'connecting',
+    'weaving',
+  ]
 
-/* 主区顶栏（方案 B）：整窗顶部只有这一条 40px 带 —— 左侧是侧栏的品牌行，
+  /* 主区顶栏（方案 B）：整窗顶部只有这一条 40px 带 —— 左侧是侧栏的品牌行，
      这里是会话名 + 更多菜单 + 右栏开关 + 窗口控制。 */
   // 右栏开合状态由 RightRail 单向镜像过来：图标方向与 aria-expanded 都按它走。
   const railOpen = useRailPanelOpen()
@@ -2549,298 +2542,269 @@ const ORB_PRIORITY: readonly OrbState[] = [
     idx: number,
     toolParts: readonly RuntimePart[] = [],
   ) => {
-                      // Refine 折叠：未展开的 refine 前历史消息跳过渲染（小巧折叠条代替），
-                      // 解决多轮 refine 后前端历史气泡累积卡顿。
-                      if (collapsedBeforeIds.has(idx)) return null
-                      // Refine message → render SessionDivider, skip normal message-row
-                      if (msg.role === 'refine') {
-                        const seg = refineSegments.find(s => s.refineId === msg.id)
-                        const segExpanded = expandedRefineIds.has(msg.id)
-                        return (
-                          <React.Fragment key={msg.id}>
-                            {seg && seg.count > 0 && !segExpanded && !seg.streaming && (
-                              <RefineCollapseBar
-                                count={seg.count}
-                                expanded={false}
-                                onToggle={() => toggleRefineExpand(msg.id)}
-                              />
-                            )}
-                            <SessionDivider
-                              summary={msg.refineStatus === 'completed' ? msg.content : ''}
-                              messageCount={msg.messageCount ?? 0}
-                              sessionId={msg.sessionId ?? ''}
-                              anchorId={msg.id}
-                              streamingContent={
-                                msg.refineStatus === 'streaming' ? msg.content || null : null
-                              }
-                            />
-                          </React.Fragment>
-                        )
-                      }
-  const isCurrentAgent = msg.role === 'assistant' && idx === messages.length - 1
-                        // 最后一条 assistant 消息：过程流挂在它上面，而不是「数组最后
-                        // 一项」——回合结束后系统可能再追加消息（例如中断提示），
-                        // 挂在末位会让过程行一结束就消失。
-                        const isLastAssistant = msg.role === 'assistant' && idx === lastAssistantIdx
-                      // Avatar settings
-                      const showAvatar = localStorage.getItem('clawsnext_show_avatar') === 'true'
-                      // 是否配了皮肤背景：气泡底色（--msg-*-bg）是不透明实色，背景图下
-                      // 会盖住图；`with-skin` 让气泡改用 glass-bg 半透明，让背景透出来
-                      // （见 chat-messages.css 的 .message-bubble.with-skin）。仅此一处消费。
-                      const skinBg = localStorage.getItem('clawsnext_skin_bg') || ''
+    // Refine 折叠：未展开的 refine 前历史消息跳过渲染（小巧折叠条代替），
+    // 解决多轮 refine 后前端历史气泡累积卡顿。
+    if (collapsedBeforeIds.has(idx)) return null
+    // Refine message → render SessionDivider, skip normal message-row
+    if (msg.role === 'refine') {
+      const seg = refineSegments.find(s => s.refineId === msg.id)
+      const segExpanded = expandedRefineIds.has(msg.id)
+      return (
+        <React.Fragment key={msg.id}>
+          {seg && seg.count > 0 && !segExpanded && !seg.streaming && (
+            <RefineCollapseBar
+              count={seg.count}
+              expanded={false}
+              onToggle={() => toggleRefineExpand(msg.id)}
+            />
+          )}
+          <SessionDivider
+            summary={msg.refineStatus === 'completed' ? msg.content : ''}
+            messageCount={msg.messageCount ?? 0}
+            sessionId={msg.sessionId ?? ''}
+            anchorId={msg.id}
+            streamingContent={msg.refineStatus === 'streaming' ? msg.content || null : null}
+          />
+        </React.Fragment>
+      )
+    }
+    const isCurrentAgent = msg.role === 'assistant' && idx === messages.length - 1
+    // 最后一条 assistant 消息：过程流挂在它上面，而不是「数组最后
+    // 一项」——回合结束后系统可能再追加消息（例如中断提示），
+    // 挂在末位会让过程行一结束就消失。
+    const isLastAssistant = msg.role === 'assistant' && idx === lastAssistantIdx
+    // Avatar settings
+    const showAvatar = localStorage.getItem('clawsnext_show_avatar') === 'true'
+    // 是否配了皮肤背景：气泡底色（--msg-*-bg）是不透明实色，背景图下
+    // 会盖住图；`with-skin` 让气泡改用 glass-bg 半透明，让背景透出来
+    // （见 chat-messages.css 的 .message-bubble.with-skin）。仅此一处消费。
+    const skinBg = localStorage.getItem('clawsnext_skin_bg') || ''
 
-                      // 自定义头像的**可渲染 URL** 由顶层预解析（avatarUrls）—— 异步，
-                      // 不能在消息渲染热路径里同步取；无自定义头像时用字母头像
-                      const AvatarComp =
-                        msg.role === 'user' ? (
-                          avatarUrls.user ? (
-                            <img src={avatarUrls.user} alt="" className="msg-avatar-img" />
-                          ) : (
-                            <LetterAvatar letter="U" size={36} />
-                          )
-                        ) : avatarUrls.nuphus ? (
-                          <img src={avatarUrls.nuphus} alt="" className="msg-avatar-img" />
-                        ) : (
-                          <LetterAvatar letter="A" size={36} />
-                        )
+    // 自定义头像的**可渲染 URL** 由顶层预解析（avatarUrls）—— 异步，
+    // 不能在消息渲染热路径里同步取；无自定义头像时用字母头像
+    const AvatarComp =
+      msg.role === 'user' ? (
+        avatarUrls.user ? (
+          <img src={avatarUrls.user} alt="" className="msg-avatar-img" />
+        ) : (
+          <LetterAvatar letter="U" size={36} />
+        )
+      ) : avatarUrls.assistant ? (
+        <img src={avatarUrls.assistant} alt="" className="msg-avatar-img" />
+      ) : (
+        <LetterAvatar letter="A" size={36} />
+      )
 
-                      return (
-                        <React.Fragment key={`row-${msg.id}`}>
-                          {/* 过程流（StatG 式行式过程流）：过程行 / 任务行 / 合计行 /
+    return (
+      <React.Fragment key={`row-${msg.id}`}>
+        {/* 过程流（StatG 式行式过程流）：过程行 / 任务行 / 合计行 /
                               常驻状态行，落在消息流里、最终答复之前。 */}
-                          {/* live 气泡被隐去时熄火：挂点会是上一条已封口回复，
+        {/* live 气泡被隐去时熄火：挂点会是上一条已封口回复，
                               把本回合过程流渲染到它身上（2026-11-29 实测回归）。
                               该窗口内过程流改挂 .turn-tail-slot。 */}
-                          {isLastAssistant && !liveOwnerHidden && (
-                            <ProcessStream
-                              /* 工具调用已作为 tool-call part 进入消息正文（批次行）；
+        {isLastAssistant && !liveOwnerHidden && (
+          <ProcessStream
+            /* 工具调用已作为 tool-call part 进入消息正文（批次行）；
                                  thinking 已由正文尾部的 ThinkingTailRow 承担，
                                  过程流只留 task / reminder，避免同一段渲染两遍。 */
-                              timeline={processTimeline.filter(
-                                e => e.kind !== 'tool_call' && e.kind !== 'thinking',
-                              )}
-                              toolCallCount={turnMeta?.toolCalls}
-                              isThinking={isProcessing}
-                              completed={!isProcessing && processTimeline.length > 0}
-                              onExpand={() => onShowExecTrace?.(processTimeline)}
-                            />
-                          )}
-                          <div
-                            key={msg.id}
-                            id={msg.role === 'user' ? `turn-anchor-${msg.id}` : undefined}
-                            className={`message-row ${msg.role} ${showAvatar ? 'with-avatar' : ''}`}
-                          >
-                            {msg.role === 'assistant' && showAvatar && (
-                              <div className="message-avatar">{AvatarComp}</div>
-                            )}
-                            <div
-                              className={`message-bubble ${msg.role} ${showAvatar ? 'with-avatar' : ''} ${skinBg ? 'with-skin' : ''}`}
-                            >
-                              <div className="message-header">
-                                <span className={`message-label ${msg.role}`}>
-                                  {msg.role === 'user' ? (
-                                    relation.userLabel
-                                  ) : msg.role === 'assistant' ? (
-                                    relation.assistantName
-                                  ) : (
-                                    <span style={{ color: 'var(--warning)' }}>
-                                      {t('chat.systemLabel')}
-                                    </span>
-                                  )}
-                                </span>
-                                {msg.sourceLabel && (
-                                  <span
-                                    className="message-source-badge"
-                                    title={`来自插件 ${msg.sourceLabel}`}
-                                  >
-                                    {msg.sourceLabel}
-                                  </span>
-                                )}
-                                <span className="message-time">
-                                  {new Date(msg.timestamp).toLocaleTimeString()}
-                                </span>
-                              </div>
-                              {/* 工具状态行：来自 runtime 的 tool-call part（本回合），
+            timeline={processTimeline.filter(e => e.kind !== 'tool_call' && e.kind !== 'thinking')}
+            toolCallCount={turnMeta?.toolCalls}
+            isThinking={isProcessing}
+            completed={!isProcessing && processTimeline.length > 0}
+            onExpand={() => onShowExecTrace?.(processTimeline)}
+          />
+        )}
+        <div
+          key={msg.id}
+          id={msg.role === 'user' ? `turn-anchor-${msg.id}` : undefined}
+          className={`message-row ${msg.role} ${showAvatar ? 'with-avatar' : ''}`}
+        >
+          {msg.role === 'assistant' && showAvatar && (
+            <div className="message-avatar">{AvatarComp}</div>
+          )}
+          <div
+            className={`message-bubble ${msg.role} ${showAvatar ? 'with-avatar' : ''} ${skinBg ? 'with-skin' : ''}`}
+          >
+            <div className="message-header">
+              <span className={`message-label ${msg.role}`}>
+                {msg.role === 'user' ? (
+                  relation.userLabel
+                ) : msg.role === 'assistant' ? (
+                  relation.assistantName
+                ) : (
+                  <span style={{ color: 'var(--warning)' }}>{t('chat.systemLabel')}</span>
+                )}
+              </span>
+              {msg.sourceLabel && (
+                <span className="message-source-badge" title={`来自插件 ${msg.sourceLabel}`}>
+                  {msg.sourceLabel}
+                </span>
+              )}
+              <span className="message-time">{new Date(msg.timestamp).toLocaleTimeString()}</span>
+            </div>
+            {/* 工具状态行：来自 runtime 的 tool-call part（本回合），
                                   在正文之前逐条列出 —— running / ✓ / ✕ + 可展开详情。 */}
-                              {/* 工具行不再单独置顶：当前回合按 timeline 顺序在正文里
+            {/* 工具行不再单独置顶：当前回合按 timeline 顺序在正文里
                                   交错渲染（turnSegments），工具段各自成行。 */}
-                              <div className={`message-content ${msg.role}`}>
-                                {/* ── 图片附件：capability/none 时图片走路径注入，
+            <div className={`message-content ${msg.role}`}>
+              {/* ── 图片附件：capability/none 时图片走路径注入，
                                         主模型上下文不含图片 → 占位而非破图 ── */}
-                                {msg.images &&
-                                  msg.images.length > 0 &&
-                                  (showsImagesInline(visionResolution) ? (
-                                    <div className="msg-images">
-                                      {msg.images.map((img, i) => (
-                                        <img
-                                          key={i}
-                                          src={img}
-                                          alt={`图片 ${i + 1}`}
-                                          className="msg-image"
-                                          onClick={() => setLightboxUrl(img)}
-                                          onError={e => {
-                                            ;(e.target as HTMLImageElement).style.display = 'none'
-                                          }}
-                                        />
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <VisionHint resolution={visionResolution} variant="bubble" />
-                                  ))}
-                                {/* ── 内容引用（quote/skill/knowledge/workflow）──
+              {msg.images &&
+                msg.images.length > 0 &&
+                (showsImagesInline(visionResolution) ? (
+                  <div className="msg-images">
+                    {msg.images.map((img, i) => (
+                      <img
+                        key={i}
+                        src={img}
+                        alt={`图片 ${i + 1}`}
+                        className="msg-image"
+                        onClick={() => setLightboxUrl(img)}
+                        onError={e => {
+                          ;(e.target as HTMLImageElement).style.display = 'none'
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <VisionHint resolution={visionResolution} variant="bubble" />
+                ))}
+              {/* ── 内容引用（quote/skill/knowledge/workflow）──
                                     正文上方展示，先看引用的哪段、再看提问，符合阅读顺序。
                                     quote 只截断显示、全文进 title：引文上限 2000 字符，
                                     在气泡内铺全文会撑爆布局（发送时后端注入的是 label 全文）。 */}
-                                {msg.references &&
-                                  msg.references.some(r => r.type !== 'capture') && (
-                                    <div className="msg-refs">
-                                      {msg.references
-                                        .filter(r => r.type !== 'capture')
-                                        .map((r, i) => {
-                                          const short =
-                                            r.label.length > 60
-                                              ? r.label.slice(0, 60) + '…'
-                                              : r.label
-                                          return (
-                                            <span
-                                              key={`ref-${r.type}-${r.id}-${i}`}
-                                              className={`msg-ref-chip msg-ref-chip--${r.type}`}
-                                              title={r.label}
-                                            >
-                                              <span
-                                                className="msg-ref-chip-icon"
-                                                aria-hidden="true"
-                                              >
-                                                <RefIcon type={r.type} size={12} />
-                                              </span>
-                                              <span className="msg-ref-chip-label">{short}</span>
-                                            </span>
-                                          )
-                                        })}
-                                    </div>
-                                  )}
-                                {/* ── 截图引用（桌面工具条截图：本地文件路径经 asset 协议显示）── */}
-                                {msg.references &&
-                                  msg.references.some(r => r.type === 'capture') && (
-                                    <div className="msg-images">
-                                      {msg.references
-                                        .filter(r => r.type === 'capture')
-                                        .map((r, i) => {
-                                          const src = r.meta?.base64 || toAssetUrl(r.id)
-                                          if (!src) return null
-                                          return (
-                                            <img
-                                              key={`cap-${i}`}
-                                              src={src}
-                                              data-file-path={r.id}
-                                              alt={r.label || `截图 ${i + 1}`}
-                                              className="msg-image"
-                                              onClick={() => setLightboxUrl(src)}
-                                              onError={e => {
-                                                ;(e.target as HTMLImageElement).style.display =
-                                                  'none'
-                                              }}
-                                            />
-                                          )
-                                        })}
-                                    </div>
-                                  )}
-                                {/* ── 音频附件 ── */}
-                                {msg.audio && msg.audio.length > 0 && (
-                                  <div className="msg-audio-list">
-                                    {msg.audio.map((aud, i) => (
-                                      <audio
-                                        key={i}
-                                        controls
-                                        className="msg-audio"
-                                        preload="metadata"
-                                      >
-                                        <source src={aud} />
-                                      </audio>
-                                    ))}
-                                  </div>
-                                )}
-                                {/* ── 文本内容 ──
+              {msg.references && msg.references.some(r => r.type !== 'capture') && (
+                <div className="msg-refs">
+                  {msg.references
+                    .filter(r => r.type !== 'capture')
+                    .map((r, i) => {
+                      const short = r.label.length > 60 ? r.label.slice(0, 60) + '…' : r.label
+                      return (
+                        <span
+                          key={`ref-${r.type}-${r.id}-${i}`}
+                          className={`msg-ref-chip msg-ref-chip--${r.type}`}
+                          title={r.label}
+                        >
+                          <span className="msg-ref-chip-icon" aria-hidden="true">
+                            <RefIcon type={r.type} size={12} />
+                          </span>
+                          <span className="msg-ref-chip-label">{short}</span>
+                        </span>
+                      )
+                    })}
+                </div>
+              )}
+              {/* ── 截图引用（桌面工具条截图：本地文件路径经 asset 协议显示）── */}
+              {msg.references && msg.references.some(r => r.type === 'capture') && (
+                <div className="msg-images">
+                  {msg.references
+                    .filter(r => r.type === 'capture')
+                    .map((r, i) => {
+                      const src = r.meta?.base64 || toAssetUrl(r.id)
+                      if (!src) return null
+                      return (
+                        <img
+                          key={`cap-${i}`}
+                          src={src}
+                          data-file-path={r.id}
+                          alt={r.label || `截图 ${i + 1}`}
+                          className="msg-image"
+                          onClick={() => setLightboxUrl(src)}
+                          onError={e => {
+                            ;(e.target as HTMLImageElement).style.display = 'none'
+                          }}
+                        />
+                      )
+                    })}
+                </div>
+              )}
+              {/* ── 音频附件 ── */}
+              {msg.audio && msg.audio.length > 0 && (
+                <div className="msg-audio-list">
+                  {msg.audio.map((aud, i) => (
+                    <audio key={i} controls className="msg-audio" preload="metadata">
+                      <source src={aud} />
+                    </audio>
+                  ))}
+                </div>
+              )}
+              {/* ── 文本内容 ──
                                     当前回合走「交错流」：工具段 / 中间结论 / 最终答复按
                                     timeline 顺序排列，工具段两两之间的调用合成同一行累积显示。
                                     历史消息没有 timeline，回落到 msg.content。 */}
-                                {msg.role === 'assistant' &&
-                                isLastAssistant &&
-                                !liveOwnerHidden &&
-                                turnSegments.length > 0 ? (
-                                  <>
-                                    {turnSegments.map((seg, segIdx) => {
-                                      if (seg.kind !== 'text') {
-                                        return (
-                                          <RuntimeToolRows
-                                            key={seg.id}
-                                            parts={seg.parts}
-                                            onApprove={id => onApproveSecurity?.(id)}
-                                            onReject={id => onRejectSecurity?.(id)}
-                                          />
-                                        )
-                                      }
-                                      const isFinal = segIdx === turnSegments.length - 1
-                                      // 流式期间末段走轻量渲染（纯分段），完成后换回完整
-                                      // Markdown——否则每个 token 都要把整篇全文重新解析一遍。
-                                      const body = isFinal && isProcessing ? (
-                                        <StreamingPlain content={seg.text} />
-                                      ) : (
-                                        <MarkdownContent
-                                          content={seg.text}
-                                          onFileClick={openRailFile}
-                                          onUrlClick={openUrl}
-                                        />
-                                      )
-                                      // 最终答复（末段）保持正文口径；夹在工具调用之间的
-                                      // 过程性文本降一级字号与灰度（v58 A 方案），
-                                      // 让「中间结论」与「交付结论」一眼分得开。
-                                      return isFinal ? (
-                                        <React.Fragment key={seg.id}>{body}</React.Fragment>
-                                      ) : (
-                                        <div key={seg.id} className="turn-seg-inter">
-                                          {body}
-                                        </div>
-                                      )
-                                    })}
-                                  </>
-                                ) : msg.role === 'assistant' ? (
-                                  msg.content.trim() ? (
-                                    <MarkdownContent
-                                      content={msg.content}
-                                      onFileClick={openRailFile}
-                                      onUrlClick={openUrl}
-                                    />
-                                  ) : (
-                                    // 已封口但无正文（完成事件丢失 / 只走 reasoning
-                                    // 通道 / 首 token 前被打断）：保留气泡 + 弱化占位，
-                                    // 绝不渲染成空白盒——用户需要看到「这一轮存在」
-                                    // （meta 条的耗时/步数仍可读）。
-                                    <span className="msg-empty-note">
-                                      {t('chat.emptyTurnNote')}
-                                    </span>
-                                  )
-                                ) : msg.content ? (
-                                  <span className="msg-plain-text">{msg.content}</span>
-                                ) : null}
-                                {/* ── 计划内联卡片（plan 流式记录）──
+              {msg.role === 'assistant' &&
+              isLastAssistant &&
+              !liveOwnerHidden &&
+              turnSegments.length > 0 ? (
+                <>
+                  {turnSegments.map((seg, segIdx) => {
+                    if (seg.kind !== 'text') {
+                      return (
+                        <RuntimeToolRows
+                          key={seg.id}
+                          parts={seg.parts}
+                          onApprove={id => onApproveSecurity?.(id)}
+                          onReject={id => onRejectSecurity?.(id)}
+                        />
+                      )
+                    }
+                    const isFinal = segIdx === turnSegments.length - 1
+                    // 流式期间末段走轻量渲染（纯分段），完成后换回完整
+                    // Markdown——否则每个 token 都要把整篇全文重新解析一遍。
+                    const body =
+                      isFinal && isProcessing ? (
+                        <StreamingPlain content={seg.text} />
+                      ) : (
+                        <MarkdownContent
+                          content={seg.text}
+                          onFileClick={openRailFile}
+                          onUrlClick={openUrl}
+                        />
+                      )
+                    // 最终答复（末段）保持正文口径；夹在工具调用之间的
+                    // 过程性文本降一级字号与灰度（v58 A 方案），
+                    // 让「中间结论」与「交付结论」一眼分得开。
+                    return isFinal ? (
+                      <React.Fragment key={seg.id}>{body}</React.Fragment>
+                    ) : (
+                      <div key={seg.id} className="turn-seg-inter">
+                        {body}
+                      </div>
+                    )
+                  })}
+                </>
+              ) : msg.role === 'assistant' ? (
+                msg.content.trim() ? (
+                  <MarkdownContent
+                    content={msg.content}
+                    onFileClick={openRailFile}
+                    onUrlClick={openUrl}
+                  />
+                ) : (
+                  // 已封口但无正文（完成事件丢失 / 只走 reasoning
+                  // 通道 / 首 token 前被打断）：保留气泡 + 弱化占位，
+                  // 绝不渲染成空白盒——用户需要看到「这一轮存在」
+                  // （meta 条的耗时/步数仍可读）。
+                  <span className="msg-empty-note">{t('chat.emptyTurnNote')}</span>
+                )
+              ) : msg.content ? (
+                <span className="msg-plain-text">{msg.content}</span>
+              ) : null}
+              {/* ── 计划内联卡片（plan 流式记录）──
                                     只挂最后一条 assistant：计划属于创建它的那一轮
                                     （useEvents 在新回合 execution_started 归零，新会话
                                     同样归零），任务执行状态随 task_runs 快照实时刷新——
                                     状态由服务端台账写，不靠模型自报。完整详情经卡片
                                     上的「展开」按需打开，不自动弹窗。 */}
-                                {msg.role === 'assistant' &&
-                                  isLastAssistant &&
-                                  !liveOwnerHidden &&
-                                  planData && (
-                                  <PlanInlineCard
-                                    plan={planData}
-                                    runs={taskRuns ?? []}
-                                    onOpenDetails={onOpenPlanDetails}
-                                  />
-                                )}
-                              </div>
-                              {/* 尾部思考行原先挂在这里（消息气泡内）。已整体移到消息流
+              {msg.role === 'assistant' && isLastAssistant && !liveOwnerHidden && planData && (
+                <PlanInlineCard
+                  plan={planData}
+                  runs={taskRuns ?? []}
+                  onOpenDetails={onOpenPlanDetails}
+                />
+              )}
+            </div>
+            {/* 尾部思考行原先挂在这里（消息气泡内）。已整体移到消息流
                                   末尾（见 .chat-messages-inner 内的 turn-tail-slot）——
                                   气泡内挂法依赖「有一条 assistant 消息」，而 assistant-ui 的
                                   fromThreadMessageLike 会把空文本 part 丢掉
@@ -2848,450 +2812,469 @@ const ORB_PRIORITY: readonly OrbState[] = [
                                   气泡整条不渲染。发送空窗 / execution_started 之后、首 token
                                   之前，恰好就是空 content → 行与球一起消失（2026-11-22 实测：
                                   发消息后界面什么都没有）。挂到消息流末尾就不再依赖气泡存在。 */}
-                              {msg.role === 'assistant' && (
-                                <div className="message-footer-row">
-                                  {/* ── 本轮元数据（耗时 / 令牌 / 步数）──
+            {msg.role === 'assistant' && (
+              <div className="message-footer-row">
+                {/* ── 本轮元数据（耗时 / 令牌 / 步数）──
                                        常驻：不随 hover——执行中也能看到耗时/步数实时在涨。
                                        数据源 = ChatMessage.meta（后端 TurnMeta）：实时轮次由
                                        useEvents 写入、历史由 applyHistory 还原。
                                        空数据由组件判空后不渲染，不留空位。 */}
-                                  <TurnMetaBar
-                                    meta={msg.meta}
-                                    activeTool={activeTool}
-                                    className="turn-meta-bar--actions"
-                                  />
-                                  {/* 动作按钮（复制/点评/执行回溯）跟在执行数据后，同行显示
+                <TurnMetaBar
+                  meta={msg.meta}
+                  activeTool={activeTool}
+                  className="turn-meta-bar--actions"
+                />
+                {/* 动作按钮（复制/点评/执行回溯）跟在执行数据后，同行显示
                                       （2026-10-24 大王定；执行完成才显示） */}
-                                  {!(isCurrentAgent && isProcessing) && (
-                                    <div className="message-actions">
-                                      <IconButton
-                                        variant="msg-action"
-                                        label="复制"
-                                        title={copiedMsgId === msg.id ? '已复制' : '复制内容'}
-                                        onClick={() => handleCopy(msg.id, msg.content)}
-                                      >
-                                        {copiedMsgId === msg.id ? (
-                                          <IconCheck size={14} />
-                                        ) : (
-                                          <IconCopy size={14} />
-                                        )}
-                                      </IconButton>
-                                      <IconButton
-                                        variant="msg-action"
-                                        label="点评"
-                                        title="点评"
-                                        onClick={() => {
-                                          const userMsg =
-                                            [...messages.slice(0, idx)]
-                                              .reverse()
-                                              .find(m => m.role === 'user')?.content ?? ''
-                                          setRatingMsg({
-                                            id: msg.id,
-                                            content: msg.content,
-                                            userQuestion: userMsg,
-                                          })
-                                        }}
-                                      >
-                                        <IconStar size={14} />
-                                      </IconButton>
-                                      {msg.traceItems && msg.traceItems.length > 0 && (
-                                        <IconButton
-                                          variant="msg-action"
-                                          label="执行回溯"
-                                          title="查看该轮执行过程"
-                                          onClick={() => onShowExecTrace?.(msg.traceItems!)}
-                                        >
-                                          <IconHistory size={14} />
-                                        </IconButton>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                              {/* user 消息首轮 LLM 失败：hover 显示重试（优雅停止气泡无此标记） */}
-                              {msg.role === 'user' && msg.failed && !isProcessing && onRetry && (
-                                <div className="message-retry-user">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleRetry(msg)}
-                                  >
-                                    {t('chat.retry')}
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
-                            {msg.role === 'user' && showAvatar && (
-                              <div className="message-avatar user-side">{AvatarComp}</div>
-                            )}
-                          </div>
-                        </React.Fragment>
-                      )
+                {!(isCurrentAgent && isProcessing) && (
+                  <div className="message-actions">
+                    <IconButton
+                      variant="msg-action"
+                      label="复制"
+                      title={copiedMsgId === msg.id ? '已复制' : '复制内容'}
+                      onClick={() => handleCopy(msg.id, msg.content)}
+                    >
+                      {copiedMsgId === msg.id ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                    </IconButton>
+                    <IconButton
+                      variant="msg-action"
+                      label="点评"
+                      title="点评"
+                      onClick={() => {
+                        const userMsg =
+                          [...messages.slice(0, idx)].reverse().find(m => m.role === 'user')
+                            ?.content ?? ''
+                        setRatingMsg({
+                          id: msg.id,
+                          content: msg.content,
+                          userQuestion: userMsg,
+                        })
+                      }}
+                    >
+                      <IconStar size={14} />
+                    </IconButton>
+                    {msg.traceItems && msg.traceItems.length > 0 && (
+                      <IconButton
+                        variant="msg-action"
+                        label="执行回溯"
+                        title="查看该轮执行过程"
+                        onClick={() => onShowExecTrace?.(msg.traceItems!)}
+                      >
+                        <IconHistory size={14} />
+                      </IconButton>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {/* user 消息首轮 LLM 失败：hover 显示重试（优雅停止气泡无此标记） */}
+            {msg.role === 'user' && msg.failed && !isProcessing && onRetry && (
+              <div className="message-retry-user">
+                <Button variant="ghost" size="sm" onClick={() => handleRetry(msg)}>
+                  {t('chat.retry')}
+                </Button>
+              </div>
+            )}
+          </div>
+          {msg.role === 'user' && showAvatar && (
+            <div className="message-avatar user-side">{AvatarComp}</div>
+          )}
+        </div>
+      </React.Fragment>
+    )
   }
 
   const headerNode = (
-      /* data-tauri-drag-region="deep"：整条 40px 顶栏都是窗口拖动区。
+    /* data-tauri-drag-region="deep"：整条 40px 顶栏都是窗口拖动区。
          Tauri 2.11 的 drag.js 会向上走 composedPath，碰到 button / a / input
          等可点击元素且自身没有该属性时视为「不可拖」，所以按钮照常点击。
          删掉的 TitleBar 曾承担这个职责，换成单条顶栏后漏了，窗口拖不动。 */
-      <div className="chat-header" data-tauri-drag-region="deep">
-        <div className="chat-header-left">
-          {/* 侧栏收起态下的展开入口（收起后侧栏顶行也不可见了，只能在这里） */}
-          {sidebarCollapsed && (
-            <button
-              type="button"
-              className="chat-header-expand-btn"
-              title={t('sidebar.expand')}
-              aria-label={t('sidebar.expand')}
-              onClick={() => setSidebarCollapsed(false)}
-            >
-              <IconPanelToggle size={16} side="left" dir="right" />
-            </button>
-          )}
-          {/* 顶栏标题：当前**项目名**（原先是写死的 "New chat" 死值）。
+    <div className="chat-header" data-tauri-drag-region="deep">
+      <div className="chat-header-left">
+        {/* 侧栏收起态下的展开入口（收起后侧栏顶行也不可见了，只能在这里） */}
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            className="chat-header-expand-btn"
+            title={t('sidebar.expand')}
+            aria-label={t('sidebar.expand')}
+            onClick={() => setSidebarCollapsed(false)}
+          >
+            <IconPanelToggle size={16} side="left" dir="right" />
+          </button>
+        )}
+        {/* 顶栏标题：当前**项目名**（原先是写死的 "New chat" 死值）。
               新会话没有标题，与其挂一句永不变化的英文，不如显示「我在哪个项目」。
               兜底链：项目显示名 → 目录 basename → 空（getProjectDir 失败的极端情况，
               头部其余元素不受影响）。 */}
-          <h2 className="chat-header-title">
-            {projectName || projectDir.split(/[\\/]/).filter(Boolean).pop() || ''}
-          </h2>
-        </div>
-        {/* island 落点锚点：左右两组之间的中央留白（几何见 styles/app-pill.css）。 */}
-        <div className="island-slot" ref={setIslandAnchor} />
-        <div className="chat-header-right">
-          <WorkflowHeaderButton
-            stepCount={workflowStepCount}
-            open={workflowPanelOpen}
-            paused={workflowPaused}
-            onToggle={() => onToggleWorkflowPanel?.()}
-          />
-          <TaskSummary
-            tasks={taskRuns ?? []}
-            onOpenTrace={
-              onShowExecTrace ? () => onShowExecTrace(processTimeline) : undefined
-            }
-          />
-          <button
-            type="button"
-            ref={headerMoreRef}
-            className="chat-header-btn"
-            aria-label={t('chat.more')}
-            title={t('chat.more')}
-            aria-haspopup="menu"
-            aria-expanded={headerMenuOpen}
-            onClick={() => setHeaderMenuOpen(o => !o)}
-          >
-            <IconMoreHorizontal size={16} strokeWidth={1.6} />
-          </button>
-          {/* ⤢ = 右侧面板开合：图标方向、文案与 aria-expanded 都跟随真实状态 */}
-          <button
-            type="button"
-            className="chat-header-btn"
-            aria-label={t(railOpen ? 'rail.hidePanel' : 'rail.showPanel')}
-            title={t(railOpen ? 'rail.hidePanel' : 'rail.showPanel')}
-            aria-expanded={railOpen}
-            onClick={() => (railOpen ? closeRailPanel() : openRailPanel('home'))}
-          >
-            <IconPanelToggle size={16} side="right" dir={railOpen ? 'right' : 'left'} />
-          </button>
-          {pendingRefine && !refineState && !refining && (
-            <div className="refine-pending-area">
-              <button
-                className="refine-pending-btn"
-                onClick={() => {
-                  setShowRefineConfirm(true)
-                  setForceError(null)
-                }}
-                title={`${t('refine.pendingBtn')} (${pendingRefine.usagePercent}%)`}
-              >
-                <IconChartColumn size={14} />
-                <span className="refine-pending-pct">{pendingRefine.usagePercent}%</span>
-                {pendingRefine.skippedTurns > 0 && (
-                  <span className="refine-pending-badge">
-                    {pendingRefine.skippedTurns > 99 ? '99+' : pendingRefine.skippedTurns}
-                  </span>
-                )}
-              </button>
+        <h2 className="chat-header-title">
+          {projectName || projectDir.split(/[\\/]/).filter(Boolean).pop() || ''}
+        </h2>
+      </div>
+      {/* island 落点锚点：左右两组之间的中央留白（几何见 styles/app-pill.css）。 */}
+      <div className="island-slot" ref={setIslandAnchor} />
+      <div className="chat-header-right">
+        <WorkflowHeaderButton
+          stepCount={workflowStepCount}
+          open={workflowPanelOpen}
+          paused={workflowPaused}
+          onToggle={() => onToggleWorkflowPanel?.()}
+        />
+        <TaskSummary
+          tasks={taskRuns ?? []}
+          onOpenTrace={onShowExecTrace ? () => onShowExecTrace(processTimeline) : undefined}
+        />
+        <button
+          type="button"
+          ref={headerMoreRef}
+          className="chat-header-btn"
+          aria-label={t('chat.more')}
+          title={t('chat.more')}
+          aria-haspopup="menu"
+          aria-expanded={headerMenuOpen}
+          onClick={() => setHeaderMenuOpen(o => !o)}
+        >
+          <IconMoreHorizontal size={16} strokeWidth={1.6} />
+        </button>
+        {/* ⤢ = 右侧面板开合：图标方向、文案与 aria-expanded 都跟随真实状态 */}
+        <button
+          type="button"
+          className="chat-header-btn"
+          aria-label={t(railOpen ? 'rail.hidePanel' : 'rail.showPanel')}
+          title={t(railOpen ? 'rail.hidePanel' : 'rail.showPanel')}
+          aria-expanded={railOpen}
+          onClick={() => (railOpen ? closeRailPanel() : openRailPanel('home'))}
+        >
+          <IconPanelToggle size={16} side="right" dir={railOpen ? 'right' : 'left'} />
+        </button>
+        {pendingRefine && !refineState && !refining && (
+          <div className="refine-pending-area">
+            <button
+              className="refine-pending-btn"
+              onClick={() => {
+                setShowRefineConfirm(true)
+                setForceError(null)
+              }}
+              title={`${t('refine.pendingBtn')} (${pendingRefine.usagePercent}%)`}
+            >
+              <IconChartColumn size={14} />
+              <span className="refine-pending-pct">{pendingRefine.usagePercent}%</span>
+              {pendingRefine.skippedTurns > 0 && (
+                <span className="refine-pending-badge">
+                  {pendingRefine.skippedTurns > 99 ? '99+' : pendingRefine.skippedTurns}
+                </span>
+              )}
+            </button>
 
-              {/* ── Confirm dialog when button clicked ── */}
-              {showRefineConfirm && (
-                <div className="refine-pending-confirm">
-                  <div className="refine-confirm-body">
-                    <div className="item-desc">
-                      {t('refine.pendingDesc', String(pendingRefine.usagePercent))}
-                    </div>
-                    {/* 与主弹窗同一套规则：只有大窗口档给 slider。
+            {/* ── Confirm dialog when button clicked ── */}
+            {showRefineConfirm && (
+              <div className="refine-pending-confirm">
+                <div className="refine-confirm-body">
+                  <div className="item-desc">
+                    {t('refine.pendingDesc', String(pendingRefine.usagePercent))}
+                  </div>
+                  {/* 与主弹窗同一套规则：只有大窗口档给 slider。
                         跳过只是不再自动弹窗，调节强制线的能力必须保留。 */}
-                    {pendingRefine.tier === 'large' && (
-                      <div className="refine-force">
-                        <div className="refine-force-head">
-                          <span>{t('refine.forceLabel')}</span>
-                          <span className="refine-force-value">
-                            {Math.round((forceDraft ?? pendingRefine.forceThreshold) * 100)}%
-                          </span>
-                        </div>
-                        <input
-                          className="refine-force-slider"
-                          type="range"
-                          min={refineForceMinPct(pendingRefine)}
-                          max={Math.round(pendingRefine.forceMax * 100)}
-                          step={5}
-                          value={Math.max(
-                            refineForceMinPct(pendingRefine),
-                            Math.round((forceDraft ?? pendingRefine.forceThreshold) * 100),
-                          )}
-                          aria-label={t('refine.forceLabel')}
-                          onChange={e => {
-                            const next = Number(e.target.value) / 100
-                            setForceDraft?.(next)
-                            setRefineForceThreshold(next).catch((err: unknown) => {
-                              const msg = err instanceof Error ? err.message : String(err)
-                              setForceError(`强制线设置失败：${msg}`)
-                            })
-                          }}
-                        />
-                        {forceError && <div className="refine-force-warn">{forceError}</div>}
-                        {refineForceMinPct(pendingRefine) >
-                          Math.round(pendingRefine.forceMin * 100) && (
-                          <div className="refine-force-warn">
-                            {t(
-                              'refine.forceFloorRaised',
-                              String(refineForceMinPct(pendingRefine)),
-                              String(Math.round(pendingRefine.usagePercent)),
-                            )}
-                          </div>
-                        )}
-                        <div className="refine-force-hint">{t('refine.forceHint')}</div>
+                  {pendingRefine.tier === 'large' && (
+                    <div className="refine-force">
+                      <div className="refine-force-head">
+                        <span>{t('refine.forceLabel')}</span>
+                        <span className="refine-force-value">
+                          {Math.round((forceDraft ?? pendingRefine.forceThreshold) * 100)}%
+                        </span>
                       </div>
-                    )}
-                    <div className="refine-confirm-actions">
-                      <button
-                        className="refine-confirm-btn"
-                        onClick={() => {
-                          // 提炼执行中（refining 由另一端/本端刚触发）不重复触发：
-                          // 关闭确认弹窗但不发起第二次 refine
-                          if (refining) {
-                            setShowRefineConfirm(false)
-                            return
-                          }
-                          setShowRefineConfirm(false)
-                          // 与 refine 弹窗路径一致：进入提炼中状态（全屏遮罩由全局
-                          // refining 驱动，refine-pending-btn 路径同样触发）
-                          setRefining?.(true)
-                          onRefine?.()
-                          setPendingRefine(null)
+                      <input
+                        className="refine-force-slider"
+                        type="range"
+                        min={refineForceMinPct(pendingRefine)}
+                        max={Math.round(pendingRefine.forceMax * 100)}
+                        step={5}
+                        value={Math.max(
+                          refineForceMinPct(pendingRefine),
+                          Math.round((forceDraft ?? pendingRefine.forceThreshold) * 100),
+                        )}
+                        aria-label={t('refine.forceLabel')}
+                        onChange={e => {
+                          const next = Number(e.target.value) / 100
+                          setForceDraft?.(next)
+                          setRefineForceThreshold(next).catch((err: unknown) => {
+                            const msg = err instanceof Error ? err.message : String(err)
+                            setForceError(`强制线设置失败：${msg}`)
+                          })
                         }}
-                      >
-                        {t('refine.action')}
-                      </button>
-                      <button
-                        className="refine-confirm-cancel"
-                        onClick={() => setShowRefineConfirm(false)}
-                      >
-                        {t('common.cancel') || 'Cancel'}
-                      </button>
+                      />
+                      {forceError && <div className="refine-force-warn">{forceError}</div>}
+                      {refineForceMinPct(pendingRefine) >
+                        Math.round(pendingRefine.forceMin * 100) && (
+                        <div className="refine-force-warn">
+                          {t(
+                            'refine.forceFloorRaised',
+                            String(refineForceMinPct(pendingRefine)),
+                            String(Math.round(pendingRefine.usagePercent)),
+                          )}
+                        </div>
+                      )}
+                      <div className="refine-force-hint">{t('refine.forceHint')}</div>
                     </div>
+                  )}
+                  <div className="refine-confirm-actions">
+                    <button
+                      className="refine-confirm-btn"
+                      onClick={() => {
+                        // 提炼执行中（refining 由另一端/本端刚触发）不重复触发：
+                        // 关闭确认弹窗但不发起第二次 refine
+                        if (refining) {
+                          setShowRefineConfirm(false)
+                          return
+                        }
+                        setShowRefineConfirm(false)
+                        // 与 refine 弹窗路径一致：进入提炼中状态（全屏遮罩由全局
+                        // refining 驱动，refine-pending-btn 路径同样触发）
+                        setRefining?.(true)
+                        onRefine?.()
+                        setPendingRefine(null)
+                      }}
+                    >
+                      {t('refine.action')}
+                    </button>
+                    <button
+                      className="refine-confirm-cancel"
+                      onClick={() => setShowRefineConfirm(false)}
+                    >
+                      {t('common.cancel') || 'Cancel'}
+                    </button>
                   </div>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-        {/* 窗口控制（最小化 / 最大化 / 关闭）并入主区顶栏最右端 ——
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {/* 窗口控制（最小化 / 最大化 / 关闭）并入主区顶栏最右端 ——
             方案 B：整窗顶部只有一条，窗口按钮不再单独占一条 40px 标题栏。
             它是 header 的直接子元素（不在 .chat-header-right 按钮列里），
             这样按钮列仍以 refine chip 收尾，chip 的「自然下延」契约不变。 */}
-        <WindowControls />
-      </div>
+      <WindowControls />
+    </div>
   )
 
   return (
     <AssistantRuntimeProvider runtime={chatRuntime}>
-    <div className="chat-shell">
-      {/* ── 左：常驻会话栏（A+ 三栏骨架）──
+      <div className="chat-shell">
+        {/* ── 左：常驻会话栏（A+ 三栏骨架）──
           仍复用 SessionRail 同一个组件，只靠 .chat-sidebar 作用域的 CSS 覆盖
           「色块 + 滑出抽屉」的定位与开合态，不改它内部的 rail/chip/drawer 逻辑。
           回滚代价：删掉这层 .chat-shell / .chat-sidebar 壳即可。 */}
-      <aside className={`chat-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`}>
-        {/* ── 左栏壳（对齐 assistant-ui ThreadList 的 48px 行）─────────────
+        <aside className={`chat-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`}>
+          {/* ── 左栏壳（对齐 assistant-ui ThreadList 的 48px 行）─────────────
             顶部：产品名 ClawsNext（16px 线性图标 + 14px/500）+ 搜索 / 收起；
             中部：列表主体仍是 SessionRail（浮层式的抽屉头部已由 chat-shell.css
                   隐藏，新建入口是列表首行的 + New thread）；
             底部：⋯ 菜单（设置 / 外观 / 浏览器窗口 / 检查更新）+ 主题切换。
             回滚：删掉 .sb-top / .sb-foot / .sb-menu 三块即可回到旧左栏。 */}
-        {/* 侧栏顶部：只剩两个图标动作。品牌名上移到标题栏（见 TitleBar）——
+          {/* 侧栏顶部：只剩两个图标动作。品牌名上移到标题栏（见 TitleBar）——
             那 40px 的空条原来是纯拖拽区，把品牌放进去正好填满，
             侧栏这边不再重复一遍产品名。 */}
-        {/* 侧栏顶行（方案 B）：品牌在**侧栏内**（assistant-ui 原生位置），
+          {/* 侧栏顶行（方案 B）：品牌在**侧栏内**（assistant-ui 原生位置），
             右侧一枚收起钮。整窗顶部因此只有一条 40px 带。 */}
-        <div className="sb-top" data-tauri-drag-region="deep">
-          <ModeSwitcher
-            mode={mode}
-            executing={backendLocked}
-            onSetMode={onSetMode}
-            onOpenResearch={onOpenResearch}
-          />
-          <div className="sb-tools">
-            <button
-              type="button"
-              className="sb-ibtn"
-              title={t('sidebar.collapse')}
-              aria-label={t('sidebar.collapse')}
-              onClick={() => setSidebarCollapsed(true)}
-            >
-              <IconPanelToggle size={16} side="left" dir="left" />
-            </button>
-          </div>
-        </div>
-        <div className="sb-body">
-          {onChatReplaced && (
-            <SessionRail
-              onSessionChanged={handleChatReplaced}
-              onNewChat={onNewChat}
-              onSwitchProjectDir={switchProject}
-              onModeSwitched={onModeSwitched}
-              // rail 锁定直接来自唯一执行态（Running ∨ Finalizing 都锁），
-              // 不再与 can_switch 做 OR 派生（见 SessionRail.hardLocked）
-              locked={backendLocked}
-              mood={mood}
+          <div className="sb-top" data-tauri-drag-region="deep">
+            <ModeSwitcher
+              mode={mode}
+              executing={backendLocked}
+              onSetMode={onSetMode}
+              onOpenResearch={onOpenResearch}
             />
-          )}
-        </div>
-        {/* 底部：设置行（flex-1，齿轮 + 文案）+ 主题切换。
-            设置行打开 ⋯ 菜单（控制面板 / 外观 / 浏览器窗口 / 检查更新），
-            与头部 ⋯ 菜单共用同一组动作。 */}
-        <div className="sb-foot">
-          <button
-            type="button"
-            ref={sideMenuBtnRef}
-            className="sb-set"
-            title={t('sidebar.more')}
-            aria-label={t('sidebar.more')}
-            aria-expanded={sideMenuOpen}
-            onClick={() => setSideMenuOpen(o => !o)}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-            <span className="sb-set-label">{t('app.settings')}</span>
-          </button>
-          {updateAvailable && (
-            <button
-              type="button"
-              className="sb-upd"
-              onClick={() => onOpenUpdate?.()}
-              disabled={!onOpenUpdate}
-            >
-              {t('sidebar.update')}
-            </button>
-          )}
-          {/* 主题切换（harness 页脚右端的太阳/月亮位）：走 ThemeProvider 的 toggleTheme，
-              不改 App 层任何状态。深色下显示太阳（点了转浅色），浅色下显示月亮。 */}
-          <button
-            type="button"
-            className="sb-theme"
-            title={theme === 'dark' ? t('app.themeLight') : t('app.themeDark')}
-            aria-label={theme === 'dark' ? t('app.themeLight') : t('app.themeDark')}
-            onClick={() => void toggleTheme()}
-          >
-            {theme === 'dark' ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            )}
-          </button>
-        </div>
-        {sideMenuOpen && (
-          <>
-            {/* 点空白处收起菜单（不阻塞下方列表交互） */}
-            <div className="sb-menu-scrim" onClick={() => setSideMenuOpen(false)} />
-            <div className="sb-menu" style={anchorMenu(sideMenuBtnRef.current)}>
+            <div className="sb-tools">
               <button
                 type="button"
-                onClick={() => {
-                  setSideMenuOpen(false)
-                  onOpenSettings?.()
-                }}
+                className="sb-ibtn"
+                title={t('sidebar.collapse')}
+                aria-label={t('sidebar.collapse')}
+                onClick={() => setSidebarCollapsed(true)}
               >
-                {t('app.settings')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSideMenuOpen(false)
-                  setShowAppearance(true)
-                }}
-              >
-                {t('app.appearance')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSideMenuOpen(false)
-                  showBrowserWindow()
-                }}
-              >
-                {t('browser.toggleTitle')}
-              </button>
-              <div className="sb-menu-sep" />
-              <button
-                type="button"
-                disabled={!onOpenUpdate}
-                onClick={() => {
-                  setSideMenuOpen(false)
-                  onOpenUpdate?.()
-                }}
-              >
-                {t('cmd.checkUpdate')}
+                <IconPanelToggle size={16} side="left" dir="left" />
               </button>
             </div>
-          </>
-        )}
-      </aside>
-      <div className="chat-panel">
-      {/* v4：左栏收起后的恢复入口已并入顶栏左侧的 .chat-header-expand-btn ——
+          </div>
+          <div className="sb-body">
+            {onChatReplaced && (
+              <SessionRail
+                onSessionChanged={handleChatReplaced}
+                onNewChat={onNewChat}
+                onSwitchProjectDir={switchProject}
+                onModeSwitched={onModeSwitched}
+                // rail 锁定直接来自唯一执行态（Running ∨ Finalizing 都锁），
+                // 不再与 can_switch 做 OR 派生（见 SessionRail.hardLocked）
+                locked={backendLocked}
+                mood={mood}
+              />
+            )}
+          </div>
+          {/* 底部：设置行（flex-1，齿轮 + 文案）+ 主题切换。
+            设置行打开 ⋯ 菜单（控制面板 / 外观 / 浏览器窗口 / 检查更新），
+            与头部 ⋯ 菜单共用同一组动作。 */}
+          <div className="sb-foot">
+            <button
+              type="button"
+              ref={sideMenuBtnRef}
+              className="sb-set"
+              title={t('sidebar.more')}
+              aria-label={t('sidebar.more')}
+              aria-expanded={sideMenuOpen}
+              onClick={() => setSideMenuOpen(o => !o)}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+              <span className="sb-set-label">{t('app.settings')}</span>
+            </button>
+            {updateAvailable && (
+              <button
+                type="button"
+                className="sb-upd"
+                onClick={() => onOpenUpdate?.()}
+                disabled={!onOpenUpdate}
+              >
+                {t('sidebar.update')}
+              </button>
+            )}
+            {/* 主题切换（harness 页脚右端的太阳/月亮位）：走 ThemeProvider 的 toggleTheme，
+              不改 App 层任何状态。深色下显示太阳（点了转浅色），浅色下显示月亮。 */}
+            <button
+              type="button"
+              className="sb-theme"
+              title={theme === 'dark' ? t('app.themeLight') : t('app.themeDark')}
+              aria-label={theme === 'dark' ? t('app.themeLight') : t('app.themeDark')}
+              onClick={() => void toggleTheme()}
+            >
+              {theme === 'dark' ? (
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              ) : (
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              )}
+            </button>
+          </div>
+          {sideMenuOpen && (
+            <>
+              {/* 点空白处收起菜单（不阻塞下方列表交互） */}
+              <div className="sb-menu-scrim" onClick={() => setSideMenuOpen(false)} />
+              <div className="sb-menu" style={anchorMenu(sideMenuBtnRef.current)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSideMenuOpen(false)
+                    onOpenSettings?.()
+                  }}
+                >
+                  {t('app.settings')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSideMenuOpen(false)
+                    setShowAppearance(true)
+                  }}
+                >
+                  {t('app.appearance')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSideMenuOpen(false)
+                    showBrowserWindow()
+                  }}
+                >
+                  {t('browser.toggleTitle')}
+                </button>
+                <div className="sb-menu-sep" />
+                <button
+                  type="button"
+                  disabled={!onOpenUpdate}
+                  onClick={() => {
+                    setSideMenuOpen(false)
+                    onOpenUpdate?.()
+                  }}
+                >
+                  {t('cmd.checkUpdate')}
+                </button>
+              </div>
+            </>
+          )}
+        </aside>
+        <div className="chat-panel">
+          {/* v4：左栏收起后的恢复入口已并入顶栏左侧的 .chat-header-expand-btn ——
           原先这里还有一个 fixed 定位的恢复浮钮，与顶栏那枚完全重叠，且自带
           accent 底色（看起来像一枚「高光」），又比顶栏低 4px。2026-11-19 删除，
           收起态只剩顶栏那一枚，两端的开关因此同高。 */}
-      {/* ── 临时伙伴（Side Chat）──
+          {/* ── 临时伙伴（Side Chat）──
            原先是绝对定位浮在消息区上的独立面板 + 左下角浮动入口钮。
            2026-11-24 起改为右侧 Tab 面板的一项（id = sidechat）：入口搬到顶栏
            ⋯ 菜单，面板由下方 registerRailPanel 注册，DOM 渲染在 RightRail 里。
            好处：不再常驻占一块对话区版面；右栏本就是「主对话旁边再开一件事」
            的容器，且可全屏、可随窗口拖拽调宽。 */}
-      {/* ── Chat Header：assistant-ui Thread header（48px）──
+          {/* ── Chat Header：assistant-ui Thread header（48px）──
           左：侧栏展开钮（收起态才出现）+ 当前项目名（2026-11-29 起，原为写死的 "New chat"）；
           右：⋯（设置 / 外观 / 浏览器 / 检查更新）与 ⤢（展开右侧面板）。
           原「设置齿轮 / 外观调色板 / 浏览器」三枚磨砂圆钮已并入 ⋯ 菜单。 */}
-      {/* 头部内容**投影**到顶栏（Portal）：见 shell/TitleBarSlot。
+          {/* 头部内容**投影**到顶栏（Portal）：见 shell/TitleBarSlot。
           顶部只保留一条整合标题栏 —— logo + 品牌 + 菜单 | 会话名 + 动作 | 窗口按钮。
           这里的节点仍是 ChatPanel 的（状态、ref、弹层都在原处），只是 DOM 换了位置。 */}
-      {/* 头部节点：优先投影到顶栏插槽；没有插槽（单测里只渲染 ChatPanel、
+          {/* 头部节点：优先投影到顶栏插槽；没有插槽（单测里只渲染 ChatPanel、
           或顶栏尚未挂载）时**就地降级渲染**，不能整块消失 —— 收起/展开侧栏、
           更多菜单、右栏开关都挂在这上面。 */}
-      {headerNode}
-      {headerMenuOpen && (
-        <>
-          <div className="sb-menu-scrim" onClick={() => setHeaderMenuOpen(false)} />
-          <div className="sb-menu" role="menu" style={anchorMenu(headerMoreRef.current)}>
-            {/* 当前工作区：原来常驻在侧栏页脚（「nuphus-main」那枚 chip），会把
+          {headerNode}
+          {headerMenuOpen && (
+            <>
+              <div className="sb-menu-scrim" onClick={() => setHeaderMenuOpen(false)} />
+              <div className="sb-menu" role="menu" style={anchorMenu(headerMoreRef.current)}>
+                {/* 当前工作区：原来常驻在侧栏页脚（「nuphus-main」那枚 chip），会把
                 「控制面板」挤到只剩「控…」。aui 的页脚只有 Settings + 主题两件事，
                 所以工作区信息降级成菜单里的只读一行 —— 信息仍在，不占版面。 */}
-            {projectDir && (
-              <div className="sb-menu-note" title={projectDir}>
-                <span className="sb-menu-note-k">{t('sidebar.workspace')}</span>
-                <span className="sb-menu-note-v">
-                  {projectDir.split(/[\/]/).filter(Boolean).pop() || projectDir}
-                </span>
-              </div>
-            )}
-            {/* Side Chat：临时伙伴。入口从「对话区左下角浮动钮」搬来此处，
+                {projectDir && (
+                  <div className="sb-menu-note" title={projectDir}>
+                    <span className="sb-menu-note-k">{t('sidebar.workspace')}</span>
+                    <span className="sb-menu-note-v">
+                      {projectDir.split(/[\/]/).filter(Boolean).pop() || projectDir}
+                    </span>
+                  </div>
+                )}
+                {/* Side Chat：临时伙伴。入口从「对话区左下角浮动钮」搬来此处，
                 面板落在右栏（id=sidechat）。有会话即回到那一轮，没有就现开一个。
 
                 2026-11-26：原先并排的「控制面板 / 外观 / 打开·唤出浏览器窗口 /
@@ -3299,57 +3282,57 @@ const ORB_PRIORITY: readonly OrbState[] = [
                 设置中心本身；检查版本 = 设置中心「更新」分区），侧栏页脚还有一枚
                 ⚙ 控制面板，三重入口。后两项设置中心里没有对应物，改由**侧栏那枚
                 ⋯** 继续提供——本菜单因此只剩 Side Chat 一件事。 */}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setHeaderMenuOpen(false)
-                openSideChatRail()
-              }}
-            >
-              {t('sideChat.railName')}
-            </button>
-          </div>
-        </>
-      )}
-      {/* 外观浮窗：开关 state 在本组件内（保活不卸载），挂在 chat-header 之后、
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setHeaderMenuOpen(false)
+                    openSideChatRail()
+                  }}
+                >
+                  {t('sideChat.railName')}
+                </button>
+              </div>
+            </>
+          )}
+          {/* 外观浮窗：开关 state 在本组件内（保活不卸载），挂在 chat-header 之后、
           面板自身 fixed，不受父级布局影响 */}
-      <AppearancePanel
-        open={showAppearance}
-        onClose={closeAppearance}
-        toggleRef={appearanceToggleRef}
-      />
-      {/* .chat-messages-wrap 是回底按钮的定位包含块：按钮必须浮在滚动视口上而不是
+          <AppearancePanel
+            open={showAppearance}
+            onClose={closeAppearance}
+            toggleRef={appearanceToggleRef}
+          />
+          {/* .chat-messages-wrap 是回底按钮的定位包含块：按钮必须浮在滚动视口上而不是
           钉进内容坐标（直接给 .chat-messages 加 position:relative 会随滚动消失，
           原理见 styles/chat-messages.css 的同名规则注释） */}
-      <div className="chat-messages-wrap">
-        <div
-          className="chat-messages"
-          ref={scrollRef}
-          onScroll={() => {
-            onScroll()
-          }}
-        >
-          {messages.length === 0 ? (
-            /* 空态由 runtime 的 thread 空态判定（external store 与 messages 同源） */
-            <ThreadPrimitive.Empty>
-              <WelcomeScreen
-                onSend={onSend}
-                startupStats={startupStats}
-                onResume={onResumeLast ?? onChatReplaced}
-              />
-            </ThreadPrimitive.Empty>
-          ) : (
-            <div className="chat-messages-inner">
-                <ThreadPrimitive.Messages>
-                  {({ message }) => {
-                    const idx = messages.findIndex(mm => mm.id === message.id)
-                    if (idx < 0) return null
-                    const toolParts = message.parts.filter(p => p.type === 'tool-call')
-                    return renderMessageRow(messages[idx], idx, toolParts)
-                  }}
-                </ThreadPrimitive.Messages>
-                {/* ── 尾部思考行：状态球 + 耗时 · Thinking… ──
+          <div className="chat-messages-wrap">
+            <div
+              className="chat-messages"
+              ref={scrollRef}
+              onScroll={() => {
+                onScroll()
+              }}
+            >
+              {messages.length === 0 ? (
+                /* 空态由 runtime 的 thread 空态判定（external store 与 messages 同源） */
+                <ThreadPrimitive.Empty>
+                  <WelcomeScreen
+                    onSend={onSend}
+                    startupStats={startupStats}
+                    onResume={onResumeLast ?? onChatReplaced}
+                  />
+                </ThreadPrimitive.Empty>
+              ) : (
+                <div className="chat-messages-inner">
+                  <ThreadPrimitive.Messages>
+                    {({ message }) => {
+                      const idx = messages.findIndex(mm => mm.id === message.id)
+                      if (idx < 0) return null
+                      const toolParts = message.parts.filter(p => p.type === 'tool-call')
+                      return renderMessageRow(messages[idx], idx, toolParts)
+                    }}
+                  </ThreadPrimitive.Messages>
+                  {/* ── 尾部思考行：状态球 + 耗时 · Thinking… ──
                     挂在**消息流末尾**，不挂在任何一条气泡里。两个原因：
                     ① StatG 口径「思考状态栏一直在末尾」，流到哪里它就在哪里；
                     ② 更关键——不能依赖气泡存在。assistant-ui 的 fromThreadMessageLike
@@ -3362,842 +3345,872 @@ const ORB_PRIORITY: readonly OrbState[] = [
                     显隐用 turnLive：主循环在跑且本轮未封口。finalizing / 已完成都挡住
                     （状态行只描述「正在进行」），发送仍由 ChatInputBar 按 finalizing
                     拒收，两者不混成一个开关。 */}
-                {turnLive && (
-                  <div className="turn-tail-slot">
-                    {/* 本回合 live 气泡被隐去（空 content）期间，过程流挂这里——
+                  {turnLive && (
+                    <div className="turn-tail-slot">
+                      {/* 本回合 live 气泡被隐去（空 content）期间，过程流挂这里——
                         与 ThinkingTailRow 同排、通栏，绝不挂到上一条已封口的回复上
                         （2026-11-29 实测：那样上一个回复的正文会被顶掉）。
                         首 token 到达、live 气泡可见后，过程流回到它的片段里
                         （位置连续：都在用户消息之后、气泡之上/旁）。 */}
-                    {liveOwnerHidden && (
-                      <>
-                        {turnSegments.some(seg => seg.kind === 'tools') && (
-                          <div className="turn-tail-tools">
-                            {turnSegments.map(seg =>
-                              seg.kind === 'tools' ? (
-                                <RuntimeToolRows
-                                  key={seg.id}
-                                  parts={seg.parts}
-                                  onApprove={id => onApproveSecurity?.(id)}
-                                  onReject={id => onRejectSecurity?.(id)}
-                                />
-                              ) : null,
-                            )}
-                          </div>
-                        )}
-                        <ProcessStream
-                          timeline={processTimeline.filter(
-                            e => e.kind !== 'tool_call' && e.kind !== 'thinking',
+                      {liveOwnerHidden && (
+                        <>
+                          {turnSegments.some(seg => seg.kind === 'tools') && (
+                            <div className="turn-tail-tools">
+                              {turnSegments.map(seg =>
+                                seg.kind === 'tools' ? (
+                                  <RuntimeToolRows
+                                    key={seg.id}
+                                    parts={seg.parts}
+                                    onApprove={id => onApproveSecurity?.(id)}
+                                    onReject={id => onRejectSecurity?.(id)}
+                                  />
+                                ) : null,
+                              )}
+                            </div>
                           )}
-                          isThinking={isProcessing}
-                          completed={false}
-                          onExpand={() => onShowExecTrace?.(processTimeline)}
-                        />
-                      </>
-                    )}
-                    <ThinkingTailRow
-                      text={reasoningText}
-                      running
-                      turnMeta={turnMeta}
-                      orbState={thinkingOrbState}
-                      runningTasks={runningToolCount}
-                    />
-                  </div>
-                )}
-            </div>
-          )}
-          {/* ── 回底按钮：冻结跟随时显示，点击立即滚底（定位几何见 .chat-messages-wrap）── */}
-          {showJumpButton && (
-            <button
-              type="button"
-              className="chat-jump-bottom"
-              onClick={jumpToBottom}
-              aria-label={t('chat.jumpToBottom')}
-              title={t('chat.jumpToBottom')}
-            >
-              <IconChevronsDown size={16} />
-            </button>
-          )}
-          {/* ── 轮次轨：消息流 ≥2 轮时渲染（组件内部控制），左侧 20px / 距底 188px，
-               定位几何与显隐由 turn-rail.css 承担；锚点 = user 行的 turn-anchor id ── */}
-          <TurnRail messages={messages} scrollRef={scrollRef} t={t} />
-        </div>
-      </div>
-
-      {/* ── Pause Modal ── */}
-      <PauseOverlay
-        pauseState={showPauseLocal ? { actionId: 'local' } : (pauseState ?? null)}
-        pauseMode={pauseMode}
-        pauseActionBusy={pauseActionBusy}
-        selectedOption={selectedOption}
-        appendInput={appendInput}
-        pauseSubmitting={pauseSubmitting}
-        onPauseChoice={handlePauseChoice}
-        onAppendInputChange={setAppendInput}
-        onBackToMenu={() => setPauseMode('menu')}
-        onSubmitAppend={handleSubmitAppend}
-      />
-
-      {/* ── Refine Modal ── */}
-      {refineState &&
-        createPortal(
-          <div className="compact-overlay compact-overlay--high">
-            <div
-              className="compact-modal compact-modal--sm compact-modal--fit"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="compact-header">
-                <span className="compact-header-title">{t('refine.title')}</span>
-                {/* 提炼中允许关闭：后端失败（key 失效/连不上）不再广播结束事件时，
-                    用户不会被全屏弹窗困死（后台提炼继续，完成后照常落地） */}
-                {refining && (
-                  <button
-                    className="compact-header-close"
-                    title={t('refine.dismissHint')}
-                    aria-label={t('refine.dismissHint')}
-                    onClick={() => (onDismissRefine ? onDismissRefine() : setRefining?.(false))}
-                  >
-                    <IconX size={14} strokeWidth={2} />
-                  </button>
-                )}
-              </div>
-              <div className="compact-divider" />
-              <div className="compact-body">
-                {!refining ? (
-                  <>
-                    <div className="refine-modal-head">
-                      <span className="badge badge-warning">{t('refine.suggest')}</span>
-                      <span className="refine-usage-pct">
-                        {Math.round(refineState.usagePercent)}%
-                      </span>
-                    </div>
-                    <div className="item-desc">{t('refine.desc')}</div>
-                    <div className="item-sub item-sub--mono refine-usage">
-                      {t(
-                        'refine.usage',
-                        String(Math.round(refineState.usagePercent)),
-                        formatTokens(
-                          Math.round((refineState.totalLimit * refineState.usagePercent) / 100),
-                        ),
-                        formatTokens(refineState.totalLimit),
+                          <ProcessStream
+                            timeline={processTimeline.filter(
+                              e => e.kind !== 'tool_call' && e.kind !== 'thinking',
+                            )}
+                            isThinking={isProcessing}
+                            completed={false}
+                            onExpand={() => onShowExecTrace?.(processTimeline)}
+                          />
+                        </>
                       )}
-                    </div>
-                    <div
-                      style={{
-                        height: 3,
-                        background: 'var(--glass-2)',
-                        borderRadius: 2,
-                        overflow: 'hidden',
-                        marginBottom: 12,
-                      }}
-                    >
-                      <div
-                        style={{
-                          height: '100%',
-                          width: `${Math.min(refineState.usagePercent, 100)}%`,
-                          background:
-                            refineState.usagePercent > 80
-                              ? 'var(--error)'
-                              : refineState.usagePercent > 60
-                                ? 'var(--warning)'
-                                : 'var(--accent)',
-                          borderRadius: 2,
-                          transition: 'width .3s ease',
-                        }}
+                      <ThinkingTailRow
+                        text={reasoningText}
+                        running
+                        turnMeta={turnMeta}
+                        orbState={thinkingOrbState}
+                        runningTasks={runningToolCount}
                       />
                     </div>
-                    {/* 主弹窗刻意不给强制线 slider（2026-10-08 大王定案）。
+                  )}
+                </div>
+              )}
+              {/* ── 回底按钮：冻结跟随时显示，点击立即滚底（定位几何见 .chat-messages-wrap）── */}
+              {showJumpButton && (
+                <button
+                  type="button"
+                  className="chat-jump-bottom"
+                  onClick={jumpToBottom}
+                  aria-label={t('chat.jumpToBottom')}
+                  title={t('chat.jumpToBottom')}
+                >
+                  <IconChevronsDown size={16} />
+                </button>
+              )}
+              {/* ── 轮次轨：消息流 ≥2 轮时渲染（组件内部控制），左侧 20px / 距底 188px，
+               定位几何与显隐由 turn-rail.css 承担；锚点 = user 行的 turn-anchor id ── */}
+              <TurnRail messages={messages} scrollRef={scrollRef} t={t} />
+            </div>
+          </div>
+
+          {/* ── Pause Modal ── */}
+          <PauseOverlay
+            pauseState={showPauseLocal ? { actionId: 'local' } : (pauseState ?? null)}
+            pauseMode={pauseMode}
+            pauseActionBusy={pauseActionBusy}
+            selectedOption={selectedOption}
+            appendInput={appendInput}
+            pauseSubmitting={pauseSubmitting}
+            onPauseChoice={handlePauseChoice}
+            onAppendInputChange={setAppendInput}
+            onBackToMenu={() => setPauseMode('menu')}
+            onSubmitAppend={handleSubmitAppend}
+          />
+
+          {/* ── Refine Modal ── */}
+          {refineState &&
+            createPortal(
+              <div className="compact-overlay compact-overlay--high">
+                <div
+                  className="compact-modal compact-modal--sm compact-modal--fit"
+                  onClick={e => e.stopPropagation()}
+                >
+                  <div className="compact-header">
+                    <span className="compact-header-title">{t('refine.title')}</span>
+                    {/* 提炼中允许关闭：后端失败（key 失效/连不上）不再广播结束事件时，
+                    用户不会被全屏弹窗困死（后台提炼继续，完成后照常落地） */}
+                    {refining && (
+                      <button
+                        className="compact-header-close"
+                        title={t('refine.dismissHint')}
+                        aria-label={t('refine.dismissHint')}
+                        onClick={() => (onDismissRefine ? onDismissRefine() : setRefining?.(false))}
+                      >
+                        <IconX size={14} strokeWidth={2} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="compact-divider" />
+                  <div className="compact-body">
+                    {!refining ? (
+                      <>
+                        <div className="refine-modal-head">
+                          <span className="badge badge-warning">{t('refine.suggest')}</span>
+                          <span className="refine-usage-pct">
+                            {Math.round(refineState.usagePercent)}%
+                          </span>
+                        </div>
+                        <div className="item-desc">{t('refine.desc')}</div>
+                        <div className="item-sub item-sub--mono refine-usage">
+                          {t(
+                            'refine.usage',
+                            String(Math.round(refineState.usagePercent)),
+                            formatTokens(
+                              Math.round((refineState.totalLimit * refineState.usagePercent) / 100),
+                            ),
+                            formatTokens(refineState.totalLimit),
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            height: 3,
+                            background: 'var(--glass-2)',
+                            borderRadius: 2,
+                            overflow: 'hidden',
+                            marginBottom: 12,
+                          }}
+                        >
+                          <div
+                            style={{
+                              height: '100%',
+                              width: `${Math.min(refineState.usagePercent, 100)}%`,
+                              background:
+                                refineState.usagePercent > 80
+                                  ? 'var(--error)'
+                                  : refineState.usagePercent > 60
+                                    ? 'var(--warning)'
+                                    : 'var(--accent)',
+                              borderRadius: 2,
+                              transition: 'width .3s ease',
+                            }}
+                          />
+                        </div>
+                        {/* 主弹窗刻意不给强制线 slider（2026-10-08 大王定案）。
                         这个弹窗出现在「刚触发最低阈值提炼」的当口，用户此刻的目标
                         是看清发生了什么并决定是否继续，滑杆会把注意力从提示上拽走。
                         slider 属于「调参」行为，只在 pending 弹窗（右上角「可提炼 N%」
                         徽标 → 确认框）里给——那是用户主动逼近阈值、想自定义线位的地方。 */}
-                  </>
-                ) : (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '24px 0',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: 28,
-                        height: 28,
-                        border: '3px solid var(--glass-1)',
-                        borderTopColor: 'var(--accent)',
-                        borderRadius: '50%',
-                        animation: 'spin .8s linear infinite',
-                      }}
-                    />
-                    <div style={{ fontSize: 14, color: 'var(--spark-primary)', fontWeight: 500 }}>
-                      {t('refine.processing')}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--spark-muted)' }}>
-                      {t('refine.processingDesc')}
-                    </div>
-                  </div>
-                )}
-                {!refining && (
-                  <div
-                    style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}
-                  >
-                    <div
-                      onClick={() => {
-                        if (!refining) {
-                          setRefining?.(true)
-                          onRefine?.()
-                        }
-                      }}
-                      className={refining ? 'refine-option refining' : 'refine-option'}
-                      style={{
-                        background: refineSelected === 0 ? 'var(--void-hover)' : 'transparent',
-                      }}
-                    >
-                      <span
+                      </>
+                    ) : (
+                      <div
                         style={{
-                          fontSize: 12,
-                          color: 'var(--accent)',
-                          width: 14,
-                          flexShrink: 0,
-                          fontFamily: 'var(--font-mono)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: '24px 0',
                         }}
                       >
-                        ▸
-                      </span>
-                      <div>
                         <div
-                          style={{ fontSize: 13, color: 'var(--spark-primary)', fontWeight: 500 }}
+                          style={{
+                            width: 28,
+                            height: 28,
+                            border: '3px solid var(--glass-1)',
+                            borderTopColor: 'var(--accent)',
+                            borderRadius: '50%',
+                            animation: 'spin .8s linear infinite',
+                          }}
+                        />
+                        <div
+                          style={{ fontSize: 14, color: 'var(--spark-primary)', fontWeight: 500 }}
                         >
-                          {t('refine.action')}
+                          {t('refine.processing')}
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--spark-muted)' }}>
-                          {t('refine.processingAction')}
+                        <div style={{ fontSize: 12, color: 'var(--spark-muted)' }}>
+                          {t('refine.processingDesc')}
                         </div>
                       </div>
-                    </div>
+                    )}
+                    {!refining && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          marginBottom: 8,
+                        }}
+                      >
+                        <div
+                          onClick={() => {
+                            if (!refining) {
+                              setRefining?.(true)
+                              onRefine?.()
+                            }
+                          }}
+                          className={refining ? 'refine-option refining' : 'refine-option'}
+                          style={{
+                            background: refineSelected === 0 ? 'var(--void-hover)' : 'transparent',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 12,
+                              color: 'var(--accent)',
+                              width: 14,
+                              flexShrink: 0,
+                              fontFamily: 'var(--font-mono)',
+                            }}
+                          >
+                            ▸
+                          </span>
+                          <div>
+                            <div
+                              style={{
+                                fontSize: 13,
+                                color: 'var(--spark-primary)',
+                                fontWeight: 500,
+                              }}
+                            >
+                              {t('refine.action')}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--spark-muted)' }}>
+                              {t('refine.processingAction')}
+                            </div>
+                          </div>
+                        </div>
+                        <div
+                          onClick={() => onSkipRefine?.()}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            cursor: 'pointer',
+                            background: refineSelected === 1 ? 'var(--void-hover)' : 'transparent',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 12,
+                              color: 'var(--accent)',
+                              width: 14,
+                              flexShrink: 0,
+                              fontFamily: 'var(--font-mono)',
+                            }}
+                          >
+                            {refineSelected === 1 ? '▸' : ' '}
+                          </span>
+                          <div>
+                            <div
+                              style={{
+                                fontSize: 13,
+                                color: 'var(--spark-primary)',
+                                fontWeight: 500,
+                              }}
+                            >
+                              {t('refine.skip')}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--spark-muted)' }}>
+                              {t('refine.skipDesc')}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     <div
-                      onClick={() => onSkipRefine?.()}
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '8px 10px',
-                        borderRadius: 8,
-                        cursor: 'pointer',
-                        background: refineSelected === 1 ? 'var(--void-hover)' : 'transparent',
+                        gap: 12,
+                        fontSize: 10,
+                        color: 'var(--spark-dim)',
+                        fontFamily: 'var(--font-mono)',
                       }}
                     >
-                      <span
-                        style={{
-                          fontSize: 12,
-                          color: 'var(--accent)',
-                          width: 14,
-                          flexShrink: 0,
-                          fontFamily: 'var(--font-mono)',
-                        }}
-                      >
-                        {refineSelected === 1 ? '▸' : ' '}
-                      </span>
-                      <div>
-                        <div
-                          style={{ fontSize: 13, color: 'var(--spark-primary)', fontWeight: 500 }}
-                        >
-                          {t('refine.skip')}
-                        </div>
-                        <div style={{ fontSize: 11, color: 'var(--spark-muted)' }}>
-                          {t('refine.skipDesc')}
-                        </div>
-                      </div>
+                      <span>{refining ? t('refine.processing') : t('refine.hintSelect')}</span>
+                      <span>{refining ? '' : t('refine.hintConfirm')}</span>
                     </div>
                   </div>
-                )}
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: 12,
-                    fontSize: 10,
-                    color: 'var(--spark-dim)',
-                    fontFamily: 'var(--font-mono)',
-                  }}
-                >
-                  <span>{refining ? t('refine.processing') : t('refine.hintSelect')}</span>
-                  <span>{refining ? '' : t('refine.hintConfirm')}</span>
                 </div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+              </div>,
+              document.body,
+            )}
 
-      {/* ── 提炼中全屏遮罩（refine-pending-btn 路径 / 弹窗已关闭但后端仍在提炼）──
+          {/* ── 提炼中全屏遮罩（refine-pending-btn 路径 / 弹窗已关闭但后端仍在提炼）──
           弹窗路径的提炼中状态内嵌在 refineState 弹窗里；pending 路径 refineState
           为 null，需独立遮罩。关闭按钮走 onDismissRefine（复位 UI + 提炼追踪
           refs）——后端失败/超时未发结束事件时可手动退出，不困在全屏遮罩里。 */}
-      {refining &&
-        !refineState &&
-        !pendingRefine &&
-        createPortal(
-          <div className="compact-overlay compact-overlay--high">
-            <div
-              className="compact-modal compact-modal--sm compact-modal--fit"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="compact-header">
-                <span className="compact-header-title">{t('refine.title')}</span>
-                <button
-                  className="compact-header-close"
-                  title={t('refine.dismissHint')}
-                  aria-label={t('refine.dismissHint')}
-                  onClick={() => (onDismissRefine ? onDismissRefine() : setRefining?.(false))}
+          {refining &&
+            !refineState &&
+            !pendingRefine &&
+            createPortal(
+              <div className="compact-overlay compact-overlay--high">
+                <div
+                  className="compact-modal compact-modal--sm compact-modal--fit"
+                  onClick={e => e.stopPropagation()}
                 >
-                  <IconX size={14} strokeWidth={2} />
-                </button>
-              </div>
-              <div className="compact-divider" />
-              <div className="compact-body">
-                <div className="refine-processing-box">
-                  <span className="refine-spinner" aria-hidden="true" />
-                  <span className="refine-processing-text">{t('refine.processing')}</span>
-                </div>
-                <div className="item-sub item-sub--mono">{t('refine.processingDesc')}</div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
-
-      {/* 新手引导弹窗 */}
-      {showOnboarding && (
-        <OnboardingModal
-          onComplete={() => {
-            setShowOnboarding(false)
-            loadSavedConfigs().then(setSavedConfigs)
-          }}
-          onSkip={() => {
-            setShowOnboarding(false)
-            hudUpdate(modelSetupHint(mode ?? '', formatPrimaryShortcut('K')), 'warning')
-          }}
-        />
-      )}
-
-      {/* 输入区 dock：badge 与输入框共享同一定位几何，保证左边缘对齐。
-          is-welcome：空会话（欢迎页）时输入条回到 2/3 收窄宽度，开聊后再放宽。 */}
-      <div className={`chat-input-dock${messages.length === 0 ? ' is-welcome' : ''}`}>
-        {/* 后台任务入口与输入框同 dock：绝对定位在输入框左上方，随主区宽度/侧栏开合移动，
-            不再用 fixed 钉在窗口右下角。只在确有保留任务时渲染，不占文档流。 */}
-        <BackgroundTasksPanel executionStage={executionStage} />
-        <VideoProgressBadge />
-        {/* 外部 Agent 悬浮胶囊：输入框外层右上角（absolute 定位，不占文档流） */}
-        <ExternalAgentsStatusBar
-          onOpenConfig={onManageExternalAgents}
-          onNotice={onExternalAgentNotice}
-        />
-        <ChatInputBar
-          input={input}
-          onInputChange={handleInputChange}
-          onInputKeyDown={handleKeyDown}
-          textareaRef={textareaRef}
-          imageInputRef={fileInputRef}
-          executionStage={executionStage}
-          pauseState={pauseState ?? null}
-          refineState={refineState ?? null}
-          refining={refining}
-          tokenUsage={tokenUsage || null}
-          mainTokenUsage={mainTokenUsage || null}
-          execTokenUsage={execTokenUsage || null}
-          totalDurationMs={totalDurationMs}
-          totalCalls={totalCalls}
-          turnMeta={turnMeta}
-          mood={mood || 'idle'}
-          contextLimit={contextLimit}
-          apiHealth={apiHealth}
-          onApiHealthRead={onApiHealthRead}
-          security={security ?? null}
-          onApproveSecurity={onApproveSecurity}
-          onRejectSecurity={onRejectSecurity}
-          suppressSecurityPrompt={!!security && hasRuntimeToolRows}
-          mode={mode}
-          onSetMode={onSetMode}
-          onToggleWorkflowMode={onToggleWorkAgentMode}
-          onManageCustomAgents={onManageCustomAgents}
-          onModeSwitchError={onModeSwitchError}
-          modelLabel={modelLabel}
-          modelName={modelName}
-          effort={effort}
-          supportedEfforts={currentModelEfforts}
-          defaultEffort={currentModelDefaultEffort}
-          onEffortChange={handleEffortChange}
-          onModelSwitch={() => {
-            setModelOpen(true)
-            // 打开「模型管理」时强制拉取最新模型/配置：后端可能刚被「模型设置」页改过
-            //（保存密钥、切 provider），而本组件只在 mode/modelName 变化时才重载——
-            // 「同 id 换 provider」（如 custom→local 都是 qwen38-27b-q8）两边都不变，
-            // 卡片就会显示旧快照（曾表现为 Local 卡片显示 0 个模型）。
-            void loadEffortContext()
-            loadSavedConfigs().then(setSavedConfigs)
-          }}
-          onSend={handleSubmit}
-          onInterrupt={onInterrupt}
-          onGracefulStop={onGracefulStop}
-          appendQueue={appendQueue}
-          isWorkflowRunning={isWorkflowRunning}
-          toolPermissions={toolPermissions}
-          onFileSelect={handleFileSelect}
-          onImageAttach={handleImageAttach}
-          onFileAttach={handleFileAttach}
-          onAttachNotice={(msg, level) => hudUpdate(msg, level === 'error' ? 'error' : 'info')}
-          onOpenPrinciples={onOpenPrinciples}
-          onOpenAnnotations={onOpenAnnotations}
-          pendingReferences={pendingReferences}
-          pendingImages={pendingImages}
-          pendingFiles={pendingFiles}
-          onRemoveReference={removeReference}
-          onRemoveImage={removePendingImage}
-          onRemoveFile={removePendingFile}
-          onPreviewFile={openRailFile}
-        />
-        {/* 开场胶囊：aui 把它们放在 **composer 下方**（不是标题下方），
-            仅空会话时出现；点击直接发送该句。 */}
-        {messages.length === 0 && (
-          <div className="welcome-suggestions">
-            <ThreadPrimitive.Suggestions>
-              {({ suggestion }) => (
-                <button
-                  type="button"
-                  className="welcome-suggestion"
-                  onClick={() => void onSend(suggestion.prompt)}
-                >
-                  {suggestion.title}
-                </button>
-              )}
-            </ThreadPrimitive.Suggestions>
-          </div>
-        )}
-      </div>
-
-      {/* ── Skills Manager Modal ── */}
-      {skillsOpen &&
-        createPortal(
-          <div className="cmd-modal-overlay" onClick={() => setSkillsOpen(false)}>
-            <div className="cmd-modal" onClick={e => e.stopPropagation()}>
-              <div className="cmd-modal-header">
-                <span className="cmd-modal-icon">◆</span>
-                <span className="cmd-modal-title">Skills Manager</span>
-                <IconButton variant="modal-close" label="关闭" onClick={() => setSkillsOpen(false)}>
-                  <IconX size={14} />
-                </IconButton>
-              </div>
-              <div className="cmd-modal-body">
-                <div className="cmd-modal-section">
-                  <div className="cmd-modal-subtitle">Installed Skills</div>
-                  <div className="cmd-modal-empty">
-                    No skill packages installed yet.
-                    <div className="cmd-modal-empty-hint">
-                      Skills extend ClawsNext capabilities with domain-specific knowledge.
+                  <div className="compact-header">
+                    <span className="compact-header-title">{t('refine.title')}</span>
+                    <button
+                      className="compact-header-close"
+                      title={t('refine.dismissHint')}
+                      aria-label={t('refine.dismissHint')}
+                      onClick={() => (onDismissRefine ? onDismissRefine() : setRefining?.(false))}
+                    >
+                      <IconX size={14} strokeWidth={2} />
+                    </button>
+                  </div>
+                  <div className="compact-divider" />
+                  <div className="compact-body">
+                    <div className="refine-processing-box">
+                      <span className="refine-spinner" aria-hidden="true" />
+                      <span className="refine-processing-text">{t('refine.processing')}</span>
                     </div>
+                    <div className="item-sub item-sub--mono">{t('refine.processingDesc')}</div>
                   </div>
                 </div>
-                <div className="cmd-modal-section">
-                  <div className="cmd-modal-subtitle">Install New Skill</div>
-                  <div className="cmd-modal-input-row">
-                    <input className="cmd-modal-input" placeholder="Skill name or git URL..." />
-                    <Button variant="primary" size="sm">
-                      Install
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+              </div>,
+              document.body,
+            )}
 
-      {/* ── Model Manager Modal ── */}
-      {modelOpen &&
-        createPortal(
-          <div className="cmd-modal-overlay" onClick={() => setModelOpen(false)}>
-            <div
-              ref={modelModalRef}
-              className="cmd-modal cmd-modal-sm"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="cmd-modal-header">
-                <span className="cmd-modal-icon">⚙</span>
-                <span className="cmd-modal-title">{t('modelManager.title')}</span>
-                <IconButton variant="modal-close" label="关闭" onClick={() => setModelOpen(false)}>
-                  <IconX size={14} />
-                </IconButton>
+          {/* 新手引导弹窗 */}
+          {showOnboarding && (
+            <OnboardingModal
+              onComplete={() => {
+                setShowOnboarding(false)
+                loadSavedConfigs().then(setSavedConfigs)
+              }}
+              onSkip={() => {
+                setShowOnboarding(false)
+                hudUpdate(modelSetupHint(mode ?? '', formatPrimaryShortcut('K')), 'warning')
+              }}
+            />
+          )}
+
+          {/* 输入区 dock：badge 与输入框共享同一定位几何，保证左边缘对齐。
+          is-welcome：空会话（欢迎页）时输入条回到 2/3 收窄宽度，开聊后再放宽。 */}
+          <div className={`chat-input-dock${messages.length === 0 ? ' is-welcome' : ''}`}>
+            {/* 后台任务入口与输入框同 dock：绝对定位在输入框左上方，随主区宽度/侧栏开合移动，
+            不再用 fixed 钉在窗口右下角。只在确有保留任务时渲染，不占文档流。 */}
+            <BackgroundTasksPanel executionStage={executionStage} />
+            <VideoProgressBadge />
+            {/* 外部 Agent 悬浮胶囊：输入框外层右上角（absolute 定位，不占文档流） */}
+            <ExternalAgentsStatusBar
+              onOpenConfig={onManageExternalAgents}
+              onNotice={onExternalAgentNotice}
+            />
+            <ChatInputBar
+              input={input}
+              onInputChange={handleInputChange}
+              onInputKeyDown={handleKeyDown}
+              textareaRef={textareaRef}
+              imageInputRef={fileInputRef}
+              executionStage={executionStage}
+              pauseState={pauseState ?? null}
+              refineState={refineState ?? null}
+              refining={refining}
+              tokenUsage={tokenUsage || null}
+              mainTokenUsage={mainTokenUsage || null}
+              execTokenUsage={execTokenUsage || null}
+              totalDurationMs={totalDurationMs}
+              totalCalls={totalCalls}
+              turnMeta={turnMeta}
+              mood={mood || 'idle'}
+              contextLimit={contextLimit}
+              apiHealth={apiHealth}
+              onApiHealthRead={onApiHealthRead}
+              security={security ?? null}
+              onApproveSecurity={onApproveSecurity}
+              onRejectSecurity={onRejectSecurity}
+              suppressSecurityPrompt={!!security && hasRuntimeToolRows}
+              mode={mode}
+              onSetMode={onSetMode}
+              onToggleWorkflowMode={onToggleWorkAgentMode}
+              onManageCustomAgents={onManageCustomAgents}
+              onModeSwitchError={onModeSwitchError}
+              modelLabel={modelLabel}
+              modelName={modelName}
+              effort={effort}
+              supportedEfforts={currentModelEfforts}
+              defaultEffort={currentModelDefaultEffort}
+              onEffortChange={handleEffortChange}
+              onModelSwitch={() => {
+                setModelOpen(true)
+                // 打开「模型管理」时强制拉取最新模型/配置：后端可能刚被「模型设置」页改过
+                //（保存密钥、切 provider），而本组件只在 mode/modelName 变化时才重载——
+                // 「同 id 换 provider」（如 custom→local 都是 qwen38-27b-q8）两边都不变，
+                // 卡片就会显示旧快照（曾表现为 Local 卡片显示 0 个模型）。
+                void loadEffortContext()
+                loadSavedConfigs().then(setSavedConfigs)
+              }}
+              onSend={handleSubmit}
+              onInterrupt={onInterrupt}
+              onGracefulStop={onGracefulStop}
+              appendQueue={appendQueue}
+              isWorkflowRunning={isWorkflowRunning}
+              toolPermissions={toolPermissions}
+              onFileSelect={handleFileSelect}
+              onImageAttach={handleImageAttach}
+              onFileAttach={handleFileAttach}
+              onAttachNotice={(msg, level) => hudUpdate(msg, level === 'error' ? 'error' : 'info')}
+              onOpenPrinciples={onOpenPrinciples}
+              onOpenAnnotations={onOpenAnnotations}
+              pendingReferences={pendingReferences}
+              pendingImages={pendingImages}
+              pendingFiles={pendingFiles}
+              onRemoveReference={removeReference}
+              onRemoveImage={removePendingImage}
+              onRemoveFile={removePendingFile}
+              onPreviewFile={openRailFile}
+            />
+            {/* 开场胶囊：aui 把它们放在 **composer 下方**（不是标题下方），
+            仅空会话时出现；点击直接发送该句。 */}
+            {messages.length === 0 && (
+              <div className="welcome-suggestions">
+                <ThreadPrimitive.Suggestions>
+                  {({ suggestion }) => (
+                    <button
+                      type="button"
+                      className="welcome-suggestion"
+                      onClick={() => void onSend(suggestion.prompt)}
+                    >
+                      {suggestion.title}
+                    </button>
+                  )}
+                </ThreadPrimitive.Suggestions>
               </div>
-              <div className="cmd-modal-body">
-                {modelSwitchError && (
-                  <div className="cmd-item cmd-item--hint" style={{ color: 'var(--error)' }}>
-                    {modelSwitchError}
+            )}
+          </div>
+
+          {/* ── Skills Manager Modal ── */}
+          {skillsOpen &&
+            createPortal(
+              <div className="cmd-modal-overlay" onClick={() => setSkillsOpen(false)}>
+                <div className="cmd-modal" onClick={e => e.stopPropagation()}>
+                  <div className="cmd-modal-header">
+                    <span className="cmd-modal-icon">◆</span>
+                    <span className="cmd-modal-title">Skills Manager</span>
+                    <IconButton
+                      variant="modal-close"
+                      label="关闭"
+                      onClick={() => setSkillsOpen(false)}
+                    >
+                      <IconX size={14} />
+                    </IconButton>
                   </div>
-                )}
-                {savedConfigs.length === 0 ? (
-                  <div className="cmd-modal-empty">
-                    {t('modelManager.noConfigs')}
-                    <div className="cmd-modal-empty-hint">{t('modelManager.noConfigsHint')}</div>
-                  </div>
-                ) : (
-                  <div className="cmd-modal-list">
-                    <div className="model-provider-picker">
-                      <div className="model-provider-list">
-                        {savedConfigs.map(cfg => {
-                          // 子列表排序口径：收藏置顶 → 最近切换顺序 → 其余原序。
-                          // 收藏（设置页卡片星形写的本地偏好）只影响顺序、不过滤——
-                          // 没有收藏时行为与之前完全一致。均不参与模型解析/切换。
-                          // 同一份集合同时驱动「名称后的收藏星标」，取一次即可。
-                          const favorites = getProviderFavorites(localStorage, cfg.provider)
-                          const providerModels = orderProviderModels(
-                            allModels.filter(m => m.provider === cfg.provider),
-                            readRecentModels(localStorage, cfg.provider),
-                            favorites,
-                          )
-                          // 勾选态 = (provider, model) 双全等：官方厂商与 opencode-go 存在同 id
-                          // 模型（deepseek-v4-flash 等），仅比 id 会让两 provider 卡片同时打勾。
-                          // currentProvider 来自 get_provider_context（mode 感知的生效模型
-                          // provider 归属，后端权威：内存 runtime → [last_model] → 候选回落），
-                          // 与 modelLabel 同一 effective_model 解析点，两者天然同步。
-                          const isActive =
-                            !!currentProvider &&
-                            cfg.provider === currentProvider &&
-                            cfg.model === modelLabel
-                          const isHovered = hoveredProvider === cfg.provider
-                          return (
-                            <div
-                              key={cfg.provider}
-                              className={`model-provider-option ${isHovered ? 'active' : ''}`}
-                              style={
-                                {
-                                  '--provider-index': savedConfigs.indexOf(cfg),
-                                } as React.CSSProperties
-                              }
-                              tabIndex={0}
-                              aria-label={`${cfg.label} models`}
-                              onMouseEnter={e => openProviderModels(cfg.provider, e.currentTarget)}
-                              onMouseLeave={closeProviderModelsSoon}
-                              onFocus={e => openProviderModels(cfg.provider, e.currentTarget)}
-                              onBlur={closeProviderModelsSoon}
-                            >
-                              <span className="cmd-modal-provider-icon" aria-hidden="true">
-                                {hasProviderIcon(cfg.provider) ? (
-                                  <ProviderIcon provider={cfg.provider} size={18} />
-                                ) : (
-                                  (cfg.label || cfg.provider).charAt(0).toUpperCase()
-                                )}
-                              </span>
-                              <span className="model-provider-option-body">
-                                <span className="cmd-modal-card-name">{cfg.label}</span>
-                                <span className="cmd-modal-card-meta">
-                                  {/* 显示该 provider 最近使用的模型（localStorage 持久化）；
-                                      仅当前生效项由右侧 ✓ 标识，不再用"暂无模型"掩盖其他项 */}
-                                  {cfg.model || t('models.noModels')}
-                                </span>
-                              </span>
-                              {isActive && (
-                                <span className="cmd-modal-card-check" aria-label="当前模型">
-                                  <IconCheck size={13} />
-                                </span>
-                              )}
-                              {isHovered && (
-                                <div
-                                  className="model-provider-models"
-                                  role="menu"
-                                  aria-label={`${cfg.label} models`}
-                                  style={
-                                    providerMenuPosition
-                                      ? {
-                                          // top / bottom 二选一：同时设会把浮层拉成固定高度
-                                          ...(providerMenuPosition.top != null
-                                            ? { top: providerMenuPosition.top }
-                                            : { bottom: providerMenuPosition.bottom }),
-                                          left: providerMenuPosition.left,
-                                          maxHeight: providerMenuPosition.maxHeight,
-                                        }
-                                      : undefined
-                                  }
-                                >
-                                  <div className="model-provider-models-header">
-                                    <span>{cfg.label}</span>
-                                    <span>{providerModels.length}</span>
-                                  </div>
-                                  {providerModels.length === 0 ? (
-                                    <div className="model-provider-empty">
-                                      {t('models.noModels')}
-                                    </div>
-                                  ) : (
-                                    providerModels.map(model => {
-                                      // 同卡片：勾选须 provider+model 双全等，避免官方/GO 同 id
-                                      // 模型在 hover 子菜单里互相打勾。currentProvider 空时保守不勾。
-                                      const modelIsActive =
-                                        !!currentProvider &&
-                                        cfg.provider === currentProvider &&
-                                        modelLabel === model.id
-                                      return (
-                                        <button
-                                          key={model.id}
-                                          type="button"
-                                          className={`model-provider-model ${modelIsActive ? 'active' : ''} ${switchingId === `${cfg.provider}::${model.id}` ? 'switching' : ''}`}
-                                          disabled={switchingId !== null}
-                                          aria-busy={switchingId === `${cfg.provider}::${model.id}`}
-                                          onClick={() =>
-                                            switchConfig(
-                                              {
-                                                ...cfg,
-                                                id: `${cfg.provider}::${model.id}`,
-                                                model: model.id,
-                                              },
-                                              true,
-                                            )
-                                          }
-                                        >
-                                          <span className="model-provider-model-info">
-                                            <span className="model-provider-model-name">
-                                              {model.id}
-                                              {cfg.provider === 'opencode-go' && (
-                                                <span
-                                                  className="model-go-badge"
-                                                  title="OpenCode Go 网关"
-                                                >
-                                                  GO
-                                                </span>
-                                              )}
-                                              {/* 收藏星标紧跟在名称后；没有收藏就不渲染
-                                                  （不占位、不置灰——未收藏是默认态，
-                                                  不需要一个空图标来「说明」它） */}
-                                              {favorites?.includes(model.id) && (
-                                                <span
-                                                  className="model-popup-fav"
-                                                  title={t('modelManager.favorited')}
-                                                  aria-label={t('modelManager.favorited')}
-                                                >
-                                                  <IconStar size={10} />
-                                                </span>
-                                              )}
-                                            </span>
-                                            <span className="model-provider-model-meta">
-                                              {model.supports_vision && (
-                                                <span title="视觉能力" aria-label="视觉能力">
-                                                  <IconEye size={11} /> 视觉
-                                                </span>
-                                              )}
-                                              {model.supports_audio && (
-                                                <span title="音频能力" aria-label="音频能力">
-                                                  <IconMic size={11} /> 音频
-                                                </span>
-                                              )}
-                                              {model.supports_image_generation && (
-                                                <span title="图像生成" aria-label="图像生成">
-                                                  <IconImage size={11} /> 图像
-                                                </span>
-                                              )}
-                                              {model.supports_streaming && (
-                                                <span title="流式输出" aria-label="流式输出">
-                                                  <IconRadio size={11} /> 流式
-                                                </span>
-                                              )}
-                                              <span
-                                                className="model-provider-context"
-                                                title={t('modelManager.unknownContext')}
-                                              >
-                                                {model.context_window
-                                                  ? t(
-                                                      'modelManager.contextUnit',
-                                                      model.context_window.toLocaleString(),
-                                                    )
-                                                  : t('modelManager.unknownContext')}
-                                              </span>
-                                              {model.reasoning_efforts.length > 0 && (
-                                                <span title="推理强度" aria-label="推理强度">
-                                                  {t(
-                                                    'modelManager.reasoning',
-                                                    model.reasoning_efforts.join(' / '),
-                                                  )}
-                                                </span>
-                                              )}
-                                            </span>
-                                          </span>
-                                          {modelIsActive && (
-                                            <span
-                                              className="cmd-modal-card-check"
-                                              aria-label="当前模型"
-                                            >
-                                              <IconCheck size={13} />
-                                            </span>
-                                          )}
-                                        </button>
-                                      )
-                                    })
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })}
+                  <div className="cmd-modal-body">
+                    <div className="cmd-modal-section">
+                      <div className="cmd-modal-subtitle">Installed Skills</div>
+                      <div className="cmd-modal-empty">
+                        No skill packages installed yet.
+                        <div className="cmd-modal-empty-hint">
+                          Skills extend ClawsNext capabilities with domain-specific knowledge.
+                        </div>
+                      </div>
+                    </div>
+                    <div className="cmd-modal-section">
+                      <div className="cmd-modal-subtitle">Install New Skill</div>
+                      <div className="cmd-modal-input-row">
+                        <input className="cmd-modal-input" placeholder="Skill name or git URL..." />
+                        <Button variant="primary" size="sm">
+                          Install
+                        </Button>
                       </div>
                     </div>
                   </div>
-                )}
-                <div className="cmd-modal-footer-hint">{t('modelManager.switchTip')}</div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+                </div>
+              </div>,
+              document.body,
+            )}
 
-      {/* 空结果（输入框已有文字前加 "/" 无匹配）时不渲染——避免空 palette 的
-          border/shadow 显示为长条黑块（用户实测） */}
-      {cmdOpen &&
-        filteredSlash.length > 0 &&
-        createPortal(
-          <div className="cmd-overlay" onClick={() => setCmdOpen(false)}>
-            <div
-              className="cmd-palette"
-              onClick={e => e.stopPropagation()}
-              onWheel={handleCommandWheel}
-            >
-              {filteredSlash.map((item, i) => (
+          {/* ── Model Manager Modal ── */}
+          {modelOpen &&
+            createPortal(
+              <div className="cmd-modal-overlay" onClick={() => setModelOpen(false)}>
                 <div
-                  key={item.id}
-                  ref={el => {
-                    cmdItemRefs.current[i] = el
-                  }}
-                  className={`cmd-item ${i === cmdIdx ? 'selected' : ''}`}
-                  onClick={() => executeSlash(item.id)}
-                  onMouseEnter={() => setCmdIdx(i)}
+                  ref={modelModalRef}
+                  className="cmd-modal cmd-modal-sm"
+                  onClick={e => e.stopPropagation()}
                 >
-                  {SLASH_ICONS[item.id] && <span className="cmd-icon">{SLASH_ICONS[item.id]}</span>}
-                  <span className="cmd-label">{item.label}</span>
-                  <span className="cmd-desc">{item.desc}</span>
-                  {i === cmdIdx && <span className="cmd-arrow">↵</span>}
-                </div>
-              ))}
-            </div>
-          </div>,
-          document.body,
-        )}
-
-      {/* ── Resource picker (skill/knowledge/workflow selection) ── */}
-      {resPickerOpen &&
-        createPortal(
-          <div className="cmd-overlay" onClick={closeResourcePicker}>
-            <div
-              className="cmd-palette"
-              onClick={e => e.stopPropagation()}
-              onWheel={handleResourceWheel}
-            >
-              <div className="cmd-palette-header">
-                <span className="cmd-palette-title">
-                  {resPickerType === 'skill'
-                    ? '选择 Skill'
-                    : resPickerType === 'knowledge'
-                      ? '选择知识库'
-                      : '选择工作流'}
-                </span>
-              </div>
-              {resLoading && <div className="cmd-item cmd-item--hint">加载中...</div>}
-              {resError && (
-                <div className="cmd-item cmd-item--hint" style={{ color: 'var(--error)' }}>
-                  {resError}
-                </div>
-              )}
-              {!resLoading && !resError && resItems.length === 0 && (
-                <div className="cmd-item cmd-item--hint">无可用项</div>
-              )}
-              {!resLoading &&
-                resItems.map((item, i) => (
-                  <div
-                    key={item.id}
-                    ref={el => {
-                      resItemRefs.current[i] = el
-                    }}
-                    className={`cmd-item ${i === resIdx ? 'selected' : ''}`}
-                    onClick={() => selectResource(item)}
-                    onMouseEnter={() => setResIdx(i)}
-                  >
-                    <span className="cmd-label">{item.label}</span>
-                    {item.desc && <span className="cmd-desc">{item.desc}</span>}
-                    {i === resIdx && <span className="cmd-arrow">↵</span>}
+                  <div className="cmd-modal-header">
+                    <span className="cmd-modal-icon">⚙</span>
+                    <span className="cmd-modal-title">{t('modelManager.title')}</span>
+                    <IconButton
+                      variant="modal-close"
+                      label="关闭"
+                      onClick={() => setModelOpen(false)}
+                    >
+                      <IconX size={14} />
+                    </IconButton>
                   </div>
-                ))}
-            </div>
-          </div>,
-          document.body,
-        )}
+                  <div className="cmd-modal-body">
+                    {modelSwitchError && (
+                      <div className="cmd-item cmd-item--hint" style={{ color: 'var(--error)' }}>
+                        {modelSwitchError}
+                      </div>
+                    )}
+                    {savedConfigs.length === 0 ? (
+                      <div className="cmd-modal-empty">
+                        {t('modelManager.noConfigs')}
+                        <div className="cmd-modal-empty-hint">
+                          {t('modelManager.noConfigsHint')}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="cmd-modal-list">
+                        <div className="model-provider-picker">
+                          <div className="model-provider-list">
+                            {savedConfigs.map(cfg => {
+                              // 子列表排序口径：收藏置顶 → 最近切换顺序 → 其余原序。
+                              // 收藏（设置页卡片星形写的本地偏好）只影响顺序、不过滤——
+                              // 没有收藏时行为与之前完全一致。均不参与模型解析/切换。
+                              // 同一份集合同时驱动「名称后的收藏星标」，取一次即可。
+                              const favorites = getProviderFavorites(localStorage, cfg.provider)
+                              const providerModels = orderProviderModels(
+                                allModels.filter(m => m.provider === cfg.provider),
+                                readRecentModels(localStorage, cfg.provider),
+                                favorites,
+                              )
+                              // 勾选态 = (provider, model) 双全等：官方厂商与 opencode-go 存在同 id
+                              // 模型（deepseek-v4-flash 等），仅比 id 会让两 provider 卡片同时打勾。
+                              // currentProvider 来自 get_provider_context（mode 感知的生效模型
+                              // provider 归属，后端权威：内存 runtime → [last_model] → 候选回落），
+                              // 与 modelLabel 同一 effective_model 解析点，两者天然同步。
+                              const isActive =
+                                !!currentProvider &&
+                                cfg.provider === currentProvider &&
+                                cfg.model === modelLabel
+                              const isHovered = hoveredProvider === cfg.provider
+                              return (
+                                <div
+                                  key={cfg.provider}
+                                  className={`model-provider-option ${isHovered ? 'active' : ''}`}
+                                  style={
+                                    {
+                                      '--provider-index': savedConfigs.indexOf(cfg),
+                                    } as React.CSSProperties
+                                  }
+                                  tabIndex={0}
+                                  aria-label={`${cfg.label} models`}
+                                  onMouseEnter={e =>
+                                    openProviderModels(cfg.provider, e.currentTarget)
+                                  }
+                                  onMouseLeave={closeProviderModelsSoon}
+                                  onFocus={e => openProviderModels(cfg.provider, e.currentTarget)}
+                                  onBlur={closeProviderModelsSoon}
+                                >
+                                  <span className="cmd-modal-provider-icon" aria-hidden="true">
+                                    {hasProviderIcon(cfg.provider) ? (
+                                      <ProviderIcon provider={cfg.provider} size={18} />
+                                    ) : (
+                                      (cfg.label || cfg.provider).charAt(0).toUpperCase()
+                                    )}
+                                  </span>
+                                  <span className="model-provider-option-body">
+                                    <span className="cmd-modal-card-name">{cfg.label}</span>
+                                    <span className="cmd-modal-card-meta">
+                                      {/* 显示该 provider 最近使用的模型（localStorage 持久化）；
+                                      仅当前生效项由右侧 ✓ 标识，不再用"暂无模型"掩盖其他项 */}
+                                      {cfg.model || t('models.noModels')}
+                                    </span>
+                                  </span>
+                                  {isActive && (
+                                    <span className="cmd-modal-card-check" aria-label="当前模型">
+                                      <IconCheck size={13} />
+                                    </span>
+                                  )}
+                                  {isHovered && (
+                                    <div
+                                      className="model-provider-models"
+                                      role="menu"
+                                      aria-label={`${cfg.label} models`}
+                                      style={
+                                        providerMenuPosition
+                                          ? {
+                                              // top / bottom 二选一：同时设会把浮层拉成固定高度
+                                              ...(providerMenuPosition.top != null
+                                                ? { top: providerMenuPosition.top }
+                                                : { bottom: providerMenuPosition.bottom }),
+                                              left: providerMenuPosition.left,
+                                              maxHeight: providerMenuPosition.maxHeight,
+                                            }
+                                          : undefined
+                                      }
+                                    >
+                                      <div className="model-provider-models-header">
+                                        <span>{cfg.label}</span>
+                                        <span>{providerModels.length}</span>
+                                      </div>
+                                      {providerModels.length === 0 ? (
+                                        <div className="model-provider-empty">
+                                          {t('models.noModels')}
+                                        </div>
+                                      ) : (
+                                        providerModels.map(model => {
+                                          // 同卡片：勾选须 provider+model 双全等，避免官方/GO 同 id
+                                          // 模型在 hover 子菜单里互相打勾。currentProvider 空时保守不勾。
+                                          const modelIsActive =
+                                            !!currentProvider &&
+                                            cfg.provider === currentProvider &&
+                                            modelLabel === model.id
+                                          return (
+                                            <button
+                                              key={model.id}
+                                              type="button"
+                                              className={`model-provider-model ${modelIsActive ? 'active' : ''} ${switchingId === `${cfg.provider}::${model.id}` ? 'switching' : ''}`}
+                                              disabled={switchingId !== null}
+                                              aria-busy={
+                                                switchingId === `${cfg.provider}::${model.id}`
+                                              }
+                                              onClick={() =>
+                                                switchConfig(
+                                                  {
+                                                    ...cfg,
+                                                    id: `${cfg.provider}::${model.id}`,
+                                                    model: model.id,
+                                                  },
+                                                  true,
+                                                )
+                                              }
+                                            >
+                                              <span className="model-provider-model-info">
+                                                <span className="model-provider-model-name">
+                                                  {model.id}
+                                                  {cfg.provider === 'opencode-go' && (
+                                                    <span
+                                                      className="model-go-badge"
+                                                      title="OpenCode Go 网关"
+                                                    >
+                                                      GO
+                                                    </span>
+                                                  )}
+                                                  {/* 收藏星标紧跟在名称后；没有收藏就不渲染
+                                                  （不占位、不置灰——未收藏是默认态，
+                                                  不需要一个空图标来「说明」它） */}
+                                                  {favorites?.includes(model.id) && (
+                                                    <span
+                                                      className="model-popup-fav"
+                                                      title={t('modelManager.favorited')}
+                                                      aria-label={t('modelManager.favorited')}
+                                                    >
+                                                      <IconStar size={10} />
+                                                    </span>
+                                                  )}
+                                                </span>
+                                                <span className="model-provider-model-meta">
+                                                  {model.supports_vision && (
+                                                    <span title="视觉能力" aria-label="视觉能力">
+                                                      <IconEye size={11} /> 视觉
+                                                    </span>
+                                                  )}
+                                                  {model.supports_audio && (
+                                                    <span title="音频能力" aria-label="音频能力">
+                                                      <IconMic size={11} /> 音频
+                                                    </span>
+                                                  )}
+                                                  {model.supports_image_generation && (
+                                                    <span title="图像生成" aria-label="图像生成">
+                                                      <IconImage size={11} /> 图像
+                                                    </span>
+                                                  )}
+                                                  {model.supports_streaming && (
+                                                    <span title="流式输出" aria-label="流式输出">
+                                                      <IconRadio size={11} /> 流式
+                                                    </span>
+                                                  )}
+                                                  <span
+                                                    className="model-provider-context"
+                                                    title={t('modelManager.unknownContext')}
+                                                  >
+                                                    {model.context_window
+                                                      ? t(
+                                                          'modelManager.contextUnit',
+                                                          model.context_window.toLocaleString(),
+                                                        )
+                                                      : t('modelManager.unknownContext')}
+                                                  </span>
+                                                  {model.reasoning_efforts.length > 0 && (
+                                                    <span title="推理强度" aria-label="推理强度">
+                                                      {t(
+                                                        'modelManager.reasoning',
+                                                        model.reasoning_efforts.join(' / '),
+                                                      )}
+                                                    </span>
+                                                  )}
+                                                </span>
+                                              </span>
+                                              {modelIsActive && (
+                                                <span
+                                                  className="cmd-modal-card-check"
+                                                  aria-label="当前模型"
+                                                >
+                                                  <IconCheck size={13} />
+                                                </span>
+                                              )}
+                                            </button>
+                                          )
+                                        })
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    <div className="cmd-modal-footer-hint">{t('modelManager.switchTip')}</div>
+                  </div>
+                </div>
+              </div>,
+              document.body,
+            )}
 
-      {/* ── 点评弹窗 ── */}
-      {ratingMsg && (
-        <RatingModal
-          goal={ratingMsg.content.slice(0, 80)}
-          toolCalls={[]}
-          totalMs={0}
-          onClose={() => setRatingMsg(null)}
-          onSubmit={(name, rating, comment, saveAsStrategy) => {
-            onRate?.(
-              name,
-              rating,
-              comment,
-              saveAsStrategy,
-              ratingMsg.userQuestion,
-              ratingMsg.content,
-            )
-            setRatingMsg(null)
-          }}
-        />
-      )}
-      {/* Lightbox overlay for image click-to-zoom
+          {/* 空结果（输入框已有文字前加 "/" 无匹配）时不渲染——避免空 palette 的
+          border/shadow 显示为长条黑块（用户实测） */}
+          {cmdOpen &&
+            filteredSlash.length > 0 &&
+            createPortal(
+              <div className="cmd-overlay" onClick={() => setCmdOpen(false)}>
+                <div
+                  className="cmd-palette"
+                  onClick={e => e.stopPropagation()}
+                  onWheel={handleCommandWheel}
+                >
+                  {filteredSlash.map((item, i) => (
+                    <div
+                      key={item.id}
+                      ref={el => {
+                        cmdItemRefs.current[i] = el
+                      }}
+                      className={`cmd-item ${i === cmdIdx ? 'selected' : ''}`}
+                      onClick={() => executeSlash(item.id)}
+                      onMouseEnter={() => setCmdIdx(i)}
+                    >
+                      {SLASH_ICONS[item.id] && (
+                        <span className="cmd-icon">{SLASH_ICONS[item.id]}</span>
+                      )}
+                      <span className="cmd-label">{item.label}</span>
+                      <span className="cmd-desc">{item.desc}</span>
+                      {i === cmdIdx && <span className="cmd-arrow">↵</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>,
+              document.body,
+            )}
+
+          {/* ── Resource picker (skill/knowledge/workflow selection) ── */}
+          {resPickerOpen &&
+            createPortal(
+              <div className="cmd-overlay" onClick={closeResourcePicker}>
+                <div
+                  className="cmd-palette"
+                  onClick={e => e.stopPropagation()}
+                  onWheel={handleResourceWheel}
+                >
+                  <div className="cmd-palette-header">
+                    <span className="cmd-palette-title">
+                      {resPickerType === 'skill'
+                        ? '选择 Skill'
+                        : resPickerType === 'knowledge'
+                          ? '选择知识库'
+                          : '选择工作流'}
+                    </span>
+                  </div>
+                  {resLoading && <div className="cmd-item cmd-item--hint">加载中...</div>}
+                  {resError && (
+                    <div className="cmd-item cmd-item--hint" style={{ color: 'var(--error)' }}>
+                      {resError}
+                    </div>
+                  )}
+                  {!resLoading && !resError && resItems.length === 0 && (
+                    <div className="cmd-item cmd-item--hint">无可用项</div>
+                  )}
+                  {!resLoading &&
+                    resItems.map((item, i) => (
+                      <div
+                        key={item.id}
+                        ref={el => {
+                          resItemRefs.current[i] = el
+                        }}
+                        className={`cmd-item ${i === resIdx ? 'selected' : ''}`}
+                        onClick={() => selectResource(item)}
+                        onMouseEnter={() => setResIdx(i)}
+                      >
+                        <span className="cmd-label">{item.label}</span>
+                        {item.desc && <span className="cmd-desc">{item.desc}</span>}
+                        {i === resIdx && <span className="cmd-arrow">↵</span>}
+                      </div>
+                    ))}
+                </div>
+              </div>,
+              document.body,
+            )}
+
+          {/* ── 点评弹窗 ── */}
+          {ratingMsg && (
+            <RatingModal
+              goal={ratingMsg.content.slice(0, 80)}
+              toolCalls={[]}
+              totalMs={0}
+              onClose={() => setRatingMsg(null)}
+              onSubmit={(name, rating, comment, saveAsStrategy) => {
+                onRate?.(
+                  name,
+                  rating,
+                  comment,
+                  saveAsStrategy,
+                  ratingMsg.userQuestion,
+                  ratingMsg.content,
+                )
+                setRatingMsg(null)
+              }}
+            />
+          )}
+          {/* Lightbox overlay for image click-to-zoom
           ⚠️ 必须 portal 到 body：留在 .chat-panel 内会被 .chat-area（z-index:1 的
           层叠上下文）整体压在 TitleBar（.app-shell 直接子级、DOM 靠后）之下——
           用户会看到「最小化/还原/关闭」浮在预览遮罩上，把应用关闭钮当成预览
           关闭钮点（真实事故）。portal 到根层后 z-index 才由本层真实生效。
           Esc 关闭：预览打开时唯一的活动覆盖层，键盘用户的退出路径。 */}
-      {lightboxUrl &&
-        createPortal(
-          <div
-            className="msg-lightbox-overlay"
-            onClick={() => setLightboxUrl(null)}
-            onKeyDown={e => {
-              if (e.key === 'Escape') setLightboxUrl(null)
-            }}
-          >
-            <button
-              type="button"
-              className="msg-lightbox-close"
-              aria-label="关闭预览"
-              title="关闭 (Esc)"
-              autoFocus
-              onClick={() => setLightboxUrl(null)}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
+          {lightboxUrl &&
+            createPortal(
+              <div
+                className="msg-lightbox-overlay"
+                onClick={() => setLightboxUrl(null)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape') setLightboxUrl(null)
+                }}
               >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-            <img
-              src={lightboxUrl}
-              alt="放大预览"
-              className="msg-lightbox-image"
-              onClick={e => e.stopPropagation()}
-            />
-          </div>,
-          document.body,
-        )}
+                <button
+                  type="button"
+                  className="msg-lightbox-close"
+                  aria-label="关闭预览"
+                  title="关闭 (Esc)"
+                  autoFocus
+                  onClick={() => setLightboxUrl(null)}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+                <img
+                  src={lightboxUrl}
+                  alt="放大预览"
+                  className="msg-lightbox-image"
+                  onClick={e => e.stopPropagation()}
+                />
+              </div>,
+              document.body,
+            )}
+        </div>
 
-      </div>
-
-      {/* ── 右：运行面板已迁入 RightRail 的「会话树 / Token 用量」tab ──
+        {/* ── 右：运行面板已迁入 RightRail 的「会话树 / Token 用量」tab ──
           数据由 App.tsx 经 RightRail 的 props 注入，这里不再渲染第三列。 */}
-    </div>
+      </div>
     </AssistantRuntimeProvider>
   )
 }

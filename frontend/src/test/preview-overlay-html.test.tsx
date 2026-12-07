@@ -2,7 +2,14 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FilePreviewContent, PreviewOverlay } from '../main-window/chat/PreviewOverlay'
 import { convertFileSrc } from '@tauri-apps/api/core'
-import { openPath, readFile, readFileBase64, revealPath, getFileMetadata, readOfficePreview } from '../main-window/lib/api'
+import {
+  openPath,
+  readFile,
+  readFileBase64,
+  revealPath,
+  getFileMetadata,
+  readOfficePreview,
+} from '../main-window/lib/api'
 
 // 回归背景（2026-09-20）：html/htm 曾被「非文本类型 → 系统默认程序打开」的早退分支
 // 截走——从 preview:// 沙箱底座上线起，本文件末尾的 iframe 分支就不可达，点 HTML 交付物
@@ -31,7 +38,7 @@ describe('FilePreviewContent 类型分流', () => {
   })
 
   it.each([
-    ['html', String.raw`C:\Users\me\Nuphus\frontend\popout-test.html`],
+    ['html', String.raw`C:\Users\me\ClawsNext\frontend\popout-test.html`],
     ['htm', '/Users/me/repo/demo.htm'],
   ])('%s 走 preview:// 沙箱 iframe，不调系统默认程序', (_ext, path) => {
     const { container } = render(<FilePreviewContent path={path} />)

@@ -2949,7 +2949,7 @@ mod windows_smoke_tests {
         );
         assert_background_unchanged(sentinel, mouse);
 
-        let text = "Nuphus 后台输入 🧪";
+        let text = "ClawsNext 后台输入 🧪";
         let offered = adapter.build("Fixture text", &initial).unwrap();
         let candidate = offered
             .iter()

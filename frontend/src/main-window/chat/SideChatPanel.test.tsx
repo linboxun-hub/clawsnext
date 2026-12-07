@@ -1783,7 +1783,9 @@ describe('SideChatPanel 渲染行为', () => {
     expect(zoomed.style.width).not.toBe('')
     expect(zoomed.style.height).not.toBe('')
     expect(zoomed.style.bottom).toBe('auto')
-    expect(JSON.parse(localStorage.getItem('clawsnext.sidechat.prefs') as string).size).not.toBeNull()
+    expect(
+      JSON.parse(localStorage.getItem('clawsnext.sidechat.prefs') as string).size,
+    ).not.toBeNull()
 
     // 按钮语义跟着切成「还原」，点回默认（内联样式清空、偏好回落 null）
     fireEvent.click(screen.getByRole('button', { name: '还原面板大小' }))

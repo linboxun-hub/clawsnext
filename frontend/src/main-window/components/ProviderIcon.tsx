@@ -28,7 +28,7 @@ import zhipuaiSvg from '../../assets/provider-icons/zhipuai.svg?raw'
  * 全部为单色 + fill="currentColor"，随 .provider-icon 的 color 继承主题色
  * （用 <img> 会丢失 currentColor，暗色主题下会变黑，故内联渲染）。
  *
- * key 为 Nuphus 的 ProviderKind id（见 src/api/mod.rs），非 opencode 的图标名：
+ * key 为 ClawsNext 的 ProviderKind id（见 src/api/mod.rs），非 opencode 的图标名：
  * kimi → moonshotai（Kimi 属 Moonshot AI）、zhipu → zhipuai。
  *
  * 消费方：ChatPanel 模型管理弹窗的提供商选项（.cmd-modal-provider-icon）。

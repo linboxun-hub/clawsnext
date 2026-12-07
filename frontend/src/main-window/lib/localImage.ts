@@ -1,7 +1,7 @@
 /**
  * localImage — 本地图片「选图 → 入库」的单一实现点。
  *
- * 消费方：`AppearancePanel`（皮肤背景）与 `SoulPage` 头像区（用户 / Nuphus 头像）。
+ * 消费方：`AppearancePanel`（皮肤背景）与 `SoulPage` 头像区（用户 / ClawsNext 头像）。
  * 两侧本来就是同一套本地架构（选一张图 → 复制进应用数据目录 → 只存路径），
  * 早先各写一份逐字相同的 `pickAndImportImage`；抽到这里只为消除这份重复，
  * 语义与实现一字未改。

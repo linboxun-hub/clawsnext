@@ -1,6 +1,6 @@
 # 桌面控制与自动化（src/desktop/ src/desktop_automation/）
 
-> 定位：Nuphus 的「眼睛与手」——Rust 原生桌面感知/操作层。向上经两条互补通道供给 Agent 工具层：`DesktopClient`（坐标级输入 + 截图 + OCR/YOLO 感知 + 字库找字）与 `desktop_automation`（UIA/AX 语义自动化 + 风险门 + 决策提供者）；向下把 Win32 / CoreGraphics / X11 / Apple Accessibility 全部封装在平台适配器内。
+> 定位：ClawsNext 的「眼睛与手」——Rust 原生桌面感知/操作层。向上经两条互补通道供给 Agent 工具层：`DesktopClient`（坐标级输入 + 截图 + OCR/YOLO 感知 + 字库找字）与 `desktop_automation`（UIA/AX 语义自动化 + 风险门 + 决策提供者）；向下把 Win32 / CoreGraphics / X11 / Apple Accessibility 全部封装在平台适配器内。
 > 规模：29 文件约 18000 行。
 
 ## 结构

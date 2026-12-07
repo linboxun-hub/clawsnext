@@ -83,7 +83,7 @@
 - 场景：B 端后台，数据量 10 万行+
 - 要求：首屏 < 100ms，滚动 60fps，内存不泄露
 - 环境：React 18 + TS，可用 react-window
-- 部署：内部组件库 @nuphus/ui，被 20+ 页面引用
+- 部署：内部组件库 @clawsnext/ui，被 20+ 页面引用
 
 ## 质量基线
 - 正确性：排序稳定、选择跨页保持、键盘可访问
@@ -289,7 +289,7 @@ OWASP Top 10：注入、认证失效、敏感数据泄露、XXE、访问控制�
 ### 崩溃根因分析
 
 ## 症状
-nuphus 在 Windows 处理大文件（>500MB）时随机崩溃，无日志，仅事件查看器 0xc0000005 访问冲突。
+ClawsNext 在 Windows 处理大文件（>500MB）时随机崩溃，无日志，仅事件查看器 0xc0000005 访问冲突。
 
 ## 上下文
 - 环境：Windows 10 22H2，32GB RAM，NVMe SSD
@@ -430,7 +430,7 @@ Rust 异步运行时：tokio vs async-std vs smol。用于桌面应用 I/O 密�
 1. cargo clean
 2. cargo build --release（预计 3min）
 3. cargo test --release
-4. 确认 target/release/nuphus.exe 存在 > 5MB
+4. 确认 target/release/clawsnext.exe 存在 > 5MB
 
 ## 上下文
 - 工作目录：项目根目录

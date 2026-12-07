@@ -32,13 +32,13 @@ impl ResponsesTransport {
         Self { config }
     }
 
-    /// Build the Responses API request body from a Nuphus `MessageRequest`
+    /// Build the Responses API request body from a ClawsNext `MessageRequest`
     /// (which carries Chat-Completions-style message roles + system fields).
     ///
     /// 差异（与 chat 的收敛点，设计 §4.4）：
     /// - `messages` → `input`（Responses items 序列；文本消息 + function_call /
     ///   function_call_output 工具项）
-    /// - `tools`：Nuphus 存 {type, function:{...}}，Responses 需要扁平
+    /// - `tools`：ClawsNext 存 {type, function:{...}}，Responses 需要扁平
     ///   {type:"function", name, description, parameters}（官方 Responses tools 形态，
     ///   SDK 生成源码见 mod.rs 锚点注释）
     /// - reasoning：Responses 用 `reasoning: {effort}`（与 anthropic 同款 gate：
@@ -52,7 +52,7 @@ impl ResponsesTransport {
         let mut body = serde_json::json!({
             "model": model,
             "input": Self::build_input(request),
-            // Nuphus 所有下游均以流式消费；非流式 JSON 响应不在此引擎路径（P2 无接线）。
+            // ClawsNext 所有下游均以流式消费；非流式 JSON 响应不在此引擎路径（P2 无接线）。
             "stream": true,
         });
         if let Some(temperature) = request.temperature {
@@ -141,7 +141,7 @@ impl ResponsesTransport {
         Ok(events)
     }
 
-    /// Nuphus ToolDefinition → Responses function tool。
+    /// ClawsNext ToolDefinition → Responses function tool。
     fn convert_tool_def(tool: &ToolDefinition) -> Value {
         let mut t = serde_json::json!({
             "type": "function",
@@ -554,7 +554,7 @@ mod tests {
         assert_eq!(input[3]["output"], "晴 26°C");
     }
 
-    /// 无合并 system 时按 Nuphus 顺序发 system + system_messages。
+    /// 无合并 system 时按 ClawsNext 顺序发 system + system_messages。
     #[test]
     fn build_input_falls_back_to_separate_system_messages() {
         let transport = ResponsesTransport::new(config());
@@ -570,7 +570,7 @@ mod tests {
         }
     }
 
-    /// Nuphus ToolDefinition（{type,function}）→ Responses 扁平 function tool。
+    /// ClawsNext ToolDefinition（{type,function}）→ Responses 扁平 function tool。
     #[test]
     fn build_tools_converts_to_responses_format() {
         let transport = ResponsesTransport::new(config());

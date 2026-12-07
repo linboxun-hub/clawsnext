@@ -21,13 +21,13 @@ import type { RailTranslate } from './slotDefs'
 /** 两字母状态码 → 人能读懂的一个字。未登记的码原样显示，不猜 */
 function statusLabel(code: string): string {
   const map: Record<string, string> = {
-    'M': '改',
-    'A': '增',
-    'D': '删',
-    'R': '改名',
-    'C': '复制',
-    'U': '冲突',
-    'T': '类型变',
+    M: '改',
+    A: '增',
+    D: '删',
+    R: '改名',
+    C: '复制',
+    U: '冲突',
+    T: '类型变',
     '?': '新',
   }
   // 取第一个非空格字母（XY 里 X=暂存态、Y=工作区态）
@@ -94,7 +94,10 @@ export function RailChangesPanel({ t }: { t: RailTranslate }) {
         const d = await railGitDiff(f.path, f.staged)
         setDiff(d ? { text: d.text, binary: d.binary } : { text: '', binary: false })
       } catch (e) {
-        setDiff({ text: `${t('rail.gitDiffFailed')}: ${e instanceof Error ? e.message : String(e)}`, binary: false })
+        setDiff({
+          text: `${t('rail.gitDiffFailed')}: ${e instanceof Error ? e.message : String(e)}`,
+          binary: false,
+        })
       } finally {
         setDiffLoading(false)
       }
@@ -129,7 +132,12 @@ export function RailChangesPanel({ t }: { t: RailTranslate }) {
           placeholder={t('rail.gitFilter')}
           aria-label={t('rail.gitFilter')}
         />
-        <button type="button" className="rail-git-refresh" onClick={() => void refresh()} title={t('common.refresh')}>
+        <button
+          type="button"
+          className="rail-git-refresh"
+          onClick={() => void refresh()}
+          title={t('common.refresh')}
+        >
           ⟳
         </button>
       </div>
@@ -180,13 +188,9 @@ export function RailChangesPanel({ t }: { t: RailTranslate }) {
 
       {status && status.files.length > 0 && (
         <div className="rail-git-foot">
-          <span>
-            {t('rail.gitFileCount').replace('{n}', String(status.files.length))}
-          </span>
+          <span>{t('rail.gitFileCount').replace('{n}', String(status.files.length))}</span>
           {status.untracked > 0 && (
-            <span>
-              {t('rail.gitUntracked').replace('{n}', String(status.untracked))}
-            </span>
+            <span>{t('rail.gitUntracked').replace('{n}', String(status.untracked))}</span>
           )}
           <span className="rail-git-tip">{t('rail.gitChangesTip')}</span>
         </div>

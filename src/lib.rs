@@ -1,4 +1,4 @@
-//! Nuphus - 协同共生桌面助手
+//! ClawsNext - 协同共生桌面助手
 //!
 //! 核心架构：Agent + Memory(进化支点) + Tools(可插拔)
 //!

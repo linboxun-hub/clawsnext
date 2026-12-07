@@ -10,7 +10,7 @@ import { ThinkingOrb } from './ThinkingOrb'
  * 全部落在消息流里，裸文字、无边框无底色块，只有末尾一个 ›。
  *
  * 视觉规格来源：StatG 的 design_preview/index_animated.html（.ix-* / .think-* / .tt-*），
- * 类名换成 ps-* 前缀以免与 Nuphus 自身样式相撞，令牌直接用 Nuphus 的语义层
+ * 类名换成 ps-* 前缀以免与 ClawsNext 自身样式相撞，令牌直接用 ClawsNext 的语义层
  * （--fg-1..4 / --accent / --line-1），因此三套主题自动跟随。
  */
 
@@ -19,34 +19,85 @@ import { ThinkingOrb } from './ThinkingOrb'
 // Write / Edit …，见 src/tools/definitions/file.rs），其余是 snake_case
 // （system_shell / web_search / desktop_click …）。两套都收，否则分类全落 other。
 const READ_TOOLS = new Set([
-  'read_file', 'list_dir', 'file_info', 'diff_file', 'glob', 'grep', 'files_info',
-  'Read', 'ListDir', 'FilesInfo', 'Diff', 'Glob', 'Grep',
+  'read_file',
+  'list_dir',
+  'file_info',
+  'diff_file',
+  'glob',
+  'grep',
+  'files_info',
+  'Read',
+  'ListDir',
+  'FilesInfo',
+  'Diff',
+  'Glob',
+  'Grep',
 ])
 const CREATE_TOOLS = new Set([
-  'write_file', 'create_dir', 'copy', 'rename', 'delete', 'remove_dir',
-  'Write', 'CreateDir', 'Copy', 'Rename', 'Delete', 'RemoveDir',
+  'write_file',
+  'create_dir',
+  'copy',
+  'rename',
+  'delete',
+  'remove_dir',
+  'Write',
+  'CreateDir',
+  'Copy',
+  'Rename',
+  'Delete',
+  'RemoveDir',
 ])
 const EDIT_TOOLS = new Set(['edit_file', 'append_file', 'Edit', 'Append'])
 const CMD_TOOLS = new Set(['system_shell', 'run_command', 'system_info', 'system_sleep'])
 const WEB_TOOLS = new Set([
-  'web_search', 'fetch_url', 'http_request', 'web_extract', 'browser_read', 'browser_navigate',
+  'web_search',
+  'fetch_url',
+  'http_request',
+  'web_extract',
+  'browser_read',
+  'browser_navigate',
 ])
 const SCREEN_TOOLS = new Set(['screenshot', 'read_screen', 'desktop_vision'])
 const DESKTOP_TOOLS = new Set([
-  'desktop_click', 'desktop_type', 'desktop_key', 'desktop_hotkey', 'desktop_scroll',
-  'desktop_mouse_drag', 'desktop_window_split', 'desktop_input', 'desktop_mouse',
-  'desktop_find_text', 'desktop_find_color', 'desktop_find_image',
+  'desktop_click',
+  'desktop_type',
+  'desktop_key',
+  'desktop_hotkey',
+  'desktop_scroll',
+  'desktop_mouse_drag',
+  'desktop_window_split',
+  'desktop_input',
+  'desktop_mouse',
+  'desktop_find_text',
+  'desktop_find_color',
+  'desktop_find_image',
 ])
 const MEM_TOOLS = new Set([
-  'memory_recent', 'memory_search', 'memory_session_context', 'memory_stats',
-  'recall_memory', 'save_memory', 'leader_memory_update', 'workflow_memory_update',
+  'memory_recent',
+  'memory_search',
+  'memory_session_context',
+  'memory_stats',
+  'recall_memory',
+  'save_memory',
+  'leader_memory_update',
+  'workflow_memory_update',
 ])
 const APP_TOOLS = new Set(['open_app'])
 const KILL_TOOLS = new Set(['process_kill'])
 
 type Bucket =
-  | 'create' | 'edit' | 'cmd' | 'read' | 'search' | 'web'
-  | 'screen' | 'desktop' | 'app' | 'kill' | 'mem' | 'other'
+  | 'create'
+  | 'edit'
+  | 'cmd'
+  | 'read'
+  | 'search'
+  | 'web'
+  | 'screen'
+  | 'desktop'
+  | 'app'
+  | 'kill'
+  | 'mem'
+  | 'other'
 
 function bucketOf(name: string): Bucket {
   if (CREATE_TOOLS.has(name)) return 'create'
@@ -66,8 +117,18 @@ function bucketOf(name: string): Bucket {
 /** 英文动词摘要（Claude Code 风格）：Read N files / Ran N commands / … */
 function summarize(calls: TimelineEntry[]): string {
   const b: Record<Bucket, number> = {
-    create: 0, edit: 0, cmd: 0, read: 0, search: 0, web: 0,
-    screen: 0, desktop: 0, app: 0, kill: 0, mem: 0, other: 0,
+    create: 0,
+    edit: 0,
+    cmd: 0,
+    read: 0,
+    search: 0,
+    web: 0,
+    screen: 0,
+    desktop: 0,
+    app: 0,
+    kill: 0,
+    mem: 0,
+    other: 0,
   }
   let failed = 0
   for (const c of calls) {
@@ -128,14 +189,25 @@ function buildStages(timeline: TimelineEntry[]): { stages: Stage[]; orphan: stri
 }
 
 // ── 参数摘要：优先路径/URL，其次命令/查询 ─────────────────────────────────
-const PATH_KEYS = ['path', 'file_path', 'original_path', 'image_path', 'url', 'source', 'destination', 'dir', 'folder']
+const PATH_KEYS = [
+  'path',
+  'file_path',
+  'original_path',
+  'image_path',
+  'url',
+  'source',
+  'destination',
+  'dir',
+  'folder',
+]
 const TEXT_KEYS = ['command', 'query', 'title', 'id', 'keywords', 'prompt']
 
 function looksPathLike(v: string): boolean {
   if (v.length < 2 || v.length > 260 || v.includes('\n')) return false
   if (/^[a-zA-Z]:[\\/]/.test(v)) return true
   if (/^https?:\/\//i.test(v)) return true
-  if (v.startsWith('/') || v.startsWith('~') || v.startsWith('./') || v.startsWith('../')) return true
+  if (v.startsWith('/') || v.startsWith('~') || v.startsWith('./') || v.startsWith('../'))
+    return true
   return v.includes('/') || v.includes('\\')
 }
 
@@ -156,7 +228,9 @@ function callTarget(call: TimelineEntry): string {
 
 /** 推理文本：折叠头显示第一句（模型自己的概括），完整文字留在折叠区。 */
 function firstSentence(s: string): string {
-  const t = String(s || '').replace(/\s+/g, ' ').trim()
+  const t = String(s || '')
+    .replace(/\s+/g, ' ')
+    .trim()
   const m = t.match(/^.*?[.!?。！？](?=\s|$)/)
   return (m ? m[0] : t).trim()
 }
@@ -249,9 +323,7 @@ export function ProcessStream({
       {isThinking && (
         <div className="ps-status">
           <ThinkingOrb size={20} />
-          <span className="ps-status-time">
-            {((elapsedMs ?? 0) / 1000).toFixed(1)}s
-          </span>
+          <span className="ps-status-time">{((elapsedMs ?? 0) / 1000).toFixed(1)}s</span>
           <span className="ps-status-sep">·</span>
           <span className="ps-status-label">{t('thinking.running')}</span>
         </div>

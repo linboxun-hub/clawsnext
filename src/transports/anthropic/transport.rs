@@ -48,7 +48,7 @@ impl AnthropicTransport {
         Self { config }
     }
 
-    /// Build the Anthropic Messages API request body from a Nuphus
+    /// Build the Anthropic Messages API request body from a ClawsNext
     /// `MessageRequest` (which uses Chat-Completions-style message roles).
     fn build_request_body(&self, request: &MessageRequest) -> serde_json::Value {
         // max_tokens 解析链（A2，8192 兜底已删）：

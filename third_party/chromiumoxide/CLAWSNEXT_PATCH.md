@@ -1,4 +1,4 @@
-# Nuphus Chromiumoxide Patch
+# ClawsNext Chromiumoxide Patch
 
 This directory contains a repository-local patch of `chromiumoxide` 0.9.1.
 The upstream source is distributed under `MIT OR Apache-2.0`; both upstream
@@ -9,12 +9,12 @@ license files are retained beside this document.
 Chromiumoxide normally sends `Runtime.enable` for every attached page and
 keeps the Runtime domain enabled. Chromium serializes console arguments while
 that domain is active, which lets a page observe CDP through an
-`Error.prepareStackTrace` hook. Nuphus drives a user-visible browser, so the
+`Error.prepareStackTrace` hook. ClawsNext drives a user-visible browser, so the
 connection uses an opt-in on-demand execution-context mode instead.
 
 The default remains `RuntimeExecutionMode::Persistent`, preserving the
 published crate's behavior for every caller that does not explicitly opt in.
-Nuphus selects `RuntimeExecutionMode::OnDemand` for managed headed, managed
+ClawsNext selects `RuntimeExecutionMode::OnDemand` for managed headed, managed
 headless, same-profile reconnect, and external CDP attachment paths.
 
 ## Local changes

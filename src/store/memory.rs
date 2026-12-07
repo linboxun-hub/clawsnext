@@ -1,6 +1,6 @@
 //! 记忆条目 SQLite 存储（FTS5 全文检索）
 //!
-//! Nuphus 唯一记忆存储层。所有读写操作均经过此模块。
+//! ClawsNext 唯一记忆存储层。所有读写操作均经过此模块。
 
 use crate::memory::entry::{AgentType, MemoryEntry, MemoryKind};
 use crate::segmenter::segment_for_fts;

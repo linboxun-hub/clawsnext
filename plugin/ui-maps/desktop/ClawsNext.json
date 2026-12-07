@@ -1,5 +1,5 @@
 {
-  "app_name": "Nuphus",
+  "app_name": "ClawsNext",
   "app_category": "desktop",
   "updated_at": "2026-10-24T01:21:00.419570800+00:00",
   "screens": {
@@ -75,9 +75,9 @@
         "system_sleep",
         "desktop_mouse"
       ],
-      "summary": "Nuphus 面板巡览使用 for_each 循环模式，替代 N 个独立 seq。关键设计：(1) 初始化阶段一个 Python 脚本预计算全部面板的屏幕绝对坐标；(2) 循环内只用 params 管道 {{p | get \"field\"}}，不用 code 字段（resolve_vars_str 不支持下钻）；(3) 滚动步骤始终执行，非滚动面板 scroll=0 无害——避免循环内条件分支（eval_condition 的 var 只支持顶层变量查找）。可跨应用：任何需要遍历 UI 面板序列的桌面应用都适用此模式。",
+      "summary": "ClawsNext 面板巡览使用 for_each 循环模式，替代 N 个独立 seq。关键设计：(1) 初始化阶段一个 Python 脚本预计算全部面板的屏幕绝对坐标；(2) 循环内只用 params 管道 {{p | get \"field\"}}，不用 code 字段（resolve_vars_str 不支持下钻）；(3) 滚动步骤始终执行，非滚动面板 scroll=0 无害——避免循环内条件分支（eval_condition 的 var 只支持顶层变量查找）。可跨应用：任何需要遍历 UI 面板序列的桌面应用都适用此模式。",
       "screen_ref": "settings-panel",
-      "workflow_id": "nuphus-tour-v3"
+      "workflow_id": "clawsnext-tour-v3"
     },
     {
       "id": "panel-tour-search",
@@ -102,7 +102,7 @@
       ],
       "summary": "入口唯一化：Ctrl+K 任何模式都开命令面板（Workflow 模式曾抢占为工作流列表，已拆成 Ctrl+F）。每格：激活窗口 → Ctrl+K → 输入搜索词+Enter → 停 0.8s → 关闭。关闭三类：CompactModal 弹窗点遮罩左下角 (win.x+60, win.y+height-30)；整页宿主（模型）点页面左上角 × (win.x+35, win.y+31)；非模态浮窗（外观）只能 Esc（点右侧栏图标只会重开）。脚本输出必须是纯 ASCII JSON（json.dumps 默认 ensure_ascii，搜索词写 \\uXXXX），否则 Windows stdout 编码会把中文变成 ??? 并原样输入搜索框。搜索词要避开同名/同描述条目（工作流列表用「自动化工作流」）。",
       "screen_ref": "settings-center",
-      "workflow_id": "nuphus-tour-v4"
+      "workflow_id": "clawsnext-tour-v4"
     }
   ]
 }

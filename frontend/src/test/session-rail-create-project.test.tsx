@@ -145,10 +145,12 @@ describe('会话工作台：创建项目弹窗（📁+ → 名称 + 源文件夹
       calls.push('set_project_bookmarks')
       return bookmarks
     })
-    setProjectFolderArchived.mockReset().mockImplementation(async (path: string, archived: boolean) => {
-      calls.push(`set_project_folder_archived:${path}:${archived}`)
-      return []
-    })
+    setProjectFolderArchived
+      .mockReset()
+      .mockImplementation(async (path: string, archived: boolean) => {
+        calls.push(`set_project_folder_archived:${path}:${archived}`)
+        return []
+      })
     setSessionSortPrefs.mockReset().mockImplementation(async (g: string, s: string) => ({
       group_order: g,
       sort_key: s,

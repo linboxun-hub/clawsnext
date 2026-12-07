@@ -96,7 +96,7 @@ const QUICK_ACTIONS: readonly QuickAction[] = [
  *
  * 搜索是**纯前端过滤**（按标题 / 说明子串，大小写不敏感），不查后端。
  * 过滤状态由本组件自持；面板定义本身仍是幂等的纯函数（每次渲染返回同一组件）。
- */export function RailHomePanel({ t }: { t: RailTranslate }) {
+ */ export function RailHomePanel({ t }: { t: RailTranslate }) {
   const [query, setQuery] = useState('')
 
   const actions = QUICK_ACTIONS.map(a => ({
@@ -106,9 +106,7 @@ const QUICK_ACTIONS: readonly QuickAction[] = [
   }))
   const q = query.trim().toLowerCase()
   const filtered = q
-    ? actions.filter(
-        a => a.title.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q),
-      )
+    ? actions.filter(a => a.title.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q))
     : actions
 
   return (
@@ -177,13 +175,7 @@ export function fmtTokens(n?: number | null): string {
  * 会话树：与旧 `.chat-right` 第一段**同源同构** —— 取 timeline 末尾 16 条，
  * 每条一个节点（tool_call 圆点提亮），空时一行弱提示。
  */
-export function RailTreePanel({
-  timeline,
-  t,
-}: {
-  timeline?: TimelineEntry[]
-  t: RailTranslate
-}) {
+export function RailTreePanel({ timeline, t }: { timeline?: TimelineEntry[]; t: RailTranslate }) {
   const entries = (timeline || []).slice(-16)
   return (
     <div className="cr-pane">
@@ -253,9 +245,7 @@ export function buildDataRailPanelDefs(
       label: t('rail.tree'),
       icon: <RailIconTree size={14} />,
       order: 2,
-      render: (_ctx: RailPanelContext): ReactNode => (
-        <RailTreePanel timeline={timeline} t={t} />
-      ),
+      render: (_ctx: RailPanelContext): ReactNode => <RailTreePanel timeline={timeline} t={t} />,
     },
     {
       id: 'tokens',
@@ -285,7 +275,13 @@ interface RailSlotSpec {
 
 /** 顺序即 tab 栏从左到右的顺序（home 之后、tree / tokens 之后） */
 const SLOT_SPECS: readonly RailSlotSpec[] = [
-  { id: 'files', labelKey: 'rail.files', hintKey: 'rail.hintFiles', order: 10, Icon: RailIconFiles },
+  {
+    id: 'files',
+    labelKey: 'rail.files',
+    hintKey: 'rail.hintFiles',
+    order: 10,
+    Icon: RailIconFiles,
+  },
   {
     id: 'changes',
     labelKey: 'rail.changes',
@@ -314,7 +310,13 @@ const SLOT_SPECS: readonly RailSlotSpec[] = [
     order: 14,
     Icon: RailIconBrowser,
   },
-  { id: 'tools', labelKey: 'rail.tools', hintKey: 'rail.hintTools', order: 15, Icon: RailIconTools },
+  {
+    id: 'tools',
+    labelKey: 'rail.tools',
+    hintKey: 'rail.hintTools',
+    order: 15,
+    Icon: RailIconTools,
+  },
   {
     id: 'stata',
     labelKey: 'rail.stata',
@@ -377,7 +379,11 @@ export function buildRailPanelDefs(t: RailTranslate): RailPanelDef[] {
         Real ? (
           <Real t={t} />
         ) : (
-          <RailPanelEmpty title={t(spec.labelKey)} hint={t(spec.hintKey)} icon={<Icon size={20} />} />
+          <RailPanelEmpty
+            title={t(spec.labelKey)}
+            hint={t(spec.hintKey)}
+            icon={<Icon size={20} />}
+          />
         ),
     }
   })

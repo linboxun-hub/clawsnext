@@ -71,7 +71,11 @@ describe('InputBarModeSwitcher', () => {
 
   it('切换失败时上报错误', async () => {
     const error = new Error('任务执行中，暂不可切换模式')
-    const props = renderSwitcher({ onSetMode: vi.fn(async () => { throw error }) })
+    const props = renderSwitcher({
+      onSetMode: vi.fn(async () => {
+        throw error
+      }),
+    })
     fireEvent.click(screen.getByRole('button', { name: '切换模式' }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Leader/ }))
     await waitFor(() => expect(props.onError).toHaveBeenCalledWith(error))

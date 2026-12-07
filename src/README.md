@@ -1,9 +1,9 @@
-# Nuphus 核心库（`nuphus` crate）
+# ClawsNext 核心库（`nuphus` crate）
 
 > **路径**: `src/` | **入口**: `lib.rs` | **Crate**: `nuphus`  
 > **模块数**: 32 | **版本**: 0.1.0
 
-Nuphus 是统一 Runtime + ReactAgent 架构的桌面 Agent 引擎，包含运行时、Agent、记忆、工具、安全、多 Provider 传输等完整能力。
+ClawsNext 是统一 Runtime + ReactAgent 架构的桌面 Agent 引擎，包含运行时、Agent、记忆、工具、安全、多 Provider 传输等完整能力。
 
 ## 模块总览（32 子模块）
 

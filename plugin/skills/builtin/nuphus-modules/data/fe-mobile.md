@@ -1,6 +1,6 @@
 # 前端 · 移动端 Web 应用（frontend/src/mobile/）
 
-> 定位：Nuphus 桌面 Agent 的「手机共生端」——一个零依赖、可在 iOS/Android/微信 WebView 里跑的 PWA，通过 `mobile_server` 的 REST + WS 与桌面端共享同一条对话与同一个执行态。**纯客户端：没有任何业务权威**，执行态、会话存储、提炼锁、切换守卫全在后端。
+> 定位：ClawsNext 桌面 Agent 的「手机共生端」——一个零依赖、可在 iOS/Android/微信 WebView 里跑的 PWA，通过 `mobile_server` 的 REST + WS 与桌面端共享同一条对话与同一个执行态。**纯客户端：没有任何业务权威**，执行态、会话存储、提炼锁、切换守卫全在后端。
 > 规模：32 文件（28 源码 + 4 测试）约 1.4 万行（其中 mobile.css 4911 行）。
 
 ## 结构

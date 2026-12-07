@@ -72,7 +72,10 @@ describe('TermGrid 滚动', () => {
     g.write('one\ntwo\nthree')
     expect(screen(g)).toEqual(['two', 'three'])
     expect(g.scrollback.length).toBe(1)
-    const first = g.scrollback[0].map(c => c.ch).join('').trimEnd()
+    const first = g.scrollback[0]
+      .map(c => c.ch)
+      .join('')
+      .trimEnd()
     expect(first).toBe('one')
   })
 
@@ -80,7 +83,10 @@ describe('TermGrid 滚动', () => {
     const g = new TermGrid(1, 20)
     for (let i = 0; i < 2100; i++) g.write(`L${i}\n`)
     expect(g.scrollback.length).toBe(2000)
-    const oldest = g.scrollback[0].map(c => c.ch).join('').trimEnd()
+    const oldest = g.scrollback[0]
+      .map(c => c.ch)
+      .join('')
+      .trimEnd()
     expect(oldest).toBe('L100') // '应保留最新 2000 行'
   })
 
@@ -113,7 +119,12 @@ describe('TermGrid SGR 配色', () => {
   it('1/2/4/7 与各自的复位码', () => {
     const g = new TermGrid(2, 10)
     g.write('\x1b[1;2;4;7mA\x1b[22mB\x1b[24mC\x1b[27mD')
-    expect(g.cells[0].style).toMatchObject({ bold: true, dim: true, underline: true, inverse: true })
+    expect(g.cells[0].style).toMatchObject({
+      bold: true,
+      dim: true,
+      underline: true,
+      inverse: true,
+    })
     expect(g.cells[1].style.bold).toBe(false)
     expect(g.cells[1].style.dim).toBe(false)
     expect(g.cells[2].style.underline).toBe(false)

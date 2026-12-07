@@ -20,7 +20,7 @@
 
 - **本地路径（默认）**：cpal 采集（Windows 上即 WASAPI）→ 单声道下混 → 线性重采样到 16kHz → silero VAD 端点切分（带 300ms 预滚回看）→ sherpa-onnx 离线识别（sense-voice，language=zh，greedy_search）→ 封闭技术词典模糊纠错 → 逐段 `stt:final` + 进行中 `stt:partial`。
 - **云端路径（cloud-first，2026-07-27 产品决策）**：当 `capabilities.stt` 在模型注册表中能解析出 provider+model 时，录音进入同一内存缓冲，停止时上传一个 wav，文本作为单条 `stt:final` 返回——无 VAD 分段、无 partial。
-- **模型分发**：`stt_download_model` 后台线程把 model.int8.onnx / tokens.txt / silero_vad.onnx 下载进 `%APPDATA%\Nuphus\models\stt`，事件驱动进度。
+- **模型分发**：`stt_download_model` 后台线程把 model.int8.onnx / tokens.txt / silero_vad.onnx 下载进 `%APPDATA%\ClawsNext\models\stt`，事件驱动进度。
 
 ## 规则与坑
 

@@ -8,14 +8,16 @@
 # 首次通过应用保存后会自动转为密文。旧明文配置读取时原样兼容。
 #
 # 配置文件搜索优先级（src/config/mod.rs::load_registry）：
-#   1. <exe_dir>/config.toml
-#   2. <exe_dir>/nuphus.toml
-#   3. ./config.toml
-#   4. ./nuphus.toml
-#   5. ~/.config/nuphus/config.toml
-#   6. ~/.nuphus/config.toml
-#   7. <AppData>/nuphus/providers.toml (Windows 桌面版规范配置，桌面端锚定；config.toml 为其别名)
-#   8. 环境变量回退（DEEPSEEK_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY / ...）
+#   桌面端由规范路径覆盖：<AppData>/clawsnext/providers.toml
+#     （Windows 通常为 %APPDATA%\clawsnext\providers.toml）
+#   CLI / 源码运行回退：
+#     1. <exe_dir>/config.toml
+#     2. ./config.toml
+#     3. ~/.config/nuphus/config.toml（旧版兼容）
+#     4. ~/.nuphus/config.toml（旧版兼容）
+#     5. <AppData>/clawsnext/providers.toml
+#     6. 环境变量回退（DEEPSEEK_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY / ...）
+#   旧名 nuphus.toml 仍可在可执行文件目录与当前目录读取，仅用于兼容旧配置。
 
 # ──────────────────────────────────────────────────────────────────────
 # 默认模型

@@ -60,13 +60,13 @@
 }
 
 [data-theme='dark'] {
-  --aui-background: #0f0f0f;      /* 主区底 */
+  --aui-background: #0f0f0f; /* 主区底 */
   --aui-foreground: #f0f0f0;
 
-  --aui-sidebar: #181818;          /* 侧栏底：比主区亮一级 */
+  --aui-sidebar: #181818; /* 侧栏底：比主区亮一级 */
   --aui-sidebar-foreground: #f0f0f0;
 
-  --aui-card: #161616;              /* 输入卡底 */
+  --aui-card: #161616; /* 输入卡底 */
   --aui-card-foreground: #f0f0f0;
 
   --aui-popover: #181818;

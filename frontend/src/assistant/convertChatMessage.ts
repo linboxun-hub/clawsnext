@@ -15,8 +15,7 @@ import type { ThreadMessageLike } from '@assistant-ui/react'
 import type { ChatMessage, SecurityCheck, TimelineEntry } from '../core/types'
 
 export function convertChatMessage(m: ChatMessage): ThreadMessageLike {
-  const role =
-    m.role === 'user' ? 'user' : m.role === 'system' ? 'system' : 'assistant'
+  const role = m.role === 'user' ? 'user' : m.role === 'system' ? 'system' : 'assistant'
 
   return {
     id: m.id,
@@ -122,8 +121,7 @@ export interface TurnToolPart {
 }
 
 export type TurnSegment =
-  | { kind: 'text'; id: string; text: string }
-  | { kind: 'tools'; id: string; parts: TurnToolPart[] }
+  { kind: 'text'; id: string; text: string } | { kind: 'tools'; id: string; parts: TurnToolPart[] }
 
 function entryToToolPart(e: TimelineEntry): TurnToolPart {
   const args =

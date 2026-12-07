@@ -39,7 +39,8 @@ interface ClawsNextAvatarProps {
 }
 
 /** 狐首剪影轮廓（与应用图标同形）：实心头，眼睛靠 <mask> 镂空。 */
-const FOX_HEAD = 'M128 32 L157.9 86.4 L214.4 66.1 L191 131.2 L220.8 195.2 L156.8 178.1 L128 227.2 L99.2 178.1 L35.2 195.2 L65.1 131.2 L41.6 66.1 L98.1 86.4 Z'
+const FOX_HEAD =
+  'M128 32 L157.9 86.4 L214.4 66.1 L191 131.2 L220.8 195.2 L156.8 178.1 L128 227.2 L99.2 178.1 L35.2 195.2 L65.1 131.2 L41.6 66.1 L98.1 86.4 Z'
 
 /** 眼窝基准位（256 用户单位，狐眼所在处） */
 const EYE_X = [108, 148]
@@ -65,7 +66,12 @@ const STATE_EYE: Record<ClawsNextAvatarState, keyof typeof EYES> = {
   sleep: 'closed',
 }
 
-export function ClawsNextAvatar({ state = 'idle', size = 40, className, gaze }: ClawsNextAvatarProps) {
+export function ClawsNextAvatar({
+  state = 'idle',
+  size = 40,
+  className,
+  gaze,
+}: ClawsNextAvatarProps) {
   const { theme } = useTheme()
   // 描边色随主题明暗走：dark 近白 / light 深蓝墨 / fresh 黑。
   // fresh 不可复用 light 的 #1a1a2e：晨雾青白底上深蓝墨发灰、压不住 logo

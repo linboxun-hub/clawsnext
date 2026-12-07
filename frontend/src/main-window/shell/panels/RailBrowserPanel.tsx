@@ -156,14 +156,16 @@ export function RailBrowserPanel({ t }: { t: RailTranslate }) {
           referrerPolicy="no-referrer"
           onLoad={onLoad}
         />
-        {status === 'loading' && (
-          <div className="rail-browser-mask">{t('common.loading')}</div>
-        )}
+        {status === 'loading' && <div className="rail-browser-mask">{t('common.loading')}</div>}
         {status === 'blocked' && (
           <div className="rail-browser-mask is-blocked">
             <div className="rail-browser-blocked-title">{t('rail.browserBlocked')}</div>
             <div className="rail-browser-blocked-hint">{t('rail.browserBlockedHint')}</div>
-            <button type="button" className="rail-browser-btn is-primary" onClick={() => void openInAgentBrowser()}>
+            <button
+              type="button"
+              className="rail-browser-btn is-primary"
+              onClick={() => void openInAgentBrowser()}
+            >
               {t('rail.browserOpenAgent')}
             </button>
           </div>

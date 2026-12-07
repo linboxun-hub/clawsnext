@@ -3,7 +3,7 @@
 > agent 操作纪律，不是用户文档。六个字：**最小 · 科学 · 时效**。
 > 验证是时间成本，不是流程。禁止为表演严谨而重复验证、堆数量、做无意义验证。
 > 未经明确指令，禁止构建 debug / release **版本产物**、跑全量测试；验证性的 `check` / `test` 不算产物流。
-> Nuphus 自身仓库的 Rust 验证**一律 `--release`，且只跑受影响的单个 crate**：应用运行占着 `target/debug/`，用 debug 验证会撞 os error 32，而 release 增量比 debug 更快、占用更少（详见 §4）。注意 debug 归运行、release 归验证，两个都要用，不是二选一。
+> ClawsNext 自身仓库的 Rust 验证**一律 `--release`，且只跑受影响的单个 crate**：应用运行占着 `target/debug/`，用 debug 验证会撞 os error 32，而 release 增量比 debug 更快、占用更少（详见 §4）。注意 debug 归运行、release 归验证，两个都要用，不是二选一。
 
 ## 0. 三问门禁
 
@@ -46,11 +46,11 @@
 |---|---|
 | 用户项目 | 先探栈再选命令，**不默认 cargo**；工具缺失记「受阻」 |
 | agent 持有项目 | 只增量 `check`，禁 `build`；多处改动攒一批一次验 |
-| Nuphus 仓库 | 验证一律 `--release` **最小化增量**（单 crate；debug 归运行，见 §4） |
+| ClawsNext 仓库 | 验证一律 `--release` **最小化增量**（单 crate；debug 归运行，见 §4） |
 
 规则互不通用。
 
-## 4. Nuphus 仓库专则
+## 4. ClawsNext 仓库专则
 
 - [ ] `cargo check --release -p <crate>` / `cargo test --release -p <crate> --lib <过滤器>`
 - [ ] **分工：debug 归运行，release 归验证。** 开发时两个都要用——`cargo run` 跑应用走 debug，编译检查走 release。不要因为「省空间」去砍掉任何一侧，也不要拿 debug 去做验证。

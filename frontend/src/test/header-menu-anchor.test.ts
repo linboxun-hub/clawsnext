@@ -34,11 +34,8 @@ function menuRect(
   return { top: bottom - h, bottom, left, right }
 }
 
-const inViewport = (
-  r: ReturnType<typeof menuRect>,
-  vw: number,
-  vh: number,
-) => r.top >= 0 && r.bottom <= vh && r.left >= 0 && r.right <= vw
+const inViewport = (r: ReturnType<typeof menuRect>, vw: number, vh: number) =>
+  r.top >= 0 && r.bottom <= vh && r.left >= 0 && r.right <= vw
 
 describe('⋯ 菜单定位（menuAnchor）', () => {
   // 两个锚点都用 2026-11-26 在真实应用里 CDP 量到的数值
@@ -85,7 +82,9 @@ describe('⋯ 菜单定位（menuAnchor）', () => {
       { top: 160, bottom: 188, left: 8, right: 36 },
       { top: 90, bottom: 118, left: 8, right: 36 },
     ]) {
-      expect(inViewport(menuRect(menuAnchor(btn, tiny.w, tiny.h), tiny.w, tiny.h), tiny.w, tiny.h)).toBe(true)
+      expect(
+        inViewport(menuRect(menuAnchor(btn, tiny.w, tiny.h), tiny.w, tiny.h), tiny.w, tiny.h),
+      ).toBe(true)
     }
   })
 })

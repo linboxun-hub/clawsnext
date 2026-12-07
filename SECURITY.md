@@ -12,11 +12,11 @@ Only the latest release is actively supported with security updates.
 ## Reporting a Vulnerability
 
 We take security vulnerabilities seriously. If you discover a security issue
-in Nuphus, please report it responsibly.
+in ClawsNext, please report it responsibly.
 
 ### Report Channels
 
-- **GitHub Security Advisory**: [https://github.com/mrpulor-gh/nuphus/security/advisories/new](https://github.com/mrpulor-gh/nuphus/security/advisories/new)
+- **GitHub Security Advisory**: [https://github.com/linboxun-hub/clawsnext/security/advisories/new](https://github.com/linboxun-hub/clawsnext/security/advisories/new)
 
 ### Response Commitment
 
@@ -39,9 +39,9 @@ When reporting, please provide as much of the following as possible:
 
 The following are in scope for our security program:
 
-- The Nuphus desktop application (Tauri shell, Rust backend)
-- The Nuphus web frontend (React 18 + TypeScript)
-- CLI tooling shipped with Nuphus
+- The ClawsNext desktop application (Tauri shell, Rust backend)
+- The ClawsNext web frontend (React 18 + TypeScript)
+- CLI tooling shipped with ClawsNext
 - Plugin execution sandbox and permission model
 - The mobile companion server (`src-tauri/src/mobile_server.rs`) and its
   authentication, pairing, and network exposure surface
@@ -49,7 +49,7 @@ The following are in scope for our security program:
 
 The following are generally out of scope:
 
-- Issues in dependencies unless they directly affect Nuphus in a novel way
+- Issues in dependencies unless they directly affect ClawsNext in a novel way
 - Theoretical attacks requiring physical access to the user's machine
 - Social engineering attacks
 - Denial of service via resource exhaustion on a local machine
@@ -57,7 +57,7 @@ The following are generally out of scope:
 
 ## Threat Model
 
-This section documents the attack surface Nuphus intentionally exposes, and
+This section documents the attack surface ClawsNext intentionally exposes, and
 the controls that guard it. It is written so that a reporter can tell the
 difference between a design tradeoff and a bug.
 
@@ -161,7 +161,7 @@ We will not pursue legal action against researchers who:
 
 ## Security Best Practices for Users
 
-- Always run the latest version of Nuphus
+- Always run the latest version of ClawsNext
 - Review plugin permissions before installation
 - Keep your operating system and dependencies up to date
-- Do not run Nuphus with elevated privileges unless absolutely necessary
+- Do not run ClawsNext with elevated privileges unless absolutely necessary

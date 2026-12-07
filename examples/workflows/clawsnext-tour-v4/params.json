@@ -1,8 +1,8 @@
 {
-  "workflow_id": "nuphus-tour-v4",
+  "workflow_id": "clawsnext-tour-v4",
   "window": {
-    "process_name": "nuphus.exe",
-    "title_pattern": "Nuphus - 智慧协作伙伴",
+    "process_name": "clawsnext.exe",
+    "title_pattern": "ClawsNext - 智慧协作伙伴",
     "width": 1096,
     "height": 728,
     "note": "窗口位置/尺寸运行时由 desktop_windows_list 动态获取，此处为设计验证时的基线值（屏幕 1920x1080）"

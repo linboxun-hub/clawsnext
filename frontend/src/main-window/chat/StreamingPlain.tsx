@@ -15,11 +15,7 @@ import React from 'react'
  * 这比每 token 重解析全文更可接受——而且大多数 markdown 语法在未闭合时本来就
  * 不该被渲染（表格差一行、代码块没闭合都是常态）。
  */
-const StreamingPlain = React.memo(function StreamingPlain({
-  content,
-}: {
-  content: string
-}) {
+const StreamingPlain = React.memo(function StreamingPlain({ content }: { content: string }) {
   const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   const blocks = normalized.split(/\n{2,}/)
   return (

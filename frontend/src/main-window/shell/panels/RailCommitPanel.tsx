@@ -137,7 +137,12 @@ export function RailCommitPanel({ t }: { t: RailTranslate }) {
       <div className="rail-commit-bar">
         <RailIconCommit size={13} />
         <span className="rail-commit-branch">{status?.branch || '…'}</span>
-        <button type="button" className="rail-git-refresh" onClick={() => void refresh()} title={t('common.refresh')}>
+        <button
+          type="button"
+          className="rail-git-refresh"
+          onClick={() => void refresh()}
+          title={t('common.refresh')}
+        >
           ⟳
         </button>
       </div>

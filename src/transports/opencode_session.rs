@@ -2,10 +2,10 @@
 //!
 //! OpenCode Go 网关（opencode.ai/zen/go）要求每个对话携带稳定的
 //! `x-opencode-session` 请求头（官方文档 "Send a stable session ID in
-//! x-opencode-session"），缺失时网关返回 400 MissingSessionID。Nuphus 没有
+//! x-opencode-session"），缺失时网关返回 400 MissingSessionID。ClawsNext 没有
 //! per-conversation id 的下传链路（`MessageRequest` 无会话字段），因此采用
 //! **持久化的实例级稳定 ID**：写入 `{nuphus_data_dir()}/opencode-session.txt`，
-//! 进程内 `OnceLock` 缓存。同一 Nuphus 实例的所有对话共享该 ID，供网关
+//! 进程内 `OnceLock` 缓存。同一 ClawsNext 实例的所有对话共享该 ID，供网关
 //! 路由与 prompt 缓存优化使用。
 //!
 //! # 安全约束
@@ -15,7 +15,7 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-/// 会话 ID 文件名（位于 Nuphus 数据目录下）。
+/// 会话 ID 文件名（位于 ClawsNext 数据目录下）。
 const SESSION_ID_FILE: &str = "opencode-session.txt";
 
 static SESSION_ID: OnceLock<String> = OnceLock::new();

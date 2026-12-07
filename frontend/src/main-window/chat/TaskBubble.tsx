@@ -52,7 +52,7 @@ function stateIcon(state: TaskRunState) {
  * 数据只有一个来源：后端 `agent::task_run` 台账的本轮快照（NuphusEvent::TaskRuns）。
  * 不做 id 配对、不做事件对账、不维护状态机；新一轮开始即归零，新旧计划/派发不会混。
  *
- * Nuphus 是**串行执行**（铁律：无并行机制、禁止并行）——同一轮内一笔派发结清才开下一笔，
+ * ClawsNext 是**串行执行**（铁律：无并行机制、禁止并行）——同一轮内一笔派发结清才开下一笔，
  * 因此面板里同时 `running` 的永远只有一行；其余行是本轮已结清的历史，用来回答
  * 「这一轮已经干了什么、还剩多少笔没结」。
  *
@@ -97,7 +97,7 @@ export const TaskBubble: React.FC<TaskBubbleProps> = ({ visible, runs, onClose }
             <>
               <span className="task-track-shimmer" />
               <span className="task-track-active-name">
-                {/* Nuphus 串行执行（铁律：无并行机制）——同一轮内一笔结清才开下一笔，
+                {/* ClawsNext 串行执行（铁律：无并行机制）——同一轮内一笔结清才开下一笔，
                     所以正常情况下这里永远只有一个 running；这里不做「并行」表述 */}
                 {running.length === 1
                   ? running[0].title

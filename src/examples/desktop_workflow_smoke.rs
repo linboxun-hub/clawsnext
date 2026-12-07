@@ -11,7 +11,7 @@
 //!
 //! Workflow files, skill fixtures and memory files use an independent directory.
 //! IMPORTANT: the public core database API has no path override; WorkflowAgent may
-//! append this synthetic session to the normal Nuphus history database. This is not
+//! append this synthetic session to the normal ClawsNext history database. This is not
 //! an OS sandbox. The scope restriction is a task instruction, plus result checks.
 //! No API keys, model text, desktop content or raw tool payloads are printed.
 
@@ -316,7 +316,7 @@ async fn run(options: Options, workspace: PathBuf, registry: ModelRegistry) -> R
         None,
         model,
         "用户".into(),
-        "Nuphus".into(),
+        "ClawsNext".into(),
         ToolPermissions {
             file_access: true,
             web_search: false,
@@ -333,8 +333,8 @@ async fn run(options: Options, workspace: PathBuf, registry: ModelRegistry) -> R
 
     let filename = format!("nuphus-smoke-{}.txt", uuid::Uuid::new_v4());
     let document = workspace.join(&filename);
-    let expected = format!("Nuphus desktop workflow smoke {}", uuid::Uuid::new_v4());
-    std::fs::write(&document, "Temporary Nuphus smoke document.\n")?;
+    let expected = format!("ClawsNext desktop workflow smoke {}", uuid::Uuid::new_v4());
+    std::fs::write(&document, "Temporary ClawsNext smoke document.\n")?;
     println!("即将打开临时文档并由真实 WorkflowAgent 开发、运行工作流；请勿同时操作鼠标键盘。mode={} artifacts={}", if options.enhanced { "enhanced" } else { "normal" }, workspace.display());
     open_document(&document)?;
     let prompt = format!(

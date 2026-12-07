@@ -554,7 +554,7 @@ fn command_invokes_cargo(command: &str) -> bool {
 ///
 /// 为什么用进程名代理而不是直接问锁：cargo 的 target 锁是 fcntl 风格文件锁，
 /// 跨平台问不出持有者；而预检发生在自身 cargo 子进程 spawn **之前**，此刻
-/// 枚举到的 cargo 必然是别人的（别的 Nuphus 会话 / 用户终端 / 忘杀的后台任务）。
+/// 枚举到的 cargo 必然是别人的（别的 ClawsNext 会话 / 用户终端 / 忘杀的后台任务）。
 /// 枚举失败（tasklist/ps 异常）时放行——不因探测失败阻断命令。
 fn other_cargo_running() -> bool {
     #[cfg(target_os = "windows")]

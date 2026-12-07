@@ -1,6 +1,6 @@
 /// Shared icon single source of truth — prefer re-exporting from lucide-react.
 /// Only write a hand-rolled SVG fallback when lucide has no equivalent shape
-/// (brand / Nuphus-proprietary glyphs). Icons never own colour: stroke uses
+/// (brand / ClawsNext-proprietary glyphs). Icons never own colour: stroke uses
 /// `currentColor` and size comes from the `size` prop (or CSS) at the call site.
 
 import React from 'react'
@@ -114,7 +114,7 @@ export function ErrorXIcon({ size = 40 }: { size?: number }) {
   return <CircleX size={size} strokeWidth={1.5} />
 }
 
-/** Nuphus-proprietary workflow glyph (three nodes + connectors) — no lucide equivalent, kept hand-rolled. */
+/** ClawsNext-proprietary workflow glyph (three nodes + connectors) — no lucide equivalent, kept hand-rolled. */
 export function IconWorkflow({
   size = 14,
   style,

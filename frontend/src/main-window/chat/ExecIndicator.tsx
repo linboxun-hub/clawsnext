@@ -47,7 +47,7 @@ export type ExecIndicatorPhase = 'idle' | 'running' | 'completed'
 /**
  * 台账快照 → 指示器阶段（**唯一判断点**，组件与测试共用）。
  *
- * Nuphus 串行执行是铁律（同轮内一笔结清才开下一笔），故同时 running 的至多一笔，
+ * ClawsNext 串行执行是铁律（同轮内一笔结清才开下一笔），故同时 running 的至多一笔，
  * `some(running)` 即等价于「最新一笔在跑」——不引入「并行」表述。
  */
 export function execIndicatorPhase(runs: readonly TaskRun[]): ExecIndicatorPhase {
@@ -122,7 +122,12 @@ export function ExecIndicator({ runs, onOpenTrace }: ExecIndicatorProps) {
           <img> 无法继承 CSS color（与 mobile/components/MessageList.tsx 同做法）。
           evenodd 镂空眼睛，不依赖背景色。 */}
       <svg className="exec-indicator-logo" viewBox="0 0 256 256" fill="none" aria-hidden="true">
-        <path fillRule="evenodd" clipRule="evenodd" fill="currentColor" d="M128 32 L157.9 86.4 L214.4 66.1 L191 131.2 L220.8 195.2 L156.8 178.1 L128 227.2 L99.2 178.1 L35.2 195.2 L65.1 131.2 L41.6 66.1 L98.1 86.4 Z M117.3 123.7 L93.9 139.7 L112 160 Z M138.7 123.7 L162.1 139.7 L144 160 Z" />
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          fill="currentColor"
+          d="M128 32 L157.9 86.4 L214.4 66.1 L191 131.2 L220.8 195.2 L156.8 178.1 L128 227.2 L99.2 178.1 L35.2 195.2 L65.1 131.2 L41.6 66.1 L98.1 86.4 Z M117.3 123.7 L93.9 139.7 L112 160 Z M138.7 123.7 L162.1 139.7 L144 160 Z"
+        />
       </svg>
 
       {phase === 'completed' && (

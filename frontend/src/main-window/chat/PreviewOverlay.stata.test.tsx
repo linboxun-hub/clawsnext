@@ -35,12 +35,27 @@ describe('Stata 结果文件预览', () => {
 })
 
 describe('canPreviewFile', () => {
-  it.each(['md', 'html', 'png', 'pdf', 'docx', 'dta', 'do', 'ado', 'smcl', 'rs', 'mp4', 'mp3', 'csv', 'tsv', 'xlsx', 'pptx', 'ods'])(
-    '%s 支持 Agent 内联预览',
-    ext => {
-      expect(canPreviewFile(`C:/work/report.${ext}`)).toBe(true)
-    },
-  )
+  it.each([
+    'md',
+    'html',
+    'png',
+    'pdf',
+    'docx',
+    'dta',
+    'do',
+    'ado',
+    'smcl',
+    'rs',
+    'mp4',
+    'mp3',
+    'csv',
+    'tsv',
+    'xlsx',
+    'pptx',
+    'ods',
+  ])('%s 支持 Agent 内联预览', ext => {
+    expect(canPreviewFile(`C:/work/report.${ext}`)).toBe(true)
+  })
 
   it.each(['bin', 'exe', 'zip'])('%s 不自动走外部打开', ext => {
     expect(canPreviewFile(`C:/work/report.${ext}`)).toBe(false)

@@ -1,6 +1,6 @@
 {
-  "id": "nuphus-tour-v4",
-  "name": "nuphus-tour-v4",
+  "id": "clawsnext-tour-v4",
+  "name": "clawsnext-tour-v4",
   "status": "Ready",
   "steps": [
     {
@@ -30,7 +30,7 @@
             "do": {
               "script": {
                 "runtime": "python",
-                "code": "import json,re\nraw=r'''{{wins}}'''\nm=re.search(r'\\[.*\\]',raw,re.DOTALL)\nif not m:\n    print('[]')\n    exit(0)\nws=json.loads(m.group())\nw=next((w for w in ws if w.get('process_name')=='nuphus.exe' and 'Nuphus' in w.get('title','')),None)\nif not w:\n    print('[]')\n    exit(0)\nwx=w['x'];wy=w['y'];wh=w['height'];hwnd=w['hwnd']\nmask_x=wx+50;mask_y=wy+wh-76\nmodel_x=wx+34;model_y=wy+37\nnames=['项目配置','模型','主题与语言','权限与安全','浏览器','记忆','自动化工作流','技能','知识库','灵魂','贪吃蛇']\npanels=[]\nfor n in names:\n    panels.append({'name':n,'h':hwnd,'close_x':mask_x,'close_y':mask_y})\npanels[1]['close_x']=model_x;panels[1]['close_y']=model_y\nprint(json.dumps(panels))"
+                "code": "import json,re\nraw=r'''{{wins}}'''\nm=re.search(r'\\[.*\\]',raw,re.DOTALL)\nif not m:\n    print('[]')\n    exit(0)\nws=json.loads(m.group())\nw=next((w for w in ws if w.get('process_name')=='clawsnext.exe' and 'ClawsNext' in w.get('title','')),None)\nif not w:\n    print('[]')\n    exit(0)\nwx=w['x'];wy=w['y'];wh=w['height'];hwnd=w['hwnd']\nmask_x=wx+50;mask_y=wy+wh-76\nmodel_x=wx+34;model_y=wy+37\nnames=['项目配置','模型','主题与语言','权限与安全','浏览器','记忆','自动化工作流','技能','知识库','灵魂','贪吃蛇']\npanels=[]\nfor n in names:\n    panels.append({'name':n,'h':hwnd,'close_x':mask_x,'close_y':mask_y})\npanels[1]['close_x']=model_x;panels[1]['close_y']=model_y\nprint(json.dumps(panels))"
               }
             }
           }

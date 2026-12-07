@@ -15,14 +15,18 @@ describe('MarkdownContent 小节标题（v43 答复排版）', () => {
   })
 
   it('数字编号拆成 .n 与标题文本', () => {
-    const html = renderToString(<MarkdownContent content={'**2. 运行时和缓存也在 C 盘**\n\n正文。'} />)
+    const html = renderToString(
+      <MarkdownContent content={'**2. 运行时和缓存也在 C 盘**\n\n正文。'} />,
+    )
     expect(html).toContain('markdown-rh')
     expect(html).toMatch(/markdown-rh[^>]*><span class="n">2\.<\/span>/)
     expect(html).toContain('运行时和缓存也在 C 盘')
   })
 
   it('标题下一行紧贴正文也能渲染（无空行）', () => {
-    const html = renderToString(<MarkdownContent content={'**3. 这台机器的链路**\n服务用的是 venv。'} />)
+    const html = renderToString(
+      <MarkdownContent content={'**3. 这台机器的链路**\n服务用的是 venv。'} />,
+    )
     expect(html).toContain('markdown-rh')
     expect(html).toContain('服务用的是 venv。')
   })

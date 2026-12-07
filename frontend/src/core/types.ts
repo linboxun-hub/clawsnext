@@ -1,4 +1,4 @@
-// Nuphus Core Types — 前后端对齐
+// ClawsNext Core Types — 前后端对齐
 
 export interface ChatAgentConfig {
   id: string
@@ -709,7 +709,7 @@ export interface ToolExecuteResult {
   error: string
 }
 
-// ── Nuphus Events (serde tagged enum, 对齐后端 src/agent/events.rs) ──
+// ── ClawsNext Events (serde tagged enum, 对齐后端 src/agent/events.rs) ──
 
 export type NuphusEvent =
   | {

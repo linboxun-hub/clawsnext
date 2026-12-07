@@ -603,7 +603,7 @@ struct Relevance {
     ///    "Local Library" 教程，仅命中虚词也能混进结果。
     /// ② 改用归一化命中率（标题/摘要命中权重过半）：2 词查询好使，但
     ///    4-6 词查询命中 1 个主题词就只有 25%，数学上不可能过半 ——
-    ///    "Nuphus AI desktop assistant Tauri Rust" 会让唯一相关的
+    ///    "ClawsNext AI desktop assistant Tauri Rust" 会让唯一相关的
     ///    "example-org/agent" 以 0.25 被过滤掉。
     ///
     /// 锚点命中等价于「结果有没有谈到查询的核心主题」，
@@ -877,7 +877,7 @@ fn aggregate_web_search(query: &str, count: usize) -> AggregateOutcome {
 
     // ── 源级降级：按语义职责分流，不是统一重试 ──
     //
-    // 实测教训：查询 "Nuphus AI desktop assistant Tauri Rust" 送进 GitHub API
+    // 实测教训：查询 "ClawsNext AI desktop assistant Tauri Rust" 送进 GitHub API
     // 匹配不上（返回 0），而单词 "nuphus" 能返回 5 条 —— 源可用，是长查询
     // 匹配问题。
     //
@@ -3011,7 +3011,7 @@ mod tests {
         let hit_short = relevance_weighted(&w_short, &pool[0].0);
         let noise_short = relevance_weighted(&w_short, &pool[1].0);
         // 长查询（词多，nuphus 仍是锚点）
-        let w_long = term_idf_weights("Nuphus AI desktop assistant Tauri Rust", &pool);
+        let w_long = term_idf_weights("ClawsNext AI desktop assistant Tauri Rust", &pool);
         let hit_long = relevance_weighted(&w_long, &pool[0].0);
         let noise_long = relevance_weighted(&w_long, &pool[1].0);
 

@@ -824,16 +824,34 @@
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
-.tone-code { color: var(--accent); }
-.tone-doc { color: var(--info); }
-.tone-data { color: var(--success); }
-.tone-image { color: var(--violet); }
-.tone-config { color: var(--warning); }
-.tone-test { color: var(--error); }
-.tone-archive { color: var(--warning); }
-.tone-media { color: var(--violet); }
+.tone-code {
+  color: var(--accent);
+}
+.tone-doc {
+  color: var(--info);
+}
+.tone-data {
+  color: var(--success);
+}
+.tone-image {
+  color: var(--violet);
+}
+.tone-config {
+  color: var(--warning);
+}
+.tone-test {
+  color: var(--error);
+}
+.tone-archive {
+  color: var(--warning);
+}
+.tone-media {
+  color: var(--violet);
+}
 .tone-default,
-.tone-generic { color: var(--fg-3); }
+.tone-generic {
+  color: var(--fg-3);
+}
 .rail-file-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -1605,13 +1623,17 @@
   background: rgba(80, 160, 80, 0.1);
   border: 1px solid rgba(80, 160, 80, 0.28);
 }
-.stata-chip.ok i { background: #57b364; }
+.stata-chip.ok i {
+  background: #57b364;
+}
 .stata-chip.bad {
   color: var(--fg-3);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--line-2);
 }
-.stata-chip.bad i { background: var(--fg-4); }
+.stata-chip.bad i {
+  background: var(--fg-4);
+}
 
 /* 主按钮：accent 底 + on-accent 字（本主题 accent 是近白色，
    所以字必须是深色 --on-accent=#101013；写死 #fff 会白底白字全程隐形）。
@@ -1684,7 +1706,9 @@
   font-size: 12px;
   cursor: pointer;
 }
-.stata-tab:hover { color: var(--fg-2); }
+.stata-tab:hover {
+  color: var(--fg-2);
+}
 .stata-tab.on {
   color: var(--fg-1);
   border-bottom-color: var(--accent);
@@ -1748,7 +1772,9 @@
   cursor: pointer;
   text-align: left;
 }
-.stata-artifact:hover { background: var(--muted, rgba(255, 255, 255, 0.05)); }
+.stata-artifact:hover {
+  background: var(--muted, rgba(255, 255, 255, 0.05));
+}
 
 .stata-ext {
   flex: none;
@@ -1764,10 +1790,16 @@
   color: #7aa7e8;
 }
 .stata-ext.e-svg,
-.stata-ext.e-png { background: rgba(120, 80, 180, 0.16); color: #b092dd; }
+.stata-ext.e-png {
+  background: rgba(120, 80, 180, 0.16);
+  color: #b092dd;
+}
 .stata-ext.e-smcl,
 .stata-ext.e-log,
-.stata-ext.e-txt { background: rgba(255, 255, 255, 0.07); color: var(--fg-4); }
+.stata-ext.e-txt {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fg-4);
+}
 
 .stata-aname {
   flex: 1;

@@ -22,7 +22,9 @@ const { mockCheck, mockInstall, progressHandlers } = vi.hoisted(() => ({
   // 显式标注返回类型：默认 null 会被推断成 null，之后 mockResolvedValue(update) 报 never
   mockCheck: vi.fn(async (): Promise<MockUpdate | null> => null),
   mockInstall: vi.fn(async () => {}),
-  progressHandlers: [] as Array<(event: { payload: { downloaded: number; total: number | null } }) => void>,
+  progressHandlers: [] as Array<
+    (event: { payload: { downloaded: number; total: number | null } }) => void
+  >,
 }))
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(async (cmd: string) => {
@@ -316,7 +318,9 @@ describe('启动更新提示与手动更新共用流程', () => {
     await advance(0)
     await advance(10_000)
     expect(screen.getByText(/下载进展缓慢或停滞/)).toBeInTheDocument()
-    act(() => progressHandlers.forEach(handler => handler({ payload: { downloaded: 20, total: 100 } })))
+    act(() =>
+      progressHandlers.forEach(handler => handler({ payload: { downloaded: 20, total: 100 } })),
+    )
     expect(screen.queryByText(/下载进展缓慢或停滞/)).toBeNull()
     await act(async () => download.resolve())
   })

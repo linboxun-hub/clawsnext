@@ -244,25 +244,28 @@ export default function ExternalAgentsStatusBar({
     setConfirmDelPath(null)
   }, [])
 
-  const doDeleteDeliverable = useCallback((d: AgentDeliverable) => {
-    const agent = openAgentRef.current
-    if (!agent) return
-    deleteAgentDeliverable(agent, d.rel_path)
-      .then(() => {
-        if (openAgentRef.current === agent) {
-          // 列表即视图：本地移除条目即可，无需整表重拉
-          setDeliverables(prev => (prev ? prev.filter(x => x.path !== d.path) : prev))
-          // 正在预览的就是被删文件 → 关闭侧板预览，避免继续展示已不存在的内容
-          if (previewPath === d.path) closeRailFile()
-        }
-        setConfirmDelPath(null)
-        setDelError(null)
-      })
-      .catch(e => {
-        setConfirmDelPath(null)
-        setDelError(String(e))
-      })
-  }, [previewPath])
+  const doDeleteDeliverable = useCallback(
+    (d: AgentDeliverable) => {
+      const agent = openAgentRef.current
+      if (!agent) return
+      deleteAgentDeliverable(agent, d.rel_path)
+        .then(() => {
+          if (openAgentRef.current === agent) {
+            // 列表即视图：本地移除条目即可，无需整表重拉
+            setDeliverables(prev => (prev ? prev.filter(x => x.path !== d.path) : prev))
+            // 正在预览的就是被删文件 → 关闭侧板预览，避免继续展示已不存在的内容
+            if (previewPath === d.path) closeRailFile()
+          }
+          setConfirmDelPath(null)
+          setDelError(null)
+        })
+        .catch(e => {
+          setConfirmDelPath(null)
+          setDelError(String(e))
+        })
+    },
+    [previewPath],
+  )
 
   /** 从列表栏移除该 agent：后端写共享态（应用生命周期内保持、重启即净；被再次
    *  调用或配置中心保存时由后端撤销），前端纯发指令 + 提示，不自持状态。
@@ -370,11 +373,7 @@ export default function ExternalAgentsStatusBar({
         aria-hidden
       />
       <div
-        className={[
-          'external-agents-bar',
-          forced ? 'forced' : '',
-          shown ? 'revealed' : 'concealed',
-        ]
+        className={['external-agents-bar', forced ? 'forced' : '', shown ? 'revealed' : 'concealed']
           .filter(Boolean)
           .join(' ')}
         role="status"

@@ -1,4 +1,4 @@
-//! types.rs — Nuphus Workflow data model
+//! types.rs — ClawsNext Workflow data model
 //!
 //! Streamlined type system: removed multi-turn dialogue, multi-step state machines,
 //! self-healing, and simulation types. Adopted "single-pass planning → deterministic execution."

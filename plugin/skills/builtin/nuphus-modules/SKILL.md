@@ -142,7 +142,7 @@ IPC 层约 177 个命令（实测 268 个命令属性 / 308 注册项）；核�
 
 | 用户问 | 先读（data/ 文件） |
 |---|---|
-| Nuphus 整体架构 / 分几层 / 几个 crate | 本技能 §1（项目骨架速答） |
+| ClawsNext 整体架构 / 分几层 / 几个 crate | 本技能 §1（项目骨架速答） |
 | ReAct 主循环怎么跑 / 死循环怎么防 / 三模式 | core-runtime |
 | 提示词分几层 / L0 L1 L2 是什么 / 提炼 | core-agent |
 | 模型 Provider 怎么配 / 凭据存哪 / OAuth | core-config |

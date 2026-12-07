@@ -3,7 +3,7 @@
  *
  * 2026-09-28 大王定稿：头像与关系合成一个模块（不拆两个 Section 照搬）——
  * 本测试钉住合并后的形态与两条链路的落库语义：
- * ① 一个模块：显示开关 + 用户 / Nuphus 两行（点头像即上传 + 称呼输入）；
+ * ① 一个模块：显示开关 + 用户 / ClawsNext 两行（点头像即上传 + 称呼输入）；
  * ② 头像：点击走 pickAndImportImage 入库写 LS_*（与合并前逐行一致），
  *    清除写 removeItem，空态退回字母头像（U / A），入库失败有 alert；
  * ③ 称呼：保存写 saveRelation（localStorage）+ setRelation（后端 relation.json）。
@@ -17,7 +17,7 @@ import { __setSkinImageProbe } from '../../ui/assetUrl'
 
 const LS_SHOW_AVATAR = 'clawsnext_show_avatar'
 const LS_USER_AVATAR = 'clawsnext_user_avatar'
-const LS_NUPHUS_AVATAR = 'clawsnext_avatar'
+const LS_CLAWSNEXT_AVATAR = 'clawsnext_avatar'
 
 // 后端 relation 同步（invoke set_relation）：不在本测试范围，桩掉
 vi.mock('../lib/api', () => ({ setRelation: vi.fn(async () => undefined) }))
@@ -52,7 +52,7 @@ const showAvatarSwitch = (view: ReturnType<typeof render>) => {
   return toggle as HTMLElement
 }
 
-/** 两条身份行的上传按钮（DOM 序：用户 → Nuphus） */
+/** 两条身份行的上传按钮（DOM 序：用户 → ClawsNext） */
 const uploadButtons = () => screen.getAllByRole('button', { name: '上传' })
 
 describe('SoulPage 灵魂（单模块：开关 + 两侧身份行）', () => {
@@ -81,7 +81,7 @@ describe('SoulPage 灵魂（单模块：开关 + 两侧身份行）', () => {
 
     const nameInputs = screen.getAllByLabelText('称呼')
     expect(nameInputs).toHaveLength(2)
-    // 默认值来自 relation 默认配置（USER / Nuphus）
+    // 默认值来自 relation 默认配置（USER / ClawsNext）
     expect(nameInputs[0]).toHaveValue('USER')
     expect(nameInputs[1]).toHaveValue('ClawsNext')
   })
@@ -145,12 +145,12 @@ describe('SoulPage 灵魂（单模块：开关 + 两侧身份行）', () => {
   })
 
   it('清除头像 = removeItem（不是写空串），并退回字母头像', () => {
-    localStorage.setItem(LS_NUPHUS_AVATAR, 'C:/img/bot.png')
+    localStorage.setItem(LS_CLAWSNEXT_AVATAR, 'C:/img/bot.png')
     const view = renderSoul()
 
     fireEvent.click(screen.getByRole('button', { name: '清除' }))
 
-    expect(localStorage.getItem(LS_NUPHUS_AVATAR)).toBeNull()
+    expect(localStorage.getItem(LS_CLAWSNEXT_AVATAR)).toBeNull()
     const previews = view.container.querySelectorAll('.avatar-preview')
     expect(previews[1].querySelector('img')).toBeNull()
     expect(previews[1].querySelector('svg text')?.textContent).toBe('A')
@@ -185,6 +185,6 @@ describe('SoulPage 灵魂（单模块：开关 + 两侧身份行）', () => {
       expect(alertSpy).toHaveBeenCalledWith('头像入库失败：无法把所选图片复制到应用数据目录。'),
     )
     // 失败不落盘：键保持未设置
-    expect(localStorage.getItem(LS_NUPHUS_AVATAR)).toBeNull()
+    expect(localStorage.getItem(LS_CLAWSNEXT_AVATAR)).toBeNull()
   })
 })

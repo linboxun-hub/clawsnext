@@ -7,7 +7,7 @@ tags: [工具, PDF, 图像, 视频, 音频, 语音克隆, 文档, invoke]
 
 # 内置工具参数手册
 
-> Nuphus 工具页 24 个内部机制命令。仅注册 invoke_handler，**不注册为 agent 工具**（LLM 不可经 execute_tool 调用）；用户经工具页手动使用。
+> ClawsNext 工具页 24 个内部机制命令。仅注册 invoke_handler，**不注册为 agent 工具**（LLM 不可经 execute_tool 调用）；用户经工具页手动使用。
 > 本手册供 Agent 感知能力与引导用户，非用户文档。
 
 ## 能力总览（24）
@@ -101,7 +101,7 @@ tags: [工具, PDF, 图像, 视频, 音频, 语音克隆, 文档, invoke]
 - 工作流 `do.model`（kind=video）复用同一实现：具名字段（比例/时长/首帧）进语义请求，`timeout_secs` 为轮询超时。
 
 **落盘与消费**
-- 产出目录 `~/.nuphus/generated/`（自动创建），文件名带时间戳。
+- 产出目录 `~/.clawsnext/generated/`（自动创建），文件名带时间戳。
 - 工具返回值含**绝对路径**行（`.../image_<ts>_<i>.<ext>` / `.../video_<ts>.mp4`）+ 字节数；对话窗口的 MarkdownContent 只对绝对路径 + 白名单扩展名（含 `mp4`/`png`/`jpg`…）成链，点击后经 ChatPanel `previewPath` 打开 PreviewOverlay（视频/音频走 `convertFileSrc(path,'preview')`，图片走 base64 内联）。
 - api_key 只进 Authorization 头，永不写入输出 / 日志 / 工作流文件。
 

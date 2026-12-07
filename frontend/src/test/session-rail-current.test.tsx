@@ -21,7 +21,7 @@ vi.mock('../main-window/lib/api', () => ({
       ],
       // 带一个「当前工作目录」分组：旧版会在组头渲染第二个「当前」徽标（本次已移除），
       // 该分组存在时本用例才能证明「当前」唯一出现在会话行
-      projects: [{ path: 'E:\\NUS\\Nuphus', name: 'Nuphus', is_current: true, auto: false }],
+      projects: [{ path: 'E:\\NUS\\ClawsNext', name: 'ClawsNext', is_current: true, auto: false }],
       archived_projects: [],
       collapsed_limit: 6,
       sort_prefs: { group_order: 'bookmark', sort_key: 'updated' },

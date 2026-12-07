@@ -68,7 +68,7 @@ function baseItems() {
       mode: 'workflow',
       updated_at: Date.now() - 60_000,
     }),
-    item('cur', '当前会话', 'E:\\NUS\\Nuphus', { message_count: 2 }),
+    item('cur', '当前会话', 'E:\\NUS\\ClawsNext', { message_count: 2 }),
     item('arch', '归档目录里的会话', 'E:\\work\\Old'),
     item('lonely', '无归属会话', null, { mode: 'custom' }),
   ]
@@ -82,7 +82,7 @@ function shelfResponse(overrides: Record<string, unknown> = {}) {
     items: baseItems(),
     projects: [
       { path: 'E:\\NUS\\1', name: '一号', is_current: false, auto: false },
-      { path: 'E:\\NUS\\Nuphus', name: 'Nuphus', is_current: true, auto: false },
+      { path: 'E:\\NUS\\ClawsNext', name: 'ClawsNext', is_current: true, auto: false },
       { path: 'E:\\NUS\\auto', name: 'auto', is_current: false, auto: true },
     ],
     archived_projects: [
@@ -233,11 +233,11 @@ describe('SessionRail 项目文件夹分组渲染', () => {
     await waitFor(() => expect(screen.getByText('一号')).toBeInTheDocument())
 
     const heads = Array.from(document.querySelectorAll('.sr-group-name')).map(e => e.textContent)
-    expect(heads).toEqual(['一号', 'Nuphus', 'auto', '未分组'])
+    expect(heads).toEqual(['一号', 'ClawsNext', 'auto', '未分组'])
 
     // 当前工作目录组：顺序不上浮（仍在第 2 位），且组头**不再有任何「当前」迹象**——
     // 无「当前」徽标、无 is-current 类，容器里也不存在 .sr-group-badge（死类名真删）
-    const currentHead = screen.getByText('Nuphus').closest('.sr-group-head') as HTMLElement
+    const currentHead = screen.getByText('ClawsNext').closest('.sr-group-head') as HTMLElement
     expect(within(currentHead).queryByText('当前')).toBeNull()
     expect(currentHead).not.toHaveClass('is-current')
     expect(document.querySelector('.sr-group-badge')).toBeNull()
@@ -302,8 +302,8 @@ describe('SessionRail 项目文件夹分组渲染', () => {
       shelfResponse({
         // items 在每次拉取时重建：切换后 active 跟随（见 beforeEach 的 switchSession mock）
         items: [
-          item('cur', '当前会话', 'E:\\NUS\\Nuphus', { message_count: 2 }),
-          item('cur-other', '同组另一会话', 'E:\\NUS\\Nuphus', { updated_at: Date.now() - 10 }),
+          item('cur', '当前会话', 'E:\\NUS\\ClawsNext', { message_count: 2 }),
+          item('cur-other', '同组另一会话', 'E:\\NUS\\ClawsNext', { updated_at: Date.now() - 10 }),
         ],
       }),
     )
@@ -384,7 +384,7 @@ describe('SessionRail 项目文件夹分组渲染', () => {
         'aria-expanded',
       )
     expect(expanded('一号')).toBe('true')
-    expect(expanded('Nuphus')).toBe('false')
+    expect(expanded('ClawsNext')).toBe('false')
     expect(expanded('未分组')).toBe('false')
     expect(screen.getByText('一号新会话')).toBeInTheDocument()
     expect(screen.queryByText('当前会话')).not.toBeInTheDocument()
@@ -434,7 +434,7 @@ describe('SessionRail 项目文件夹分组渲染', () => {
 
     expect(setProjectBookmarks).toHaveBeenCalledWith([
       { name: '一号改名', path: 'E:\\NUS\\1' },
-      { name: 'Nuphus', path: 'E:\\NUS\\Nuphus' },
+      { name: 'ClawsNext', path: 'E:\\NUS\\ClawsNext' },
       { name: '已归档目录', path: 'E:\\work\\Old', archived: true },
     ])
   })
@@ -492,7 +492,7 @@ describe('外部会话切换 → 工作目录跟随', () => {
   }
 
   it('active 变到另一项目分组的会话 → 按目标会话归属目录切工作目录', async () => {
-    await primeThenSwitch('bm1-new') // 归属 E:\NUS\1；当前目录 E:\NUS\Nuphus
+    await primeThenSwitch('bm1-new') // 归属 E:\NUS\1；当前目录 E:\NUS\ClawsNext
 
     expect(calls).toContain('dir:E:\\NUS\\1')
   })
@@ -505,7 +505,7 @@ describe('外部会话切换 → 工作目录跟随', () => {
 
   it('active 变到同目录的其他会话 → 幂等判据命中，不重复切换', async () => {
     listShelfSessions.mockImplementation(async () =>
-      shelfResponse({ items: [...baseItems(), item('same', '同目录会话', 'E:\\NUS\\Nuphus')] }),
+      shelfResponse({ items: [...baseItems(), item('same', '同目录会话', 'E:\\NUS\\ClawsNext')] }),
     )
 
     await primeThenSwitch('same')
@@ -516,8 +516,8 @@ describe('外部会话切换 → 工作目录跟随', () => {
   it('「上次对话」记录随 active 刷新（下次启动据此定位那一栏）', async () => {
     renderRail()
     await vi.advanceTimersByTimeAsync(0)
-    // 首轮：当前会话归属 Nuphus
-    expect(localStorage.getItem('clawsnext:rail-last-project')).toBe('E:\\NUS\\Nuphus')
+    // 首轮：当前会话归属 ClawsNext
+    expect(localStorage.getItem('clawsnext:rail-last-project')).toBe('E:\\NUS\\ClawsNext')
 
     // 切到 E:\NUS\1 下的会话 → 记录跟随（它才是「关闭前最后停留的对话」）
     activeId = 'bm1-new'
@@ -531,7 +531,7 @@ describe('外部会话切换 → 工作目录跟随', () => {
  * 唯一权威，轮询读数回流）→ 列表重排。置顶可逆、无确认弹窗，但失败必须有可感知提示。
  */
 describe('SessionRail 组内置顶', () => {
-  /** 某组内会话标题的 DOM 顺序（.sr-group 按书签序：一号 / Nuphus / auto / 未分组） */
+  /** 某组内会话标题的 DOM 顺序（.sr-group 按书签序：一号 / ClawsNext / auto / 未分组） */
   function railTitles(group: HTMLElement): (string | null)[] {
     return Array.from(group.querySelectorAll('.sr-title-btn')).map(b => b.textContent)
   }
@@ -571,7 +571,7 @@ describe('SessionRail 组内置顶', () => {
     await waitFor(() => expect(railTitles(firstGroup())[0]).toBe('一号旧会话'))
     // 行内可感知的置顶标记
     expect(hasPinTag(row)).toBe(true)
-    // 别组不受影响：Nuphus 组仍是原来的会话
+    // 别组不受影响：ClawsNext 组仍是原来的会话
     const nuphus = document.querySelectorAll('.sr-group')[1] as HTMLElement
     expect(railTitles(nuphus)).toEqual(['当前会话'])
   })

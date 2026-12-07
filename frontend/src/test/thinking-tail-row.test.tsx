@@ -24,13 +24,7 @@ describe('ThinkingTailRow（尾部思考行）', () => {
 
   it('执行中显示 Thinking… 与正在跑的工具数', () => {
     render(
-      <ThinkingTailRow
-        text={TEXT}
-        running
-        elapsedMs={2400}
-        orbState="solving"
-        runningTasks={2}
-      />,
+      <ThinkingTailRow text={TEXT} running elapsedMs={2400} orbState="solving" runningTasks={2} />,
     )
     expect(screen.getByText('Thinking…')).toBeTruthy()
     expect(screen.getByText('2 running tasks')).toBeTruthy()
@@ -64,12 +58,7 @@ describe('ThinkingTailRow（尾部思考行）', () => {
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
     const startedAtMs = Date.now() - 3000
     const { container } = render(
-      <ThinkingTailRow
-        text=""
-        running
-        turnMeta={{ startedAtMs }}
-        orbState="weaving"
-      />,
+      <ThinkingTailRow text="" running turnMeta={{ startedAtMs }} orbState="weaving" />,
     )
     expect(container.textContent).toContain('3.0s')
     act(() => {

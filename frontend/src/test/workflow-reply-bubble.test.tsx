@@ -64,7 +64,7 @@ describe('single workflow reply bubble', () => {
     // 连续 assistant 合并为单气泡（对齐 leader），复制/点评取完整回复文本
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(body))
   })
-  it('desktop retains the same bubble while more streaming text arrives and hides an empty stopped draft', () => {
+  it('desktop retains the same bubble while more streaming text arrives and keeps an empty stopped draft visible', () => {
     const emptyDraft = { ...records[3], content: '' }
     const view = render(desktop([records[0], records[1], emptyDraft]))
     const bubble = view.container.querySelector('.message-bubble.assistant')
@@ -73,7 +73,8 @@ describe('single workflow reply bubble', () => {
     expect(view.container.querySelectorAll('.message-bubble.assistant')).toHaveLength(1)
     expect(bubble).toHaveTextContent('正在验证结果。')
     view.rerender(desktop([records[0], emptyDraft]))
-    expect(view.container.querySelectorAll('.message-bubble.assistant')).toHaveLength(0)
+    expect(view.container.querySelectorAll('.message-bubble.assistant')).toHaveLength(1)
+    expect(view.container.querySelector('.msg-empty-note')).toHaveTextContent('（本轮无文本输出）')
   })
   it('mobile renders one reply and sends the entire reply to rating and clipboard', async () => {
     const writeText = vi.fn(async () => {})

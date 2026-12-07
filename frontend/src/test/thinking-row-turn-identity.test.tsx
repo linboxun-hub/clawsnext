@@ -46,7 +46,11 @@ function userMsg(id: string): ChatMessage {
   return { id, role: 'user', content: '帮我测试一下', timestamp: START }
 }
 
-function assistantMsg(id: string, startedAtMs: number | undefined, durationMs?: number): ChatMessage {
+function assistantMsg(
+  id: string,
+  startedAtMs: number | undefined,
+  durationMs?: number,
+): ChatMessage {
   return {
     id,
     role: 'assistant',
@@ -233,8 +237,14 @@ describe('尾部思考行（挂消息流末尾，turn 级显隐）', () => {
     expect(firstText).toBeTruthy()
     expect(secondText).toBeTruthy()
     expect(tools).toHaveLength(2)
-    expect(firstText!.compareDocumentPosition(tools![0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(tools![0]!.compareDocumentPosition(secondText!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(secondText!.compareDocumentPosition(tools![1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      firstText!.compareDocumentPosition(tools![0]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      tools![0]!.compareDocumentPosition(secondText!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      secondText!.compareDocumentPosition(tools![1]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 })

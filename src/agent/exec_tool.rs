@@ -620,7 +620,7 @@ mod tests {
 
     #[test]
     fn test_build_security_warning_generic_contains_reason() {
-        let msg = build_security_warning("路径包含 Nuphus 自身源码");
+        let msg = build_security_warning("路径包含 ClawsNext 自身源码");
         assert!(msg.contains("自身源码"));
     }
 

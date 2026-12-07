@@ -1,37 +1,36 @@
 # Privacy Policy
 
-Nuphus is designed with **local-first privacy**. This document describes what data is processed, where it goes, and what never leaves your machine.
+ClawsNext is designed with **local-first privacy**. This document describes what data is processed, where it goes, and what never leaves your machine.
 
 ## Data That Stays Local (Never Leaves Your Device)
 
 | Data | Storage | Details |
 |------|---------|---------|
 | **API Keys** | config.toml | Encrypted at rest with Windows DPAPI (`enc:v1:` format, bound to your user account); stored in plain text on macOS/Linux pending OS keychain support. Treat this file like a password — do not share or commit it. |
-| **Chat Sessions** | SQLite (~/.nuphus/) | All conversation history, including messages, tool calls, and execution results. |
+| **Chat Sessions** | SQLite (`%APPDATA%\clawsnext\` on Windows; `~/Library/Application Support/clawsnext/` on macOS; `~/.local/share/clawsnext/` on Linux) | All conversation history, including messages, tool calls, and execution results. |
 | **Memory** | SQLite (FTS5 + vector index) | Cross-session experience records, annotations, and learned patterns. |
 | **Workflow Definitions** | plugin/workflows/ | Workflow JSON definitions and execution records. |
 | **UI Maps** | plugin/ui-maps/ | Screen layout recognition data for desktop automation. |
 | **OCR Engine** | src-tauri/desktop/models/ | ONNX OCR models (PP-OCRv4). Auto-fetched at build time via src-tauri/build.rs. Local-only inference, never sent to external services. |
 | **Screenshots** | Temp directory | Desktop screenshots for OCR / automation. Automatically deleted after processing. |
-| **Logs** | 
-uphus-*.log | Debug logs, configurable via RUST_LOG. Rotated automatically. |
+| **Logs** | `clawsnext-debug.log` | Debug logs, configurable via RUST_LOG. Rotated automatically. |
 
 ## Data That Is Sent to AI Providers
 
 When you send a message or execute a task, the **conversation context** (your message + relevant history + tool results) is sent to the AI provider you configured (e.g., OpenAI, Anthropic, DeepSeek, etc.).
 
-This is the fundamental function of Nuphus as an AI agent — it needs to communicate with LLM APIs to operate.
+This is the fundamental function of ClawsNext as an AI agent — it needs to communicate with LLM APIs to operate.
 
 **What is NOT sent to AI providers:**
 - Your API keys
 - Your config.toml
-- Files you haven't explicitly asked Nuphus to read
+- Files you haven't explicitly asked ClawsNext to read
 - Desktop screenshots (unless the current task requires OCR)
 - Memory records (unless referenced by the current context)
 
 ## Third-Party Services
 
-Nuphus communicates only with:
+ClawsNext communicates only with:
 1. **AI providers you configure** — API calls to the base URLs you specify
 2. **Web search** — When you explicitly use the web_search tool (configurable)
 3. **Web extraction** — When you explicitly use the web_extract tool
@@ -40,7 +39,7 @@ No other third-party services are contacted. **No telemetry, no analytics, no cr
 
 ## AI Providers
 
-Nuphus supports connecting to multiple AI providers via config.toml. All major providers are supported:
+ClawsNext supports connecting to multiple AI providers via config.toml. All major providers are supported:
 
 - OpenAI / Anthropic / DeepSeek / Alibaba Cloud (Qwen) / Zhipu (GLM) / MiniMax / Kimi
 - Any OpenAI-compatible API endpoint (custom base_url)
@@ -56,12 +55,12 @@ Each provider has its own data handling policy. Please refer to the respective p
 
 ## Updates
 
-Nuphus does not check for updates automatically. You control when and how to update.
+ClawsNext does not check for updates automatically. You control when and how to update.
 
 ## Contact
 
-For privacy concerns or questions, please [open an issue](https://github.com/mrpulor-gh/nuphus/issues).
+For privacy concerns or questions, please [open an issue](https://github.com/linboxun-hub/clawsnext/issues).
 
 ---
 
-*Last updated: 2026-08-29*
+*Last updated: 2026-12-07*
