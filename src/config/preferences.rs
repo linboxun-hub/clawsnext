@@ -300,8 +300,16 @@ impl UserPreferences {
 
     pub fn load() -> Self {
         let path = Self::path();
-        if path.exists() {
-            std::fs::read_to_string(&path)
+        let legacy_path = (!crate::utils::sandbox_active()).then(Self::legacy_path);
+        let read_path = if path.exists() {
+            path.clone()
+        } else if legacy_path.as_ref().is_some_and(|legacy| legacy.exists()) {
+            legacy_path.expect("legacy path checked above")
+        } else {
+            path.clone()
+        };
+        if read_path.exists() {
+            std::fs::read_to_string(&read_path)
                 .ok()
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default()
@@ -330,12 +338,19 @@ impl UserPreferences {
     }
 
     fn path() -> PathBuf {
-        // 沙箱命中（运行时 NUPHUS_DATA_DIR 或编译期 NUPHUS_SANDBOX_SUFFIX）→ runtime 沙箱根。
-        // 缺了 suffix 分支，沙箱包双击启动会读 %USERPROFILE%\.nuphus\preferences.json
-        // ——正式安装版的书签/偏好，会话台就会列出正式版的项目分组。
+        // 沙箱命中（运行时数据目录环境变量或编译期 suffix）→ runtime 沙箱根。
+        // 缺了 suffix 分支，沙箱包双击启动会读正式版的 preferences.json，
+        // 会话台就会列出正式版的项目分组。
         if crate::utils::sandbox_active() {
             return crate::utils::nuphus_data_dir().join("preferences.json");
         }
+        let home = std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .unwrap_or_else(|_| ".".to_string());
+        PathBuf::from(home).join(".clawsnext/preferences.json")
+    }
+
+    fn legacy_path() -> PathBuf {
         let home = std::env::var("HOME")
             .or_else(|_| std::env::var("USERPROFILE"))
             .unwrap_or_else(|_| ".".to_string());

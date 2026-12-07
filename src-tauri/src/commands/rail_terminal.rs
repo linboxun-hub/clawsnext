@@ -93,6 +93,7 @@ fn lock_master(
 
 /// 探测可执行文件是否在 PATH 上。用 `where`（Windows）/ `which`（unix），
 /// 不引新依赖；探测失败一律当「不存在」，宁可回落也不要起不来。
+#[cfg(windows)]
 fn on_path(exe: &str) -> bool {
     #[cfg(windows)]
     let (cmd, arg) = ("where", exe);

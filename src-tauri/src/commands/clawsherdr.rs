@@ -4,13 +4,17 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager, State};
+#[cfg(windows)]
+use tauri::Manager;
+use tauri::{AppHandle, State};
 
 #[derive(Default)]
 pub struct ClawsHerdrEmbedState {
+    #[cfg(windows)]
     session: Mutex<Option<EmbedSession>>,
 }
 
+#[cfg(windows)]
 struct EmbedSession {
     child: Option<Child>,
     pid: u32,

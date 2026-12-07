@@ -1077,7 +1077,7 @@ mod tests {
             soul: "test soul".to_string(),
             relation: None,
         });
-        assert!(leader.contains("你继承 ClawsNext 的核心灵魂设置"));
+        assert!(leader.contains("运行在 Rust + Tauri ClawsNext 桌面应用"));
         assert!(!leader.contains("Nuphus"));
 
         let workagent =

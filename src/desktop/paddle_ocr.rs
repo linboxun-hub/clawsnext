@@ -690,9 +690,13 @@ impl PaddleOcr {
 mod tests {
     use super::*;
 
+    fn bundled_models_dir() -> PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src-tauri/desktop/models")
+    }
+
     #[test]
     fn test_models_exist() {
-        let dir = PaddleOcr::models_dir().expect("models_dir");
+        let dir = bundled_models_dir();
         assert!(
             dir.join("ch_PP-OCRv4_det.onnx").exists(),
             "det model not found at {}",
@@ -712,7 +716,7 @@ mod tests {
 
     #[test]
     fn test_dict_content() {
-        let dir = PaddleOcr::models_dir().expect("models_dir");
+        let dir = bundled_models_dir();
         let dict = std::fs::read_to_string(dir.join("ch_PP-OCR_keys_v1.txt")).expect("read dict");
         let lines: Vec<&str> = dict.lines().collect();
         assert!(lines.len() > 100, "dict too short: {} lines", lines.len());

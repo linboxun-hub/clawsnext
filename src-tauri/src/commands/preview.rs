@@ -141,8 +141,7 @@ pub fn read_office_preview(
     } else {
         nuphus::utils::office::read_office(&path)
             .ok_or_else(|| "此文件类型不支持 Office 文本预览".to_string())?
-    }
-    .map_err(|e| e)?;
+    }?;
     let max_chars = max_chars.unwrap_or(200_000).max(1);
     let truncated = text.chars().count() > max_chars;
     let text = if truncated {
@@ -567,9 +566,10 @@ pub fn read_dta_preview(path: String, max_rows: Option<usize>) -> Result<DtaPrev
     f.read_exact(&mut tail)
         .map_err(|e| format!("校验 dta 数据段失败：{}", e))?;
     if &tail != b"</data>" {
-        return Err(format!(
+        return Err(
             "dta 行宽校验失败（数据段结束处不是 </data> 标签），可能是未支持的类型码，请用 Stata 打开"
-        ));
+                .to_string(),
+        );
     }
 
     // ── 4. 只读前 shown 行 ──

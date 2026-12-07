@@ -2895,7 +2895,7 @@ mod tests {
     }
 
     #[test]
-    fn app_data_dir_defaults_to_dirs_data_dir_nuphus() {
+    fn app_data_dir_defaults_to_dirs_data_dir_clawsnext() {
         let expected = dirs::data_dir().expect("test env must provide dirs::data_dir");
         assert_eq!(
             super::app_data_dir_from_env(None),
@@ -2904,13 +2904,13 @@ mod tests {
     }
 
     #[test]
-    fn app_config_dir_defaults_to_dirs_config_dir_nuphus() {
+    fn app_config_dir_defaults_to_dirs_config_dir_clawsnext() {
         let expected = dirs::config_dir().expect("test env must provide dirs::config_dir");
-        assert_eq!(super::config_dir_from_env(None), expected.join("nuphus"));
+        assert_eq!(super::config_dir_from_env(None), expected.join("clawsnext"));
     }
 
     #[test]
-    fn generated_dir_defaults_to_home_nuphus_generated() {
+    fn generated_dir_defaults_to_home_clawsnext_generated() {
         let expected = dirs::home_dir().expect("test env must provide dirs::home_dir");
         assert_eq!(
             super::generated_dir_from_env(None),
@@ -2953,7 +2953,7 @@ mod tests {
         );
         assert_eq!(
             super::config_dir_from_env(Some("\t")),
-            config.join("nuphus")
+            config.join("clawsnext")
         );
         assert_eq!(
             super::generated_dir_from_env(Some("  ")),

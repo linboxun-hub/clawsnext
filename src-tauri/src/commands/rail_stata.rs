@@ -243,6 +243,7 @@ fn detect_from_registry() -> Option<String> {
 }
 
 /// 在 Stata 安装目录里挑一个可执行文件（优先 64 位 MP > SE > BE > IC）。
+#[cfg(windows)]
 fn find_exe_in_dir(dir: &str) -> Option<String> {
     for name in [
         "StataMP-64.exe",
@@ -314,8 +315,8 @@ fn detect_from_filesystem() -> Option<String> {
                 "/Applications/Stata{}/StataBE.app/Contents/MacOS/StataBE",
                 v
             ),
-            format!("/Applications/Stata/StataMP.app/Contents/MacOS/StataMP"),
-            format!("/Applications/Stata/StataSE.app/Contents/MacOS/StataSE"),
+            "/Applications/Stata/StataMP.app/Contents/MacOS/StataMP".to_string(),
+            "/Applications/Stata/StataSE.app/Contents/MacOS/StataSE".to_string(),
             format!("/usr/local/stata{}/stata-mp", v),
             format!("/usr/local/stata{}/stata-se", v),
         ] {
@@ -677,7 +678,7 @@ pub fn stata_artifacts(cwd: String) -> Result<Vec<StataArtifact>, String> {
     scan(&base.join("results"));
     scan(base);
     // 去重（根目录与 results/ 不会同名，双保险） + 时间倒序
-    out.sort_by(|a, b| b.size.cmp(&a.size));
+    out.sort_by_key(|a| std::cmp::Reverse(a.size));
     out.dedup_by(|a, b| a.path == b.path);
     Ok(out)
 }

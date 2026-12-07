@@ -2994,7 +2994,7 @@ mod tests {
     #[test]
     fn test_threshold_is_query_length_invariant() {
         let pool = vec![
-            cand("example-org/agent", "https://a/1", "本地优先 AI Agent"),
+            cand("clawsnext agent", "https://a/1", "本地优先 AI Agent"),
             cand(
                 "Desktop mouse and keyboard controls",
                 "https://mozilla/1",
@@ -3007,10 +3007,10 @@ mod tests {
             ),
         ];
         // 短查询
-        let w_short = term_idf_weights("nuphus", &pool);
+        let w_short = term_idf_weights("clawsnext", &pool);
         let hit_short = relevance_weighted(&w_short, &pool[0].0);
         let noise_short = relevance_weighted(&w_short, &pool[1].0);
-        // 长查询（词多，nuphus 仍是锚点）
+        // 长查询（词多，clawsnext 仍是锚点）
         let w_long = term_idf_weights("ClawsNext AI desktop assistant Tauri Rust", &pool);
         let hit_long = relevance_weighted(&w_long, &pool[0].0);
         let noise_long = relevance_weighted(&w_long, &pool[1].0);

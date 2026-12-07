@@ -565,7 +565,7 @@ mod tests {
     fn runtime_env_db_dir_beats_sandbox_suffix() {
         let p = db_path_from(Some(r"D:\tmp\sandbox"), Some("Dev"));
         assert!(
-            p.ends_with(std::path::Path::new("sandbox").join("nuphus.db")),
+            p.ends_with(std::path::Path::new(r"D:\tmp\sandbox").join("nuphus.db")),
             "env 指定的目录必须优先，实际 {p:?}"
         );
     }
@@ -580,7 +580,7 @@ mod tests {
         );
         let legacy = db_path_from(Some("   "), None);
         assert!(
-            legacy.ends_with(std::path::Path::new("ClawsNext").join("nuphus.db")),
+            legacy.ends_with(std::path::Path::new("clawsnext").join("nuphus.db")),
             "正式版必须使用 ClawsNext 数据目录，实际 {legacy:?}"
         );
     }
