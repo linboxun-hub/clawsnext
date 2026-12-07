@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 use std::process::{Child, Command};
+#[cfg(windows)]
 use std::sync::Mutex;
 
 #[cfg(windows)]
