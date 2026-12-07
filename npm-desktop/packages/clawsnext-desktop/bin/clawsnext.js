@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Nuphus 桌面应用启动器（npm 一键安装入口）
+ * ClawsNext 桌面应用启动器（npm 一键安装入口）
  *
  * 通过 optionalDependencies 自动选择对应平台的二进制子包：
- *   win32-x64   -> @nuphus/nuphus-desktop-win32-x64  (nuphus.exe)
- *   darwin-arm64-> @nuphus/nuphus-desktop-osx-arm64  (Nuphus.app)
- *   linux-x64   -> @nuphus/nuphus-desktop-linux-x64  (nuphus)
+ *   win32-x64   -> @clawsnext/clawsnext-desktop-win32-x64  (clawsnext.exe)
+ *   darwin-arm64-> @clawsnext/clawsnext-desktop-osx-arm64  (ClawsNext.app)
+ *   linux-x64   -> @clawsnext/clawsnext-desktop-linux-x64  (clawsnext)
  */
 'use strict';
 
@@ -15,17 +15,17 @@ const fs = require('fs');
 
 const PLATFORM_MAP = {
   'win32-x64': {
-    pkg: 'nuphus-desktop-win32-x64',
-    binary: 'nuphus.exe',
+    pkg: 'clawsnext-desktop-win32-x64',
+    binary: 'clawsnext.exe',
   },
   'darwin-arm64': {
-    pkg: 'nuphus-desktop-osx-arm64',
-    app: 'Nuphus.app',
-    binary: 'nuphus', // app bundle 内的可执行名（Contents/MacOS/nuphus）
+    pkg: 'clawsnext-desktop-osx-arm64',
+    app: 'ClawsNext.app',
+    binary: 'clawsnext', // app bundle 内的可执行名（Contents/MacOS/clawsnext）
   },
   'linux-x64': {
-    pkg: 'nuphus-desktop-linux-x64',
-    binary: 'nuphus',
+    pkg: 'clawsnext-desktop-linux-x64',
+    binary: 'clawsnext',
   },
 };
 
@@ -33,13 +33,13 @@ function resolveVendorDir() {
   const key = `${process.platform}-${process.arch}`;
   const spec = PLATFORM_MAP[key];
   if (!spec) {
-    console.error(`[nuphus] 暂不支持该平台/架构: ${key}`);
+    console.error(`[clawsnext] 暂不支持该平台/架构: ${key}`);
     console.error('        当前支持: win32-x64 / darwin-arm64 / linux-x64');
     process.exit(1);
   }
-  // 平台子包可能被 npm 提升到 <node_modules>/@nuphus/ 下（与主包同级），也可能被
-  // 嵌套在主包的 node_modules/@nuphus/ 下；用 Node 模块解析定位，两种布局都能命中。
-  const pkgName = `@nuphus/${spec.pkg}`;
+  // 平台子包可能被 npm 提升到 <node_modules>/@clawsnext/ 下（与主包同级），也可能被
+  // 嵌套在主包的 node_modules/@clawsnext/ 下；用 Node 模块解析定位，两种布局都能命中。
+  const pkgName = `@clawsnext/${spec.pkg}`;
   let vendor;
   try {
     vendor = path.dirname(require.resolve(`${pkgName}/package.json`));
@@ -47,8 +47,8 @@ function resolveVendorDir() {
     vendor = path.join(__dirname, '..', '..', pkgName);
   }
   if (!fs.existsSync(vendor)) {
-    console.error(`[nuphus] 未找到平台包: ${spec.pkg}`);
-    console.error('        请确认安装完整（npm install -g @nuphus/nuphus-desktop）或重装。');
+    console.error(`[clawsnext] 未找到平台包: ${spec.pkg}`);
+    console.error('        请确认安装完整（npm install -g @clawsnext/clawsnext-desktop）或重装。');
     process.exit(1);
   }
   return { vendor, spec };
@@ -62,7 +62,7 @@ function resolveVendorDir() {
  * Unix 可执行位 —— npm 从文件系统读到的 mode 一律是 644，于是发布包里所有文件
  * （含 app bundle 的主二进制）都缺 x 位。macOS 上 `launchd` 会直接拒绝 spawn：
  *
- *     open -a Nuphus.app  ->  Launch failed / Launchd job spawn failed
+ *     open -a ClawsNext.app  ->  Launch failed / Launchd job spawn failed
  *     直接执行二进制       ->  permission denied (126)
  *
  * Linux 的裸二进制同理。发布侧无法修复（Windows 设置不了 Unix mode），故在此兜底。
@@ -77,9 +77,9 @@ function ensureExecutable(files) {
     }
     try {
       fs.chmodSync(file, 0o755);
-      console.error(`[nuphus] 已补齐可执行权限: ${file}`);
+      console.error(`[clawsnext] 已补齐可执行权限: ${file}`);
     } catch (err) {
-      console.error(`[nuphus] 设置可执行权限失败: ${file} (${err.message})`);
+      console.error(`[clawsnext] 设置可执行权限失败: ${file} (${err.message})`);
     }
   }
 }
@@ -105,7 +105,7 @@ function main() {
   let cmd;
   let args = [];
   if (process.platform === 'darwin') {
-    // macOS: 先补齐可执行位，再 open -a Nuphus.app（正确的应用启动方式）
+    // macOS: 先补齐可执行位，再 open -a ClawsNext.app（正确的应用启动方式）
     ensureExecutable(macExecutables(vendor, spec));
     cmd = 'open';
     args = ['-a', path.join(vendor, spec.app)];
@@ -122,12 +122,12 @@ function main() {
   });
 
   child.on('error', (err) => {
-    console.error(`[nuphus] 启动失败: ${err.message}`);
+    console.error(`[clawsnext] 启动失败: ${err.message}`);
     process.exit(1);
   });
 
   child.unref();
-  console.log(`[nuphus] 正在启动 Nuphus 桌面应用…`);
+  console.log(`[clawsnext] 正在启动 ClawsNext 桌面应用…`);
 }
 
 main();

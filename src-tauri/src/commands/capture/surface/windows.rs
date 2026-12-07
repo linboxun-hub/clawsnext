@@ -418,8 +418,8 @@ const IDC_SIZENS: u32 = 32645;
 // 全部来自平台无关的 `surface::paint`（单一来源）；其 `use` 在文件顶部。
 
 // ---- 窗口类名（唯一，避免与宿主其它窗口类冲突）----
-const CLASS_STATIC: &str = "NuphusCaptureStatic";
-const CLASS_OVERLAY: &str = "NuphusCaptureOverlay";
+const CLASS_STATIC: &str = "ClawsNextCaptureStatic";
+const CLASS_OVERLAY: &str = "ClawsNextCaptureOverlay";
 
 // ═══════════════════════════ §3 资源与全局状态 ═══════════════════════════
 

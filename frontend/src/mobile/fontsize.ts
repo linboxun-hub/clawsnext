@@ -2,14 +2,14 @@
  * 移动端文字大小：标准 16px / 大 17px / 特大 18px
  *
  * - 默认标准（与既有设计字阶一致）
- * - localStorage 记忆（`nuphus_mobile_fontsize`），跨会话保持
+ * - localStorage 记忆（`clawsnext_mobile_fontsize`），跨会话保持
  * - 通过 `<html data-fontsize="standard|large|xlarge">` 驱动
  *   `--m-fs-scale` 变量（正文 16px 基准等比缩放），对齐 theme.ts 模式
  */
 
 export type MobileFontSize = 'standard' | 'large' | 'xlarge'
 
-const FONT_SIZE_KEY = 'nuphus_mobile_fontsize'
+const FONT_SIZE_KEY = 'clawsnext_mobile_fontsize'
 const DEFAULT_FONT_SIZE: MobileFontSize = 'standard'
 
 const SIZES: MobileFontSize[] = ['standard', 'large', 'xlarge']

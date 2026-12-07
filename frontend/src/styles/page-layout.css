@@ -160,9 +160,11 @@
    组件：ui/PageLayout.tsx
    ═══════════════════════════════════════════ */
 
-/* ── 分区容器 ── */
+/* ── 分区容器 ──
+   底色用 aui 主区黑（--aui-background/#0f0f0f），不用 --surface-0：后者带
+   3 点蓝（#0e0e11），与相邻的主区并排会显藏青。分区靠 1px 描边分隔。 */
 .section {
-  background: var(--surface-2);
+  background: var(--aui-background);
   border: 1px solid var(--line-1);
   border-radius: var(--radius-4);
   margin-bottom: var(--space-3);

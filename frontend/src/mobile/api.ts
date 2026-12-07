@@ -188,6 +188,19 @@ async function checkAuth(res: Response): Promise<Response> {
   return res
 }
 
+/**
+ * 后端 `state::HistoryMessage` 未加 `rename_all`，执行过程字段以 `trace_items` 下发，
+ * 而前端类型用 `traceItems`。这里做一次归一化，两种命名都接受——否则历史里的
+ * 工具/思考记录在手机上永远是 undefined（重开只剩最终回复）。
+ */
+export function normalizeHistory(raw: unknown): HistoryMessage[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map(item => {
+    const m = item as HistoryMessage & { trace_items?: HistoryMessage['traceItems'] }
+    return { ...m, traceItems: m.traceItems ?? m.trace_items }
+  })
+}
+
 /** 拉取与桌面一致的对话历史（无 agent 时后端返回空列表） */
 export async function fetchHistory(token: string): Promise<HistoryMessage[]> {
   const res = await checkAuth(
@@ -196,7 +209,7 @@ export async function fetchHistory(token: string): Promise<HistoryMessage[]> {
     }),
   )
   if (!res.ok) throw new Error(`history failed: ${res.status}`)
-  return (await res.json()) as HistoryMessage[]
+  return normalizeHistory(await res.json())
 }
 
 /**
@@ -257,6 +270,28 @@ export async function fetchCustomAgents(token: string): Promise<CustomAgentsInfo
   return (await res.json()) as CustomAgentsInfo
 }
 
+/**
+ * 执行中「当前轮」快照（`/agent-status` 的 liveTurn）。
+ *
+ * 执行期 agent 被 take 出 runtime，history 只能读执行前快照，broadcast 又不补发；
+ * 手机端执行中重连靠这份快照恢复本轮已产生的思考/文本/工具调用。
+ * 字段命名沿用后端结构体（无 rename_all）：`started_at_ms`；trace 内为 camelCase。
+ */
+export interface LiveTurnSnapshot {
+  mode: string
+  started_at_ms: number
+  text: string
+  thinking: string
+  trace: Array<{
+    kind: string
+    callId?: string
+    name?: string
+    status?: string
+    params?: string
+    text?: string
+  }>
+}
+
 /** GET /agent-status 返回：桌面端当前执行状态（执行态唯一来源的派生投影） */
 export interface AgentStatus {
   /**
@@ -271,6 +306,8 @@ export interface AgentStatus {
   /** 桌面端提炼进行中（refine_active 原子锁）：重连/刷新后恢复提炼状态。
    *  可选——旧后端无此字段（视为 false） */
   refine_active?: boolean
+  /** 执行中当前轮快照；仅 running 时有值，无内容或旧后端为 null/缺省 */
+  liveTurn?: LiveTurnSnapshot | null
 }
 
 /** 查询桌面端执行状态（刷新/重连后恢复 running，补齐 broadcast 不重传的间隙事件） */
@@ -291,6 +328,14 @@ export interface ModelInfo {
   alias: string[]
   supports_streaming: boolean
   supports_vision: boolean
+  /** 是否支持推理（思考）；与 reasoning_efforts 解耦，空 efforts ≠ 不支持 */
+  supports_reasoning?: boolean
+  /** 是否接受视频输入（输入模态） */
+  supports_video?: boolean
+  /** 是否支持工具调用；false 时后端不下发 tools */
+  supports_tool_calling?: boolean
+  /** 推理是否强制开启、不可关闭 */
+  reasoning_required?: boolean
   supports_audio: boolean
   supports_image_generation: boolean
   reasoning_efforts: string[]
@@ -308,9 +353,15 @@ export interface ModelInfo {
 /** GET /model-config 返回：桌面端模型配置（主模型 + 全部已配置模型，与 /models 页同源） */
 export interface ModelConfig {
   current: string
+  /** 当前生效模型所属 provider（同名模型跨 provider 时用于精确匹配） */
+  currentProvider?: string
   models: ModelInfo[]
-  /** 当前模型上下文窗口（token；旧后端无此字段时前端 fallback 128000） */
+  /** 当前模型上下文窗口（token；0/缺省 = 未知，前端显示 --） */
   contextWindow?: number
+  /** 当前 provider 已持久化的推理强度；null = provider 默认 */
+  reasoningEffort?: string | null
+  /** provider → 已持久化推理强度映射（切换模型时直接显示目标 provider 的真实值） */
+  providerEfforts?: Record<string, string | null>
 }
 
 /** 拉取桌面端模型配置（config.toml → ModelRegistry，与桌面端 /models 页同源）。
@@ -356,6 +407,29 @@ export async function switchMobileModel(
   if (!res.ok) throw new Error(`switch-model failed: ${res.status}`)
   const data = (await res.json()) as SwitchModelResult
   if (!data.ok) throw new Error(data.error || t('mobile.switchModelFailed'))
+}
+
+/** 设置当前 provider 的推理强度（config.toml `[[providers]] reasoning_effort`）。
+ *  effort=null 表示清除覆盖、回到 provider 默认；与桌面端同一持久化入口。 */
+export async function setMobileReasoningEffort(
+  token: string,
+  provider: string,
+  effort: string | null,
+): Promise<void> {
+  const res = await checkAuth(
+    await fetchWithTimeout(resolveApi('./reasoning-effort'), {
+      method: 'POST',
+      headers: {
+        'X-Mobile-Token': token,
+        'Content-Type': 'application/json',
+        ...tunnelDeviceHeaders(),
+      },
+      body: JSON.stringify({ provider, effort }),
+    }),
+  )
+  if (!res.ok) throw new Error(`reasoning-effort failed: ${res.status}`)
+  const data = (await res.json()) as SwitchModelResult
+  if (!data.ok) throw new Error(data.error || '切换推理强度失败')
 }
 
 /** 切换运行模式（leader/workflow/custom）——走后端 set_mode，广播 ModeChanged 双端同步。 */

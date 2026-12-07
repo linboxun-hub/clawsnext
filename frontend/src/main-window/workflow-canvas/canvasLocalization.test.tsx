@@ -24,8 +24,8 @@ function SwitchLanguage() {
     </>
   )
 }
-beforeEach(() => localStorage.setItem('nuphus_language', 'zh'))
-afterEach(() => localStorage.removeItem('nuphus_language'))
+beforeEach(() => localStorage.setItem('clawsnext_language', 'zh'))
+afterEach(() => localStorage.removeItem('clawsnext_language'))
 
 describe('localized workflow UI', () => {
   it('switches an open portal in place, keeps user text and never displays a variable type', () => {
@@ -65,7 +65,7 @@ describe('localized workflow UI', () => {
   })
 
   it('translates new-variable, missing-source, update and conditional messages', () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     const catalog = buildVariableCatalog(
       [
         {

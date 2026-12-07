@@ -14,7 +14,7 @@ import {
   IconStar,
   IconRefresh,
 } from '../../ui/Icons'
-import { NuphusAvatar } from '../../ui/NuphusAvatar'
+import { ClawsNextAvatar } from '../../ui/ClawsNextAvatar'
 import MarkdownContent from '../chat/MarkdownContent'
 import type { TimelineEntry, TurnMeta } from '../../core/types'
 import { resolveTurnCalls, resolveTurnDuration } from '../../core/types'
@@ -989,7 +989,7 @@ export function ExecutionTraceFloating({
         {/* ── Header ── */}
         <div className="execution-trace-header">
           <div className="execution-trace-title">
-            <NuphusAvatar state={titleState.avatar} size={20} />
+            <ClawsNextAvatar state={titleState.avatar} size={20} />
             <span>{titleState.text}</span>
             <span className="exec-topbar-meta">
               {displayCalls} 调用 · {formatMs(displayDuration)}

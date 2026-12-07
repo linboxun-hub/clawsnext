@@ -71,18 +71,33 @@ fn db_path() -> &'static PathBuf {
 
 /// 默认数据库路径：`dirs::data_dir()/nuphus/nuphus.db`（历史拼法）。
 ///
-/// dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时走权威 data 家族解析器；
-/// 未设置时**保留原小写 `nuphus` 拼法**——Linux 上它与 `Nuphus` 是两个目录，
+/// dev 沙箱有两个来源，任一命中都必须隔离：
+/// 1. 运行时 `NUPHUS_APP_DATA_DIR` → 权威 data 家族解析器；
+/// 2. 编译期 `NUPHUS_SANDBOX_SUFFIX` → `<data_dir>/Nuphus{suffix}`，
+///    覆盖「双击 exe 启动、没有任何环境变量」的场景。缺了这条，release 沙箱包
+///    会回落到正式版 `%APPDATA%\nuphus\nuphus.db`，与安装版并发写同一个 SQLite。
+///
+/// 两者都不命中时**保留原小写 `nuphus` 拼法**——Linux 上它与 `Nuphus` 是两个目录，
 /// 必须逐字节不变（正式安装版行为零变化）。
 fn default_db_path() -> PathBuf {
-    if let Ok(dir) = std::env::var("NUPHUS_APP_DATA_DIR") {
-        if !dir.trim().is_empty() {
-            return crate::utils::nuphus_app_data_dir().join("nuphus.db");
-        }
+    db_path_from(
+        std::env::var("NUPHUS_APP_DATA_DIR").ok().as_deref(),
+        crate::utils::sandbox_suffix(),
+    )
+}
+
+/// `default_db_path` 的纯解析逻辑（可单测，不读进程环境）。
+fn db_path_from(env_dir: Option<&str>, sandbox_suffix: Option<&str>) -> PathBuf {
+    if let Some(dir) = env_dir.filter(|d| !d.trim().is_empty()) {
+        return PathBuf::from(dir).join("nuphus.db");
     }
-    dirs::data_dir()
-        .map(|d| d.join("nuphus").join("nuphus.db"))
-        .unwrap_or_else(|| PathBuf::from(".").join(".nuphus").join("nuphus.db"))
+    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    if sandbox_suffix.is_some_and(|s| !s.trim().is_empty()) {
+        return base
+            .join(crate::utils::app_data_dir_name_for(sandbox_suffix))
+            .join("nuphus.db");
+    }
+    base.join("clawsnext").join("nuphus.db")
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -528,5 +543,45 @@ mod tests {
         init_tables(&conn).unwrap();
         assert!(has_column(&conn, "session_meta", "project_path"));
         assert!(has_column(&conn, "sessions", "mode"));
+    }
+
+    /// 沙箱包双击启动（无任何 env）必须落 `ClawsNext{suffix}`：
+    /// 「Dev 版与正式版并发写同一个 SQLite」的回归守卫。
+    #[test]
+    fn sandbox_suffix_db_path_never_falls_back_to_release_db() {
+        let p = db_path_from(None, Some("Dev"));
+        assert!(
+            p.ends_with(std::path::Path::new("ClawsNextDev").join("nuphus.db")),
+            "沙箱包必须落 ClawsNextDev/nuphus.db，实际 {p:?}"
+        );
+        assert!(
+            !p.ends_with(std::path::Path::new("ClawsNext").join("nuphus.db")),
+            "禁止回落到正式版 ClawsNext 库"
+        );
+    }
+
+    /// 运行时 env 优先于编译期 suffix（dev 自定义沙箱）。
+    #[test]
+    fn runtime_env_db_dir_beats_sandbox_suffix() {
+        let p = db_path_from(Some(r"D:\tmp\sandbox"), Some("Dev"));
+        assert!(
+            p.ends_with(std::path::Path::new("sandbox").join("nuphus.db")),
+            "env 指定的目录必须优先，实际 {p:?}"
+        );
+    }
+
+    /// 空白 env 视为未设置；正式版（无 env、无 suffix）使用 ClawsNext 数据目录。
+    #[test]
+    fn blank_env_respects_sandbox_and_legacy_path() {
+        let dev = db_path_from(Some("   "), Some("Dev"));
+        assert!(
+            dev.ends_with(std::path::Path::new("ClawsNextDev").join("nuphus.db")),
+            "空白 env 不应压过 suffix，实际 {dev:?}"
+        );
+        let legacy = db_path_from(Some("   "), None);
+        assert!(
+            legacy.ends_with(std::path::Path::new("ClawsNext").join("nuphus.db")),
+            "正式版必须使用 ClawsNext 数据目录，实际 {legacy:?}"
+        );
     }
 }

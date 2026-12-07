@@ -132,7 +132,7 @@ pub fn merge(ocr_blocks: &[OcrBlock], yolo_elements: &[Element]) -> Vec<UiElemen
 /// - 返回 `PerceiveOutput`，含合并元素、OCR/YOLO 数量与 YOLO 可用性。
 pub fn perceive_image(path: &str) -> Result<PerceiveOutput, String> {
     let models_dir = resolve_models_dir().ok_or_else(|| {
-        "未找到模型目录，请设置 NUPHUS_MODELS_DIR 环境变量或确保模型文件位于 data_dir/Nuphus/models".to_string()
+        "未找到模型目录，请设置 CLAWSNEXT_MODELS_DIR 环境变量或确保模型文件位于 data_dir/ClawsNext/models".to_string()
     })?;
     validate_ocr_models(&models_dir).map_err(|e| {
         format!(

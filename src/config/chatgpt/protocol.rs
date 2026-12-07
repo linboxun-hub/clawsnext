@@ -32,7 +32,7 @@ pub(super) fn oauth_config(host: &str, client: Option<&str>) -> ProviderOAuth {
         ),
     ]);
     if client.is_none() {
-        extra.insert("agent_name_hint".into(), "Nuphus".into());
+        extra.insert("agent_name_hint".into(), "ClawsNext".into());
     }
     ProviderOAuth {
         account_ref: client.map(str::to_owned),
@@ -155,7 +155,7 @@ mod tests {
         let url = reqwest::Url::parse(&attempt.authorize_url).unwrap();
         let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
         assert_eq!(query["client_id"], DYNAMIC_CLIENT);
-        assert_eq!(query["agent_name_hint"], "Nuphus");
+        assert_eq!(query["agent_name_hint"], "ClawsNext");
         assert_eq!(
             query["redirect_uri"],
             "http://127.0.0.1:54321/auth/callback"

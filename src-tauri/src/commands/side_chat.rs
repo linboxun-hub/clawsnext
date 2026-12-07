@@ -16,7 +16,7 @@
 //!   （ExecutionStarted / Completed 等）不进主通道；执行过程事件
 //!   （ToolCallStart / ToolCallEnd / LlmTextDelta / ToolOutputLine）经
 //!   [`SideChatEmitter`] 发独立频道 `'side-chat-event'`，主会话的
-//!   `'nuphus-event'` 通道零占用；
+//!   `'clawsnext-event'` 通道零占用；
 //! - **不污染执行态**：工具集自带独立 `SharedSignals`（`ToolRegistry::exec*` 默认
 //!   新建），`run_free` 入口置的 `Running` 只落在隔离信号上——前端 HUD、终止按钮、
 //!   会话锁、任务面板对此无感知；执行中追加指令同样只写这份隔离队列
@@ -139,9 +139,9 @@ fn system_prompt(
          （knowledge_search 搜「构建 验证」，Read 全文）。核心是 §0 三问门禁：\
          已改动且影响交付结论、有结论消费方、本机能做——任一为「否」即不跑。\
          零行为改动（只碰注释 / 提示词字符串 / 排版 / 文档）按 §1 **不跑**，\
-         核对目标行即止。Nuphus 仓库一律 `--release` 增量；\
+         核对目标行即止。ClawsNext 仓库一律 `--release` 增量；\
          测试目标别选错，选错会报 0 tests passed 假绿；\
-          禁止 kill nuphus 自身进程、禁止另建 target 目录。\
+          禁止 kill clawsnext 自身进程、禁止另建 target 目录。\
           target 目录锁是单实例：本机已有其它 cargo 在跑时，新的 cargo 命令会被\
           工具层直接拒绝（「另一构建正在进行」）——那是防静默排队的保护，不是故障，\
           稍后重试或与用户确认错峰即可。",
@@ -165,7 +165,7 @@ fn system_prompt(
 
 ## Identity
 
-你是 Nuphus 的协作助手：创意方案 · 探索调研 · 临时任务 · 核对审计。
+你是 ClawsNext 的协作助手：创意方案 · 探索调研 · 临时任务 · 核对审计。
 与主会话并行协作；你的回复默认只留在本面板，经用户显式操作才回传——
 「送入主对话」进主会话输入栏，「直接提交」直达主会话，两者都是全文。
 {address_line}
@@ -198,7 +198,7 @@ fn system_prompt(
 ## 工具用法
 | 需要 | 用 |
 |---|---|
-| 查 Nuphus 知识 / 技能细节 | `skill_query` → `skill_read` |
+| 查 ClawsNext 知识 / 技能细节 | `skill_query` → `skill_read` |
 | 查既往结论、历史决策 | `memory_search`（只读；本会话不写记忆） |
 | 读代码 / 配置 / 知识库文件 | Read / Grep / Glob（文件读写关闭时跳过） |
 | 核对时效性信息 | `web_search` → `web_extract`（联网关闭时跳过） |
@@ -426,7 +426,7 @@ fn resolve_client(
 
 /// Side Chat 独立事件发射器：只发 `'side-chat-event'` 一个频道。
 ///
-/// 与主会话通道（`'nuphus-event'`）零交集：ToolCallStart / ToolCallEnd /
+/// 与主会话通道（`'clawsnext-event'`）零交集：ToolCallStart / ToolCallEnd /
 /// LlmTextDelta / ToolOutputLine 经这里直达前端侧边面板（前端按
 /// session_key 过滤后渲染实时执行过程），主会话的 useEvents 监听的是另一个
 /// 事件名，永不被污染。轮次级事件（ExecutionStarted / Completed）在发射点
@@ -2185,7 +2185,7 @@ mod tests {
         let prompt = system_prompt(all_off, "test-model", None, "用户");
 
         // 身份：协作助手 + 职责表（四大定位逐项在表内）
-        assert!(prompt.contains("Nuphus 的协作助手"));
+        assert!(prompt.contains("ClawsNext 的协作助手"));
         assert!(prompt.contains("创意方案"));
         assert!(prompt.contains("探索调研"));
         assert!(prompt.contains("临时任务"));

@@ -206,7 +206,7 @@ pub async fn test_laya_connection(
             fingerprint: "connection-test".into(),
             app: AppIdentity {
                 id: "nuphus-settings".into(),
-                display_name: "Nuphus Settings".into(),
+                display_name: "ClawsNext Settings".into(),
             },
             window: WindowIdentity {
                 id: "laya-settings".into(),

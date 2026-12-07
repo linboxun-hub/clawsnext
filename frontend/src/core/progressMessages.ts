@@ -66,6 +66,8 @@ export function composeAssistantReplies<
     traceItems?: unknown[]
     images?: string[]
     audio?: string[]
+    /** 流式中（live）的空 assistant 隐去；已封口（done）的保留（见末尾 filter 注释） */
+    runtime?: 'live' | 'done'
   },
 >(messages: T[]): T[] {
   const out: T[] = []
@@ -93,12 +95,20 @@ export function composeAssistantReplies<
     }
   }
   // Tool-only placeholders have their own activity line, never an empty chat bubble.
+  // 空 content 的 assistant 只在**流式中**（runtime live）才隐去——那是还没收到
+  // 首个 token 的气泡。已封口（runtime done）的空气泡必须保留：它是一轮真实
+  // 执行的记录（meta 条的耗时/步数还在），隐掉等于让「上一轮回复凭空消失」，
+  // 而恢复只能等一次历史重拉或下一次完成的 sid() 回退——2026-11-28 实测回归：
+  // 完成事件丢失/只走 reasoning 通道时，回复仅靠 timeline 当着可见，用户一发
+  // 消息 execution_started 清 timeline → 气泡回落空 content → 被这里整条过滤。
+  // 历史消息（runtime 缺省）行为不变：fold 阶段已丢过一轮空 assistant。
   return out.filter(
     message =>
       message.role !== 'assistant' ||
       message.content.trim() ||
       message.images?.length ||
-      message.audio?.length,
+      message.audio?.length ||
+      message.runtime === 'done',
   )
 }
 
@@ -143,4 +153,58 @@ export function continueReplyAfterUser<
       traceItems: [],
     },
   ]
+}
+
+/**
+ * 本回合的 live 气泡是否被 composed 列表隐去（空 content，见 composeAssistantReplies
+ * 的过滤条件）——**过程流锚点是否失效**的判据。
+ *
+ * 失效形状（2026-11-29 正式版实测）：live 气泡空 content 时不在 composed 列表里，
+ * ChatPanel 的 lastAssistantIdx（composed 末条 assistant）于是指向**上一条已封口的
+ * 回复**。此时若把本回合的过程流 / turnSegments / toolParts / planData 挂给它，会把
+ * 它的正文整个顶掉——用户看到上一个回复只剩 "Used 2 tools"、正文消失，本回合封口后
+ * live 气泡出现它又"自己回来"。
+ *
+ * 返回 true = 锚点已失效，所有 isLastAssistant 消费点必须熄火（过程流改挂尾部插槽）。
+ * 同时覆盖「用户执行中追加发送」：那时最后一条 raw 消息是 user，但**最后一条
+ * assistant** 仍是本回合的 live 气泡，按 assistant 找就不会漏。
+ */
+export function isLiveTurnOwnerHidden<
+  T extends {
+    id: string
+    role: string
+    runtime?: 'live' | 'done'
+    content?: string
+    images?: string[]
+    audio?: string[]
+  },
+>(records: T[], composed: T[]): boolean {
+  let lastAssistantIndex = -1
+  for (let i = records.length - 1; i >= 0; i--) {
+    if (records[i].role === 'assistant') {
+      lastAssistantIndex = i
+      break
+    }
+  }
+  if (lastAssistantIndex < 0) return false
+  const owner = records[lastAssistantIndex]!
+  if (owner.runtime !== 'live') return false
+  if (composed.some(m => m.id === owner.id)) return false
+
+  // composeAssistantReplies 合并连续 assistant 时保留首条 id。桌面发送会先建
+  // 乐观气泡，execution_started 再建真正的 live 气泡；两者合并后 owner.id 已不在
+  // composed 里，但正文可能已经可见。此时不能仅凭 id 判隐藏，否则本回合工具行会
+  // 全部落到尾部，形成「四段正文 + 四行工具」的错位截图（2026-12-06 回归）。
+  // 只向回检查同一 user 边界内的 live 气泡；遇到已封口回复即停止，避免把上一轮
+  // 的正文当成本轮可见性证据。
+  for (let i = lastAssistantIndex; i >= 0; i--) {
+    const candidate = records[i]!
+    if (candidate.role === 'user') break
+    if (candidate.role !== 'assistant') continue
+    if (candidate.runtime === 'done') break
+    if (candidate.content?.trim() || candidate.images?.length || candidate.audio?.length) {
+      return false
+    }
+  }
+  return true
 }

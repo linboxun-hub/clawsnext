@@ -10,7 +10,7 @@ describe('ServerAddressControl', () => {
   it('shows the current endpoint and reports the no-op state', () => {
     render(<ServerAddressControl defaultExpanded />)
 
-    expect(screen.getByText('Nuphus 服务端')).toBeTruthy()
+    expect(screen.getByText('ClawsNext 服务端')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '打开' }))
 
     expect(screen.getByText('当前已连接这个服务端')).toBeTruthy()

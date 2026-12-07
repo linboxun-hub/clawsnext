@@ -68,7 +68,7 @@ const SWITCH_NOTICE_THROTTLE_MS = 2000
  * 为什么不用后端 active 会话做判据：active 只活在内存（`state.runtime`），重启即空，
  * `list_shelf_sessions` 首轮没有任何 `is_active` 条目 —— 拿它判断必然落空。
  */
-const RAIL_LAST_PROJECT_KEY = 'nuphus:rail-last-project'
+const RAIL_LAST_PROJECT_KEY = 'clawsnext:rail-last-project'
 
 /** updated_at（Unix 毫秒）→ 行尾相对时间（刚刚 / N分钟 / N小时 / N天） */
 function relativeTime(ms: number, t: (key: string, ...args: string[]) => string): string {
@@ -1278,8 +1278,14 @@ export default function SessionRail({
   const handleCreateProject = useCallback(
     async (name: string, path: string): Promise<boolean> => {
       if (!onSwitchProjectDir) return false
+      const targetWasArchived = archivedProjects.some(
+        project => normalizePathKey(project.path) === normalizePathKey(path),
+      )
       try {
         await setProjectBookmarks(buildBookmarkTable(projects, archivedProjects, name, path))
+        // 后端整表替换会刻意保留旧 archived 标记；新建项目是明确的「恢复并使用」
+        // 意图，必须再走专用命令显式解除归档，否则刚建的组会被隐藏（2026-12-06 回归）。
+        if (targetWasArchived) await setProjectFolderArchived(path, false)
       } catch (e) {
         flashNotice(errorText(e))
         return false

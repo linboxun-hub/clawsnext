@@ -738,7 +738,7 @@ fn capture_native(
 ) -> Result<NativeSnapshot, AutomationError> {
     check_deadline(deadline)?;
     if !trusted() {
-        return Err(AutomationError::Observation("macOS Accessibility permission is required; enable Nuphus in System Settings > Privacy & Security > Accessibility".into()));
+        return Err(AutomationError::Observation("macOS Accessibility permission is required; enable ClawsNext in System Settings > Privacy & Security > Accessibility".into()));
     }
     let (app, window, pid) = target_elements(scope, deadline)?;
     enable_application_accessibility(&app, pid, deadline)?;

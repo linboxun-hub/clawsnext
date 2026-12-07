@@ -5,7 +5,7 @@
  * 目的：引导用户用一个主屏图标随时独立开启，不被微信/抖音等宿主 App 锁死。
  *
  * 图标心智（2026-11-07 本地化口径）：
- * - iOS/Android 均默认通过无线局域网访问本机 Nuphus。
+ * - iOS/Android 均默认通过无线局域网访问本机 ClawsNext。
  * - 自定义服务端由用户自行部署；HTTPS 远程入口可按需添加到主屏幕。
  *
  * 交互：
@@ -18,8 +18,8 @@ import { X, Share } from 'lucide-react'
 import { isPrivateHost, isStandalone } from '../connection'
 import { t } from '../i18n'
 
-const A2HS_DISMISSED_KEY = 'nuphus_mobile_a2hs_dismissed'
-const A2HS_DISMISSED_KEY_LAN = 'nuphus_mobile_a2hs_dismissed_lan'
+const A2HS_DISMISSED_KEY = 'clawsnext_mobile_a2hs_dismissed'
+const A2HS_DISMISSED_KEY_LAN = 'clawsnext_mobile_a2hs_dismissed_lan'
 
 function detectStandalone(): boolean {
   return isStandalone()

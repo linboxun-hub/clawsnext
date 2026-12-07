@@ -41,6 +41,48 @@ fn bring_to_front_no_activate<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) 
     let _ = win.unminimize();
 }
 
+/// 事件链里的窗口动作：投递到主线程执行，**调用方不等待**。
+///
+/// 为什么必须投递：tao 的 `window.show()/set_always_on_top()/set_size()` 在
+/// 非主线程上会同步等待主线程事件循环。启动期 setup 尚未返回（便携快捷方式
+/// PowerShell、Shelf 预热、STT 预加载都在主线程上）时，agent 收尾链
+/// （HudUpdate → ExecutionCompleted → LeaderDone）会被堵在第一个窗口动作上
+/// 数十秒，前端读到的执行态一直是 running —— 表现为「Thinking… 一直转、
+/// 用时一直走」（2026-11-20 实测：模型 1.5s 答完，收尾被堵 52s）。
+/// 投递后调用方立即返回，窗口动作照常在主线程执行，顺序不变。
+#[derive(Debug, Clone)]
+enum UiAction {
+    HudShow {
+        text: String,
+        phase: String,
+        seq: u64,
+    },
+    HudHide,
+    FocusMain,
+    RaiseMainNoActivate,
+}
+
+fn post_ui<R: tauri::Runtime>(app: &tauri::AppHandle<R>, action: UiAction) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || match action {
+        UiAction::HudShow { text, phase, seq } => {
+            crate::commands::hud::show(&handle, &text, &phase, seq)
+        }
+        UiAction::HudHide => crate::commands::hud::hide(&handle),
+        UiAction::FocusMain => {
+            if let Some(main) = handle.get_webview_window("main") {
+                let _ = main.show();
+                let _ = main.set_focus();
+            }
+        }
+        UiAction::RaiseMainNoActivate => {
+            if let Some(main) = handle.get_webview_window("main") {
+                bring_to_front_no_activate(&main);
+            }
+        }
+    });
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct FramedEvent {
     pub seq: u64,
@@ -68,6 +110,13 @@ impl<R: tauri::Runtime> EventEmitter for TauriEventEmitter<R> {
     fn emit(&self, event: NuphusEvent) {
         let seq = self.seq.fetch_add(1, Ordering::SeqCst);
 
+        // 执行中「当前轮」快照：迟到订阅者（手机端执行中重连）靠 /agent-status 取回
+        // 本轮已产生的思考/文本/工具调用。放在事件出口是为了零遗漏——所有 NuphusEvent
+        // 都经过这里，不需要在各 runtime 分支重复埋点。
+        if let Some(st) = self.app.try_state::<crate::state::AppState>() {
+            st.apply_live_turn(&event);
+        }
+
         // ── 窗口可见性管理 ──
         // HudUpdate: 恢复 HUD 窗口尺寸+位置，确保可见（创建时 visible=false）
         // UserInputRequest: 确保主窗口在前台（用户能看到输入弹窗）
@@ -86,7 +135,14 @@ impl<R: tauri::Runtime> EventEmitter for TauriEventEmitter<R> {
                         Some(remain_text) => {
                             // 留任工具仍在跑：本终态帧之外补发其 running（fresh seq）
                             let seq2 = self.seq.fetch_add(1, Ordering::SeqCst);
-                            crate::commands::hud::show(&self.app, &remain_text, "running", seq2);
+                            post_ui(
+                                &self.app,
+                                UiAction::HudShow {
+                                    text: remain_text,
+                                    phase: "running".into(),
+                                    seq: seq2,
+                                },
+                            );
                             (text.clone(), phase.clone())
                         }
                         None => (text.clone(), phase.clone()),
@@ -97,12 +153,19 @@ impl<R: tauri::Runtime> EventEmitter for TauriEventEmitter<R> {
                 // Delegate to shared show/hide logic (off-screen positioning,
                 // force-close fallback, etc.)
                 if phase == "hidden" || phase == "hide" {
-                    crate::commands::hud::hide(&self.app);
+                    post_ui(&self.app, UiAction::HudHide);
                 } else {
                     // HUD 消费端按全局 seq 单调排序：迟到/乱序的 running 不会再
                     // 覆盖已落地的终态 done（计时器完成不退表的根源）。直调
                     // show 的旁路（main.rs / llm.rs）传 seq=0，前端恒生效。
-                    crate::commands::hud::show(&self.app, &text, &phase, seq);
+                    post_ui(
+                        &self.app,
+                        UiAction::HudShow {
+                            text: text.clone(),
+                            phase: phase.clone(),
+                            seq,
+                        },
+                    );
                 }
             }
             NuphusEvent::ToolCallStart {
@@ -117,7 +180,14 @@ impl<R: tauri::Runtime> EventEmitter for TauriEventEmitter<R> {
                     nuphus::hud_arbiter::on_tool_call_start_with(call_id, tool_name, Some(params))
                 {
                     let seq2 = self.seq.fetch_add(1, Ordering::SeqCst);
-                    crate::commands::hud::show(&self.app, &text, "running", seq2);
+                    post_ui(
+                        &self.app,
+                        UiAction::HudShow {
+                            text,
+                            phase: "running".into(),
+                            seq: seq2,
+                        },
+                    );
                 }
             }
             NuphusEvent::ToolCallEnd {
@@ -131,13 +201,27 @@ impl<R: tauri::Runtime> EventEmitter for TauriEventEmitter<R> {
                     ToolEndAction::None => {}
                     ToolEndAction::SwitchRunning(text) => {
                         let seq2 = self.seq.fetch_add(1, Ordering::SeqCst);
-                        crate::commands::hud::show(&self.app, &text, "running", seq2);
+                        post_ui(
+                            &self.app,
+                            UiAction::HudShow {
+                                text,
+                                phase: "running".into(),
+                                seq: seq2,
+                            },
+                        );
                     }
                     ToolEndAction::SynthTerminal { phase, text } => {
                         // 活跃集清空且仍处 running 显示：合成终态收尾计时
                         // （覆盖 sub_task 提示工具/shell 前台超时等无终态路径）
                         let seq2 = self.seq.fetch_add(1, Ordering::SeqCst);
-                        crate::commands::hud::show(&self.app, &text, phase, seq2);
+                        post_ui(
+                            &self.app,
+                            UiAction::HudShow {
+                                text,
+                                phase: phase.to_string(),
+                                seq: seq2,
+                            },
+                        );
                     }
                 }
             }
@@ -158,30 +242,23 @@ impl<R: tauri::Runtime> EventEmitter for TauriEventEmitter<R> {
                 // 置前；SecurityCheck 的置前是安全审批语义，不经本开关。
                 nuphus::hud_arbiter::flush_all();
                 if nuphus::config::UserPreferences::load().raise_on_done {
-                    if let Some(main) = self.app.get_webview_window("main") {
-                        bring_to_front_no_activate(&main);
-                    }
+                    post_ui(&self.app, UiAction::RaiseMainNoActivate);
                 }
             }
             NuphusEvent::UserInputRequest { .. } => {
-                if let Some(main) = self.app.get_webview_window("main") {
-                    let _ = main.show();
-                    let _ = main.set_focus();
-                }
+                post_ui(&self.app, UiAction::FocusMain);
             }
             NuphusEvent::SecurityCheck { tool, .. }
                 if tool == nuphus::tools::desktop_approval::EVENT_TOOL =>
             {
-                if let Some(main) = self.app.get_webview_window("main") {
-                    bring_to_front_no_activate(&main);
-                }
+                post_ui(&self.app, UiAction::RaiseMainNoActivate);
             }
             _ => {}
         }
 
         let _ = self
             .app
-            .emit("nuphus-event", FramedEvent { seq, inner: event });
+            .emit("clawsnext-event", FramedEvent { seq, inner: event });
     }
 }
 // ============================================================================

@@ -1,9 +1,12 @@
 fn main() {
     // ═══ 中继凭据编译期注入（开源仓库不硬编码，2026-08-26 审计）═══
-    // 官方发布构建设置 NUPHUS_RELAY_DEVICE_TOKEN / NUPHUS_RELAY_CALLER_TOKEN 环境变量，
+    // 官方发布构建设置 CLAWSNEXT_RELAY_DEVICE_TOKEN / CLAWSNEXT_RELAY_CALLER_TOKEN 环境变量，
     // 经 cargo:rustc-env 内嵌进二进制（源码端 env! 读取）；用户自建 build 无环境变量 →
     // 空 token，ensure_default_config 留空，用户自建中继自行配置 relay_client.json。
-    for key in ["NUPHUS_RELAY_DEVICE_TOKEN", "NUPHUS_RELAY_CALLER_TOKEN"] {
+    for key in [
+        "CLAWSNEXT_RELAY_DEVICE_TOKEN",
+        "CLAWSNEXT_RELAY_CALLER_TOKEN",
+    ] {
         let v = std::env::var(key).unwrap_or_default();
         println!("cargo:rerun-if-env-changed={}", key);
         println!("cargo:rustc-env={}={}", key, v);
@@ -62,7 +65,7 @@ fn main() {
     }
 
     // Linux：sherpa/onnxruntime 的 .so 由 tauri.linux.conf.json 的 bundle.resources
-    // 拷进 deb /usr/lib/Nuphus/sherpa/（AppImage 复用同一布局 AppDir/usr/lib/Nuphus/sherpa/），
+    // 拷进 deb /usr/lib/ClawsNext/sherpa/（AppImage 复用同一布局 AppDir/usr/lib/ClawsNext/sherpa/），
     // 二进制的 rpath 必须指向那里，否则启动即
     // "error while loading shared libraries: libsherpa-onnx-c-api.so: No such file or directory"。
     // $ORIGIN 覆盖 dev 布局（sync_sherpa_libs 把 .so 拷到 target/<profile>/ 与二进制同目录）。
@@ -72,7 +75,7 @@ fn main() {
     #[cfg(target_os = "linux")]
     {
         println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN");
-        println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/Nuphus/sherpa");
+        println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/ClawsNext/sherpa");
         println!("cargo:rustc-link-arg=-Wl,--disable-new-dtags");
     }
 
@@ -480,17 +483,17 @@ fn guard_sherpa_runtime_lib_locked() {
     }
     println!("cargo:warning=");
     println!(
-        "cargo:warning=  这些文件是上一次运行的 Nuphus 实例已加载的 DLL，Windows 不允许覆盖写入。"
+        "cargo:warning=  这些文件是上一次运行的 ClawsNext 实例已加载的 DLL，Windows 不允许覆盖写入。"
     );
     println!("cargo:warning=  tauri-build 需要把它们从 desktop/sherpa/ 重新拷贝到 {}/，因此构建无法继续。",
         profile_dir.display());
     println!("cargo:warning=");
     println!("cargo:warning=  请先退出正在运行的实例，然后重新构建：");
     println!("cargo:warning=");
-    println!("cargo:warning=    # 关闭托盘/窗口里的 Nuphus，或直接：");
+    println!("cargo:warning=    # 关闭托盘/窗口里的 ClawsNext，或直接：");
     println!("cargo:warning=");
     #[cfg(target_os = "windows")]
-    println!("cargo:warning=    taskkill /IM nuphus.exe /F");
+    println!("cargo:warning=    taskkill /IM ClawsNext.exe /F");
     println!("cargo:warning=");
     println!("cargo:warning=  （这是预期行为，不是构建配置错误；源码本身没有问题。）");
 
@@ -878,7 +881,7 @@ fn ensure_yolo_model() {
     }
 }
 
-/// 将 src-tauri/desktop/models/ 下的所有模型文件同步到 data_dir/Nuphus/models/
+/// 将 src-tauri/desktop/models/ 下的所有模型文件同步到 data_dir/ClawsNext/models/
 /// 保证 resolve_models_dir() 第2步（用户数据目录）可以直接命中，无需 fallback。
 fn sync_models_to_data_dir() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
@@ -886,12 +889,25 @@ fn sync_models_to_data_dir() {
         .join("desktop")
         .join("models");
 
-    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时同步到 <沙箱>/models，避免构建污染正式安装版；
-    // 未设置时保持原 APPDATA/Nuphus/models 行为（缺省不变）。
-    let data_dir = match std::env::var("NUPHUS_APP_DATA_DIR") {
+    // dev 沙箱：CLAWSNEXT_APP_DATA_DIR 非空时同步到 <沙箱>/models，避免构建污染正式安装版；
+    // 编译期 suffix（CLAWSNEXT_SANDBOX_SUFFIX=Dev）同样把目标改成 APPDATA/ClawsNextDev/models，
+    // 使 release 沙箱包在无 env 启动时仍能命中自己那份模型；未设置时保持原行为（缺省不变）。
+    let suffix = std::env::var("CLAWSNEXT_SANDBOX_SUFFIX")
+        .or_else(|_| std::env::var("NUPHUS_SANDBOX_SUFFIX"))
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+    let data_dir = match std::env::var("CLAWSNEXT_APP_DATA_DIR")
+        .or_else(|_| std::env::var("NUPHUS_APP_DATA_DIR"))
+    {
         Ok(d) if !d.trim().is_empty() => std::path::PathBuf::from(d).join("models"),
         _ => match std::env::var("APPDATA") {
-            Ok(d) => std::path::PathBuf::from(d).join("Nuphus").join("models"),
+            Ok(d) => {
+                let name = match suffix.as_deref() {
+                    Some(s) => format!("ClawsNext{}", s.trim()),
+                    None => "ClawsNext".to_string(),
+                };
+                std::path::PathBuf::from(d).join(name).join("models")
+            }
             Err(_) => {
                 println!("cargo:warning=无法获取 APPDATA，跳过模型同步");
                 return;

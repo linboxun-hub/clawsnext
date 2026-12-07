@@ -59,11 +59,11 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | null>(null)
 
-const LS_THEME = 'nuphus_theme'
+const LS_THEME = 'clawsnext_theme'
 /** 旧版单自定义主题 key（迁移源） */
-const LS_CUSTOM_THEME_LEGACY = 'nuphus_custom_theme'
-const LS_CUSTOM_THEMES = 'nuphus_custom_themes'
-const LS_CUSTOM_ACTIVE = 'nuphus_custom_active'
+const LS_CUSTOM_THEME_LEGACY = 'clawsnext_custom_theme'
+const LS_CUSTOM_THEMES = 'clawsnext_custom_themes'
+const LS_CUSTOM_ACTIVE = 'clawsnext_custom_active'
 
 /** 读取「我的主题」列表 + 激活 id。自动迁移旧版单主题存储。 */
 function readCustomThemes(): { themes: CustomTheme[]; activeId: string | null } {

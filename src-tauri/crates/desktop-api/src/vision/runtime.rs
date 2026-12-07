@@ -82,8 +82,9 @@ mod tests {
 
     #[test]
     fn app_bundle_prefers_frameworks_over_executable_sibling() {
-        let executable = Path::new("Applications/Nuphus.app/Contents/MacOS/nuphus");
-        let bundled = Path::new("Applications/Nuphus.app/Contents/Frameworks/libonnxruntime.dylib");
+        let executable = Path::new("Applications/ClawsNext.app/Contents/MacOS/clawsnext");
+        let bundled =
+            Path::new("Applications/ClawsNext.app/Contents/Frameworks/libonnxruntime.dylib");
         let sibling = executable.parent().unwrap().join("libonnxruntime.dylib");
         assert_eq!(
             macos_runtime_path(executable, None, |path| path == bundled || path == sibling)
@@ -94,7 +95,7 @@ mod tests {
 
     #[test]
     fn dev_build_uses_library_next_to_executable() {
-        let executable = Path::new("target/debug/nuphus");
+        let executable = Path::new("target/debug/clawsnext");
         let library = Path::new("target/debug/libonnxruntime.dylib");
         assert_eq!(
             macos_runtime_path(executable, None, |path| path == library).unwrap(),
@@ -104,9 +105,10 @@ mod tests {
 
     #[test]
     fn explicit_override_never_falls_back_to_bundle() {
-        let executable = Path::new("Applications/Nuphus.app/Contents/MacOS/nuphus");
+        let executable = Path::new("Applications/ClawsNext.app/Contents/MacOS/clawsnext");
         let explicit = Path::new("custom/missing.dylib");
-        let bundled = Path::new("Applications/Nuphus.app/Contents/Frameworks/libonnxruntime.dylib");
+        let bundled =
+            Path::new("Applications/ClawsNext.app/Contents/Frameworks/libonnxruntime.dylib");
         assert_eq!(
             macos_runtime_path(executable, Some(explicit.as_os_str()), |path| path
                 == bundled)
@@ -117,7 +119,7 @@ mod tests {
 
     #[test]
     fn relative_override_resolves_against_executable_before_loader_search() {
-        let executable = Path::new("target/debug/nuphus");
+        let executable = Path::new("target/debug/clawsnext");
         let library = Path::new("target/debug/custom/runtime.dylib");
         assert_eq!(
             macos_runtime_path(
@@ -132,7 +134,7 @@ mod tests {
 
     #[test]
     fn empty_override_uses_layout_and_missing_library_is_recoverable() {
-        let executable = Path::new("target/debug/nuphus");
+        let executable = Path::new("target/debug/clawsnext");
         let library = Path::new("target/debug/libonnxruntime.dylib");
         assert_eq!(
             macos_runtime_path(executable, Some(OsStr::new("")), |path| path == library).unwrap(),

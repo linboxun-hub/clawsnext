@@ -125,7 +125,7 @@ pub async fn capture(target: &Target, scope: Scope) -> Result<Frame> {
         // omitted, which is not a valid observation of the requested target.
         if !unsafe { CGPreflightScreenCaptureAccess() } {
             return Err(DesktopError::CaptureFailed(
-                "截图需要录屏权限，请在系统设置→隐私与安全性→录屏中授权 Nuphus 后重试".into(),
+                "截图需要录屏权限，请在系统设置→隐私与安全性→录屏中授权 ClawsNext 后重试".into(),
             ));
         }
     }

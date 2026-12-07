@@ -3,12 +3,12 @@
 //! 与主 crate `src/desktop/mod.rs::resolve_models_dir` 保持同一优先级，保证
 //! nuphus-mcp / 主程序 / desktop-api 三条调用链命中同一个模型目录：
 //! 1. 环境变量 `NUPHUS_MODELS_DIR`
-//! 2. 用户数据目录 `NUPHUS_APP_DATA_DIR` > `data_dir/Nuphus/models`
+//! 2. 用户数据目录 `NUPHUS_APP_DATA_DIR` > `data_dir/ClawsNext/models`
 //! 3. exe 相对路径候选
 //! 4. cwd 相对路径候选（开发/测试环境）
 //!
 //! dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时 data 家族根改指向沙箱；未设置时
-//! 缺省 `dirs::data_dir()/Nuphus`，正式安装版行为不变。
+//! 缺省 `dirs::data_dir()/ClawsNext`，正式安装版行为不变。
 //! 本 crate 不依赖 nuphus core（core 反向依赖本 crate），故在下方本地复刻解析逻辑。
 //!
 //! `models_dir_for_write` 是下载器的落盘目标（可创建）；`resolve_models_dir`
@@ -25,15 +25,36 @@ pub const PADDLE_DICT: &str = "ch_PP-OCR_keys_v1.txt";
 /// YOLO UI 元素检测模型（icon_detect.onnx，~80 MB，可选增强）
 pub const YOLO_MODEL: &str = "icon_detect.onnx";
 
-/// data 家族根：`NUPHUS_APP_DATA_DIR` > `dirs::data_dir()/Nuphus`。
+/// 编译期沙箱后缀（与 core `utils::sandbox_suffix` 同义；
+/// 本 crate 不依赖 core，故本地复刻）。
+fn sandbox_suffix() -> Option<&'static str> {
+    option_env!("CLAWSNEXT_SANDBOX_SUFFIX")
+        .or_else(|| option_env!("NUPHUS_SANDBOX_SUFFIX"))
+        .filter(|s| !s.trim().is_empty())
+}
+
+fn env_path(new_key: &str, legacy_key: &str) -> Option<String> {
+    std::env::var(new_key)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            std::env::var(legacy_key)
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
+}
+
+/// data 家族根：`NUPHUS_APP_DATA_DIR` > `dirs::data_dir()/ClawsNext{suffix}`。
 /// 本地复刻 `nuphus::utils::nuphus_app_data_dir()`（避免 core↔desktop-api 循环依赖）。
 fn app_data_dir() -> Option<PathBuf> {
-    if let Ok(dir) = std::env::var("NUPHUS_APP_DATA_DIR") {
-        if !dir.trim().is_empty() {
-            return Some(PathBuf::from(dir));
-        }
+    if let Some(dir) = env_path("CLAWSNEXT_APP_DATA_DIR", "NUPHUS_APP_DATA_DIR") {
+        return Some(PathBuf::from(dir));
     }
-    dirs::data_dir().map(|d| d.join("Nuphus"))
+    // 沙箱包双击启动无 env：必须落 ClawsNext{suffix}，否则会读正式版的 OCR 模型目录。
+    dirs::data_dir().map(|d| match sandbox_suffix() {
+        Some(s) => d.join(format!("ClawsNext{s}")),
+        None => d.join("ClawsNext"),
+    })
 }
 
 /// PaddleOCR 必需的三个文件
@@ -42,15 +63,15 @@ pub const PADDLE_OCR_FILES: [&str; 3] = [PADDLE_DET_MODEL, PADDLE_REC_MODEL, PAD
 /// 解析已存在的模型目录（只读，不创建）。
 pub fn resolve_models_dir() -> Option<PathBuf> {
     // 1. 环境变量 NUPHUS_MODELS_DIR
-    if let Ok(dir) = std::env::var("NUPHUS_MODELS_DIR") {
+    if let Some(dir) = env_path("CLAWSNEXT_MODELS_DIR", "NUPHUS_MODELS_DIR") {
         let p = PathBuf::from(&dir);
         if p.exists() {
-            tracing::debug!("[models] 从 NUPHUS_MODELS_DIR 加载: {}", p.display());
+            tracing::debug!("[models] 从 CLAWSNEXT_MODELS_DIR 加载: {}", p.display());
             return Some(p);
         }
     }
 
-    // 2. 用户数据目录（dev 沙箱：NUPHUS_APP_DATA_DIR 覆盖；缺省 dirs::data_dir()/Nuphus/models）
+    // 2. 用户数据目录（dev 沙箱：NUPHUS_APP_DATA_DIR 覆盖；缺省 dirs::data_dir()/ClawsNext/models）
     if let Some(p) = app_data_dir().map(|d| d.join("models")) {
         if p.exists() {
             tracing::debug!("[models] 从 data_dir 加载: {}", p.display());
@@ -108,15 +129,15 @@ pub fn resolve_models_dir() -> Option<PathBuf> {
 }
 
 /// 下载器的落盘目标：优先 `NUPHUS_MODELS_DIR`，否则 `NUPHUS_APP_DATA_DIR` > 用户数据目录，必要时创建。
-/// dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时写入沙箱；未设置时缺省 `dirs::data_dir()/Nuphus/models`。
+/// dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时写入沙箱；未设置时缺省 `dirs::data_dir()/ClawsNext/models`。
 pub fn models_dir_for_write() -> Result<PathBuf, String> {
-    if let Ok(dir) = std::env::var("NUPHUS_MODELS_DIR") {
+    if let Some(dir) = env_path("CLAWSNEXT_MODELS_DIR", "NUPHUS_MODELS_DIR") {
         let p = PathBuf::from(&dir);
         std::fs::create_dir_all(&p)
             .map_err(|e| format!("创建模型目录失败 {}: {e}", p.display()))?;
         return Ok(p);
     }
-    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时写入沙箱；未设置时缺省 dirs::data_dir()/Nuphus/models。
+    // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时写入沙箱；未设置时缺省 dirs::data_dir()/ClawsNext/models。
     let p = app_data_dir()
         .ok_or_else(|| "无法定位用户数据目录 (dirs::data_dir 返回 None)".to_string())?
         .join("models");

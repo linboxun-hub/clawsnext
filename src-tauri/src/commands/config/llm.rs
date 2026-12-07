@@ -1826,19 +1826,9 @@ pub(crate) fn resolve_effort_tiers(
     (Vec::new(), toml_default.map(String::from))
 }
 
-#[tauri::command(async)]
-pub fn list_models(_state: State<'_, AppState>) -> Result<Vec<nuphus::api::ModelInfo>, String> {
-    use nuphus::config::ModelRegistry;
-
-    let registry = if let Some(path) = get_config_path() {
-        tracing::info!("loading config from: {}", path.display());
-        ModelRegistry::from_toml(path.to_str().unwrap_or("config.toml"))
-            .map_err(|e| format!("load config failed: {}", e))?
-    } else {
-        tracing::info!("no config file found, falling back to environment variables");
-        ModelRegistry::from_env().map_err(|e| format!("load from env failed: {}", e))?
-    };
-
+/// 将 ModelRegistry 投影为前端 ModelInfo 列表（桌面 list_models 与移动端
+/// /model-config 共用；任何能力/成本/上下文窗口兜底只在这里实现一次）。
+pub fn project_models(registry: &nuphus::config::ModelRegistry) -> Vec<nuphus::api::ModelInfo> {
     let mut models = Vec::new();
     let builtin = nuphus::config::registry::ProviderRegistry::builtin();
     for provider in &registry.providers {
@@ -1893,6 +1883,25 @@ pub fn list_models(_state: State<'_, AppState>) -> Result<Vec<nuphus::api::Model
                 alias: model.alias.clone(),
                 supports_streaming: model.supports_streaming,
                 supports_vision: model.supports_vision,
+                // 推理能力：ModelEntry 不存该位，取 builtin ModelDef 的事实；
+                // 无 builtin（自定义 provider）按未知处理 → false，不猜。
+                supports_reasoning: builtin_meta.map(|m| m.supports_reasoning).unwrap_or(false),
+                // 视频输入 / 工具调用 / 强制推理：**落盘值优先**（同步链路采集的
+                // 上游事实，或用户手填），其次 builtin ModelDef，最后按安全默认。
+                // tool_calling 兜底 true —— 与既有「无条件下发 tools」保持一致，
+                // 不能让既无落盘值又无 builtin 的自定义 provider 突然收不到工具定义。
+                supports_video: model
+                    .supports_video
+                    .or_else(|| builtin_meta.map(|m| m.supports_video))
+                    .unwrap_or(false),
+                supports_tool_calling: model
+                    .supports_tool_calling
+                    .or_else(|| builtin_meta.map(|m| m.supports_tool_calling))
+                    .unwrap_or(true),
+                reasoning_required: model
+                    .reasoning_required
+                    .or_else(|| builtin_meta.map(|m| m.reasoning_required))
+                    .unwrap_or(false),
                 supports_audio: model.supports_audio,
                 supports_image_generation: model.supports_image_generation,
                 // Context window: per-model metadata persisted at configure time
@@ -1910,8 +1919,28 @@ pub fn list_models(_state: State<'_, AppState>) -> Result<Vec<nuphus::api::Model
             });
         }
     }
+    models
+}
 
-    Ok(models)
+/// 桌面 list_models 的实现体：移动端复用同一配置读取路径（config.toml →
+/// 环境变量兜底），避免两端各写一套 registry 加载。
+pub fn list_models_inner() -> Result<Vec<nuphus::api::ModelInfo>, String> {
+    use nuphus::config::ModelRegistry;
+
+    let registry = if let Some(path) = get_config_path() {
+        tracing::info!("loading config from: {}", path.display());
+        ModelRegistry::from_toml(path.to_str().unwrap_or("config.toml"))
+            .map_err(|e| format!("load config failed: {}", e))?
+    } else {
+        tracing::info!("no config file found, falling back to environment variables");
+        ModelRegistry::from_env().map_err(|e| format!("load from env failed: {}", e))?
+    };
+    Ok(project_models(&registry))
+}
+
+#[tauri::command(async)]
+pub fn list_models(_state: State<'_, AppState>) -> Result<Vec<nuphus::api::ModelInfo>, String> {
+    list_models_inner()
 }
 
 /// 手动添加单模型到服务商配置（config.toml `[[providers]].models`）。
@@ -2001,9 +2030,11 @@ pub fn get_reasoning_effort(
 /// Persist a reasoning-effort value for a provider into config.toml and update
 /// the in-memory LlamaConfig so the next client build picks it up.
 /// `effort: null` or empty clears the setting (provider default).
-#[tauri::command(async)]
-pub fn set_reasoning_effort(
-    state: State<'_, AppState>,
+///
+/// 实现体抽成 `set_reasoning_effort_inner`：桌面 IPC 与移动端 HTTP 共用同一
+/// 写入口（config.toml + runtime 同步），避免两端各写一份产生偏差。
+pub fn set_reasoning_effort_inner(
+    state: &AppState,
     provider: String,
     effort: Option<String>,
 ) -> Result<String, String> {
@@ -2021,6 +2052,15 @@ pub fn set_reasoning_effort(
         Some(e) if !e.is_empty() => Ok(format!("reasoning_effort set to {} for {}", e, provider)),
         _ => Ok(format!("reasoning_effort cleared for {}", provider)),
     }
+}
+
+#[tauri::command(async)]
+pub fn set_reasoning_effort(
+    state: State<'_, AppState>,
+    provider: String,
+    effort: Option<String>,
+) -> Result<String, String> {
+    set_reasoning_effort_inner(&state, provider, effort)
 }
 
 #[tauri::command]
@@ -2293,7 +2333,7 @@ async fn fetch_provider_models(
         .build()
         .map_err(|e| format!("Create HTTP client failed: {}", e))?;
 
-    let request = client.get(&url).header("User-Agent", "Nuphus/1.0");
+    let request = client.get(&url).header("User-Agent", "ClawsNext/1.0");
     // 无 key（auth=None）完全不携带鉴权头，避免空 Bearer 被严格网关
     //（如 llama-swap）判为 401。
     let request = match &auth {
@@ -2609,6 +2649,16 @@ impl CapabilitySource for ProviderCapabilitySource<'_> {
                 .then(|| entry.input_modalities.iter().any(|m| m == "audio")),
             supports_image_generation: (!entry.output_modalities.is_empty())
                 .then(|| entry.output_modalities.iter().any(|m| m == "image")),
+            // 视频输入：`architecture.input_modalities` 含 `video`。空模态列表
+            // = 该条目未声明 → None（未知），不猜 false。
+            supports_video: (!entry.input_modalities.is_empty())
+                .then(|| entry.input_modalities.iter().any(|m| m == "video")),
+            // 工具调用：`supported_parameters` 是 OpenRouter 的权威声明；空数组
+            // = 未声明（未知）→ None。含 `tools` 才算明确支持。
+            supports_tool_calling: (!entry.supported_parameters.is_empty())
+                .then(|| entry.supported_parameters.iter().any(|p| p == "tools")),
+            // 强制推理：OpenRouter 目录没有 `required` 语义 → 未知，绝不猜。
+            reasoning_required: None,
             reasoning_efforts: (!entry.supported_efforts.is_empty())
                 .then(|| entry.supported_efforts.clone()),
             default_effort: entry.default_effort.clone(),
@@ -3089,7 +3139,7 @@ pub(super) fn query_model_metadata_from_api(
         }
     };
 
-    let mut req = client.get(&url).header("User-Agent", "Nuphus/1.0");
+    let mut req = client.get(&url).header("User-Agent", "ClawsNext/1.0");
     if let Some((h, v)) = &auth {
         req = req.header(h.as_str(), v.as_str());
     }

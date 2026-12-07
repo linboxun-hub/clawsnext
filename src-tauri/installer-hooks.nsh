@@ -1,11 +1,11 @@
-; installer-hooks.nsh — Nuphus 安装器钩子
+; installer-hooks.nsh — ClawsNext 安装器钩子
 ;
 ; ── 1. 桌面快捷方式默认创建 ─────────────────────────────────────────────
 ; 完成页上的「创建桌面快捷方式」是可选动作,用户不勾就没有图标——
 ; 「装完之后不知道从哪启动」的体验缺陷(2026-10-30 大王验收安装流程)。
 ; 安装完成后**默认创建**,同时保留完成页选项的幂等兼容(同名同目标)。
-; 与模板删除逻辑完全兼容:卸载时模板按 IsShortcutTarget($DESKTOP\Nuphus.lnk,
-; 目标 $INSTDIR\nuphus.exe)清理,名字与目标同模板语义,不产生孤儿快捷方式。
+; 与模板删除逻辑完全兼容:卸载时模板按 IsShortcutTarget($DESKTOP\ClawsNext.lnk,
+; 目标 $INSTDIR\clawsnext.exe)清理,名字与目标同模板语义,不产生孤儿快捷方式。
 ;   - passive(应用内更新)不重复:模板 Skipped 完成页时已**无条件**创建桌面
 ;     快捷方式(见 installer.nsi Section Install 结尾 ${If} $PassiveMode),
 ;     这里跳过避免重复写同一路径;
@@ -14,7 +14,7 @@
 ; 安装/升级完成后广播一次 SHCNE_ASSOCCHANGED,强制 Explorer 重建图标缓存。
 ;
 ; 为什么需要:Windows 的图标缓存以「文件路径 + 时间戳/大小」为键。安装包替换
-; nuphus.exe 的瞬间若 Explorer 恰好去读图标,会读到不完整的 PE 资源并回退成
+; clawsnext.exe 的瞬间若 Explorer 恰好去读图标,会读到不完整的 PE 资源并回退成
 ; 通用白纸图标,然后一直沿用。Tauri 的 NSIS 模板创建快捷方式后不做任何刷新,
 ; 是否重读完全依赖 Explorer 自身,这里补上确定性动作。
 ;

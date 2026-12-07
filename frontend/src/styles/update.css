@@ -183,3 +183,59 @@
   font-size: var(--fz-sm);
   line-height: 1.65;
 }
+
+/* ── 更新源设置（用户自配）──
+   ClawsNext 不内置更新服务器：不配就完全不检查更新，也不会外联到别的项目。
+   配置区默认在「未配置更新源」时展开，配好后可折叠收起。 */
+.update-unconfigured {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.update-unconfigured-hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.update-source {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.update-source-toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.update-source-toggle:hover {
+  color: var(--foreground);
+}
+.update-source-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.update-source-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.update-source-label {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.update-source-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--foreground);
+  font-size: 12px;
+  font-family: var(--font-mono);
+}

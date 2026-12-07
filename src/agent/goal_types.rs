@@ -267,7 +267,7 @@ mod tests {
                 None,
             );
             assert!(
-                prompt.contains("Nuphus"),
+                prompt.contains("ClawsNext"),
                 "identity missing from prompt for {}",
                 gt.label()
             );
@@ -299,7 +299,7 @@ mod tests {
 
     /// 前后端字段名对齐：前端 localStorage 存 camelCase（assistantName/userLabel），
     /// 经 Tauri invoke / HTTP JSON 到达后端 RelationConfig（snake_case + rename_all=camelCase）。
-    /// 若此测试失败 = 字段名不匹配，配置的"丞相"会在反序列化时丢失 → fallback Nuphus。
+    /// 若此测试失败 = 字段名不匹配，配置的"丞相"会在反序列化时丢失 → fallback ClawsNext。
     #[test]
     fn test_relation_config_camel_case_deserialize() {
         let json = r#"{"assistantName":"丞相","userLabel":"大王"}"#;
@@ -312,7 +312,7 @@ mod tests {
     }
 
     /// L0 身份构建：配置 assistant_name="丞相" → 提示词必须是「你是 丞相」，
-    /// 绝不能 fallback 成 Nuphus；空配置才允许 fallback。
+    /// 绝不能 fallback 成 ClawsNext；空配置才允许 fallback。
     #[test]
     fn test_leader_base_prompt_respects_assistant_name() {
         // 配置生效路径
@@ -331,19 +331,19 @@ mod tests {
             "configured assistant name must load into L0 identity:\n{prompt}"
         );
         assert!(
-            !prompt.contains("你是 Nuphus"),
-            "configured assistant name must NOT fallback to Nuphus:\n{prompt}"
+            !prompt.contains("你是 ClawsNext"),
+            "configured assistant name must NOT fallback to ClawsNext:\n{prompt}"
         );
 
-        // 空配置 fallback 路径（默认 Nuphus）
+        // 空配置 fallback 路径（默认 ClawsNext）
         let empty_ctx = crate::agent::prompt::LeaderContext {
             soul: String::new(),
             relation: None,
         };
         let fallback = crate::agent::prompt::build_leader_base_prompt(&empty_ctx);
         assert!(
-            fallback.contains("你是 Nuphus"),
-            "empty relation must fallback to Nuphus:\n{fallback}"
+            fallback.contains("你是 ClawsNext"),
+            "empty relation must fallback to ClawsNext:\n{fallback}"
         );
     }
 

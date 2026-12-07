@@ -32,8 +32,8 @@ impl MemoryConfig {
                 let mut path = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
                 // 沙箱变体（编译期 NUPHUS_SANDBOX_SUFFIX）：记忆目录改名，与正式版隔离。
                 path.push(match crate::utils::sandbox_suffix() {
-                    Some(s) => format!("nuphus{s}"),
-                    None => "nuphus".to_string(),
+                    Some(s) => format!("clawsnext{s}"),
+                    None => "clawsnext".to_string(),
                 });
                 path.push("memory");
                 tracing::info!("[MemoryConfig] using default path={}", path.display());

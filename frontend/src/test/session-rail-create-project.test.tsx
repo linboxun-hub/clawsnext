@@ -145,7 +145,10 @@ describe('会话工作台：创建项目弹窗（📁+ → 名称 + 源文件夹
       calls.push('set_project_bookmarks')
       return bookmarks
     })
-    setProjectFolderArchived.mockReset().mockResolvedValue([])
+    setProjectFolderArchived.mockReset().mockImplementation(async (path: string, archived: boolean) => {
+      calls.push(`set_project_folder_archived:${path}:${archived}`)
+      return []
+    })
     setSessionSortPrefs.mockReset().mockImplementation(async (g: string, s: string) => ({
       group_order: g,
       sort_key: s,
@@ -224,6 +227,66 @@ describe('会话工作台：创建项目弹窗（📁+ → 名称 + 源文件夹
     )
     expect(listShelfSessions.mock.calls.length).toBeGreaterThan(listCallsBefore)
     expect(onSessionChanged).toHaveBeenCalled()
+  })
+
+  it('重新创建已归档路径：显式解除归档后再切目录，且项目组重新可见', async () => {
+    let restored = false
+    listShelfSessions.mockImplementation(async () =>
+      shelfResponse({
+        items: restored
+          ? [item('draft-old', '', 'E:\\Old', { is_active: true, draft: true, message_count: 0 })]
+          : [item('s-a1', '一号会话', 'E:\\A'), item('s-b1', '二号会话', 'E:\\B')],
+        projects: restored
+          ? [{ path: 'E:\\Old', name: '旧项目恢复', is_current: true, auto: false }]
+          : [
+              { path: 'E:\\A', name: '一号', is_current: false, auto: false },
+              { path: 'E:\\B', name: '二号', is_current: false, auto: false },
+            ],
+        archived_projects: restored
+          ? []
+          : [{ path: 'E:\\Old', name: '旧项目', is_current: false, auto: false }],
+      }),
+    )
+    setProjectFolderArchived.mockImplementation(async (path: string, archived: boolean) => {
+      calls.push(`set_project_folder_archived:${path}:${archived}`)
+      restored = true
+      return []
+    })
+    createProjectChat.mockImplementation(async () => {
+      calls.push('create_project_chat')
+      return { id: 'draft-old', mode: 'leader', project_path: 'E:\\Old' }
+    })
+    renderRail()
+    const dialog = await openModal()
+    fireEvent.change(within(dialog).getByLabelText('项目名称'), { target: { value: '旧项目恢复' } })
+    await pickDir('E:\\Old')
+    fireEvent.click(submitBtn())
+
+    await waitFor(() =>
+      expect(calls).toEqual([
+        'set_project_bookmarks',
+        'set_project_folder_archived:E:\\Old:false',
+        'set_project_dir:E:\\Old',
+        'create_project_chat',
+      ]),
+    )
+    expect(setProjectFolderArchived).toHaveBeenCalledWith('E:\\Old', false)
+    await waitFor(() => expect(groupEl('旧项目恢复').querySelector('.sr-item')).not.toBeNull())
+  })
+
+  it('解除归档失败 → 中止：不切目录、不创建草稿，弹窗保持打开', async () => {
+    setProjectFolderArchived.mockRejectedValueOnce('restore failed')
+    const { onSwitchProjectDir } = renderRail()
+    const dialog = await openModal()
+    fireEvent.change(within(dialog).getByLabelText('项目名称'), { target: { value: '旧项目恢复' } })
+    await pickDir('E:\\Old')
+    fireEvent.click(submitBtn())
+
+    await waitFor(() => expect(setProjectFolderArchived).toHaveBeenCalledWith('E:\\Old', false))
+    expect(onSwitchProjectDir).not.toHaveBeenCalled()
+    expect(createProjectChat).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: '创建项目' })).toBeInTheDocument()
+    expect(screen.getByText('restore failed')).toBeInTheDocument()
   })
 
   it('书签整表：新项目追加在未归档书签之后、已归档项原样带回、同路径不产生重复项', async () => {

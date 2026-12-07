@@ -265,3 +265,83 @@
   font-size: var(--fz-xs);
   line-height: var(--leading-normal);
 }
+
+/* ── 品牌外链配置（官网 / GitHub 仓库）──
+   ClawsNext 起步阶段没有自有站点，链接由用户填；未配置则不渲染外链 chip，
+   只留一个安静的「配置」入口。表单沿用面板的克制语言：细描边、无阴影、
+   主按钮实底反色，与 .github-repo-entry 同一套间距节奏。 */
+.github-links-toggle {
+  margin-top: 6px;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--fg-4);
+  background: transparent;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.github-links-toggle:hover {
+  color: var(--fg-2);
+  border-color: var(--line-3);
+}
+.github-links-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+.github-links-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.github-links-label {
+  font-size: 11px;
+  color: var(--fg-4);
+}
+.github-links-input {
+  width: 100%;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-family: var(--font-ui);
+  color: var(--fg-1);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 7px;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.github-links-input:focus {
+  border-color: var(--line-3);
+}
+.github-links-input::placeholder {
+  color: var(--fg-5);
+}
+.github-links-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+.github-links-save {
+  padding: 5px 16px;
+  font-size: 12px;
+  color: var(--surface-0);
+  background: var(--fg-1);
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.github-links-save:hover {
+  opacity: 0.9;
+}

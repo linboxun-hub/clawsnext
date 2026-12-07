@@ -73,15 +73,17 @@ describe('② dock 定位与排布：对齐 .chat-header-right', () => {
     // 视觉重心上移：45%（大王 2026-10-17 定），配合 translateY(-50%) 仍以自身中心对齐
     expect(dock).toMatch(/top:\s*45%/)
     expect(dock).toMatch(/transform:\s*translateY\(-50%\)/)
-    expect(dock).toMatch(/right:\s*20px/)
+    // 2026-11-18：右缘改为 calc(20px + var(--rail-offset))，让开右侧面板
+    expect(dock).toMatch(/right:\s*calc\(20px/)
   })
 
-  it('右缘 20px 的推导：.chat-header right:16px + padding:4px', () => {
-    // 直接从基准文件取当前实际值推导，而不是写死 20 —— 基准若被他人改动，这里会红
-    const header = ruleBody(chatMessagesCss, '.chat-header')
-    const right = Number(header.match(/right:\s*(\d+)px/)?.[1])
-    const pad = Number(header.match(/padding:\s*(\d+)px/)?.[1])
-    expect(right + pad).toBe(20)
+  it('右缘 20px 是工具条自身的留白，并叠加 --rail-offset 让开右侧面板', () => {
+    // 2026-11-18：.chat-header 已从「absolute 浮在视口右缘」改为「48px 实心条」
+    // （参与布局，不再贴着窗口右边）。因此 20px 不再是 right+padding 的派生值，
+    // 而是工具条自身与窗口边的留白。
+    // 同轮新增：右侧面板展开时整条左移一个面板宽度 —— 宽度是拖拽产生的内联值，
+    // CSS 读不到，只能由 RightRail 写进 --rail-offset。
+    expect(dock).toMatch(/right:\s*calc\(20px\s*\+\s*var\(--rail-offset,\s*0px\)\)/)
   })
 
   it('竖向 flex 列 + gap 4px + 右对齐（与 .chat-header-right 同配方）', () => {
@@ -285,19 +287,28 @@ describe('⑤ 视觉语言沿用 header 右列（30×30 磨砂配方逐字一致
   })
 })
 
-describe('⑥ chat-messages.css 的三条 header 按钮规则仍为单选择器（合并会让回归断言静默落空）', () => {
-  const selectors = [
-    '.chat-header-settings-btn',
-    '.chat-header-appearance-btn',
-    '.chat-header-browser-btn',
-  ]
-  for (const selector of selectors) {
-    it(`${selector} 仍能按单选择器取到完整磨砂配方`, () => {
-      const body = ruleBody(chatMessagesCss, selector)
-      expect(body).toMatch(/width:\s*30px/)
-      expect(body).toMatch(/height:\s*30px/)
-      expect(body).toMatch(/color-mix\(in srgb, var\(--panel-bg\) 62%, transparent\)/)
-      expect(body).toMatch(/backdrop-filter:\s*blur\(8px\) saturate\(1\.2\)/)
-    })
-  }
+describe('⑥ header 图标按钮：换壳后不再复用磨砂配方', () => {
+  // 2026-11-18 换壳：header 右侧从「三枚 30×30 磨砂圆钮」改为 assistant-ui 的
+  // 两枚 28×28 图标按钮（.chat-header-btn，⋯ / ⤢）。磨砂玻璃属于旧浮层语汇：
+  // header 现在是实心条（--aui-background），磨砂只会在实底上糊一层脏灰。
+  // 因此「工具条沿用 header 右列配方」这条视觉同源关系**到此为止** ——
+  // 工具条是浮在内容上的独立 dock，磨砂仍然成立；header 按钮则回归实底。
+  it('旧的三枚 header 磨砂按钮已全部移除', () => {
+    for (const dead of [
+      '.chat-header-settings-btn',
+      '.chat-header-appearance-btn',
+      '.chat-header-browser-btn',
+    ]) {
+      expect(ruleBody(chatMessagesCss, dead)).toBe('')
+    }
+  })
+
+  it('新的 .chat-header-btn 是实底图标按钮，不带 backdrop-filter', () => {
+    const body = ruleBody(chatMessagesCss, '.chat-header-btn')
+    expect(body).toMatch(/width:\s*28px/)
+    expect(body).toMatch(/height:\s*28px/)
+    expect(body).toMatch(/border-radius:\s*var\(--aui-radius\)|border-radius:\s*8px/)
+    expect(body).not.toMatch(/backdrop-filter/)
+    expect(body).toMatch(/color:\s*var\(--aui-muted-foreground\)/)
+  })
 })

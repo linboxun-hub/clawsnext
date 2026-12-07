@@ -877,8 +877,8 @@ function VisionModelSelect({
 // ════════════════════════════════════════════════════════════════
 // 本地缓存 / 工具函数
 // ════════════════════════════════════════════════════════════════
-const MODELS_KEY_PREFIX = 'nuphus_models_'
-const DETECTED_KEY_PREFIX = 'nuphus_detected_models_'
+const MODELS_KEY_PREFIX = 'clawsnext_models_'
+const DETECTED_KEY_PREFIX = 'clawsnext_detected_models_'
 
 /**
  * 官方 Anthropic 兼容端点的默认路由提示：minimax / qwen 的默认协议是
@@ -1757,7 +1757,7 @@ export function ModelsPage({
         const prov = pctx?.provider || cfg?.provider || 'deepseek'
         try {
           if (cfg?.model) {
-            localStorage.setItem(`nuphus_current_model_${prov}`, cfg.model)
+            localStorage.setItem(`clawsnext_current_model_${prov}`, cfg.model)
           }
         } catch {
           /* localStorage 写入失败不阻塞 UI */
@@ -1828,7 +1828,7 @@ export function ModelsPage({
     setCtxOverrides({})
     setEditingCtxModel(null)
     editingCtxRef.current = null
-    // 注意：**不从** `nuphus_current_model_<provider>` 回填 currentModel。
+    // 注意：**不从** `clawsnext_current_model_<provider>` 回填 currentModel。
     // 那把 key 是「该 provider 最近用过的模型」（切换弹窗卡片 meta 的数据源，
     // 见 ChatPanel），不是全局生效模型；拿它回填会让正在看 A 提供商时把 A 的
     // 旧模型标成「使用中」——而使用中全局只有一个（一个模型 + 一个 provider）。
@@ -1976,7 +1976,7 @@ export function ModelsPage({
   // local 默认上下文（仅在用户显式设置过时作为新模型默认值）
   const [localCtxWindow, setLocalCtxWindow] = useState<number | null>(() => {
     try {
-      const raw = localStorage.getItem('nuphus_local_context_window')
+      const raw = localStorage.getItem('clawsnext_local_context_window')
       if (!raw) return null
       const v = parseInt(raw, 10)
       return Number.isInteger(v) && v > 0 ? v : null
@@ -2051,7 +2051,7 @@ export function ModelsPage({
   const persistCurrentProvider = (name?: string) => {
     try {
       if (provider && (name ?? currentModel)) {
-        localStorage.setItem(`nuphus_current_model_${provider}`, name ?? currentModel)
+        localStorage.setItem(`clawsnext_current_model_${provider}`, name ?? currentModel)
       }
     } catch {
       /* localStorage 写入失败不阻塞 UI */
@@ -3560,6 +3560,12 @@ export function ModelsPage({
                           !!brief?.supports_image_generation || !!info?.supports_image_generation
                         const audio = !!brief?.supports_audio || !!info?.supports_audio
                         const tiers = info?.reasoning_efforts?.length ?? null
+                        // 推理能力与分级解耦：supports_reasoning 是「支不支持思考」，
+                        // tiers 是「有没有可选档位」。opencode go 等 provider 的模型
+                        // 支持思考但无分级（efforts 恒空），此前用 tiers>0 判断会把
+                        // 它们显示成「不支持推理」——那是否定上游事实，不是保守。
+                        const supportsReasoning =
+                          info?.supports_reasoning ?? (tiers != null && tiers > 0)
                         const out: ModelCardCap[] = [
                           {
                             key: 'vision',
@@ -3580,15 +3586,15 @@ export function ModelsPage({
                               : t('models.imageGenToggleTitleOff'),
                           },
                         ]
-                        // 推理档位：仅有数据（list_models 的 ModelInfo）时才呈现——
-                        // brief（连接探测）不含该字段，未知即不显示，不猜。
-                        if (tiers != null) {
+                        // 推理：有 supports_reasoning 事实或分级数据时呈现。
+                        // 支持但无分级 → chip 亮起、不写档数（不伪造等级）。
+                        if (info?.supports_reasoning != null || tiers != null) {
                           out.push({
                             key: 'reasoning',
                             label: capReasoningLabel,
-                            on: tiers > 0,
+                            on: supportsReasoning,
                             toggleable: false,
-                            detail: tiers > 0 ? `${tiers} 档` : undefined,
+                            detail: tiers != null && tiers > 0 ? `${tiers} 档` : undefined,
                             hint: capReasoningHint,
                           })
                         }
@@ -3777,13 +3783,13 @@ export function ModelsPage({
                                 const raw = e.target.value.trim()
                                 if (raw === '') {
                                   setLocalCtxWindow(null)
-                                  localStorage.removeItem('nuphus_local_context_window')
+                                  localStorage.removeItem('clawsnext_local_context_window')
                                   return
                                 }
                                 const v = parseInt(raw, 10)
                                 if (!Number.isInteger(v) || v <= 0) return
                                 setLocalCtxWindow(v)
-                                localStorage.setItem('nuphus_local_context_window', String(v))
+                                localStorage.setItem('clawsnext_local_context_window', String(v))
                               }}
                               min={1024}
                               max={10000000}

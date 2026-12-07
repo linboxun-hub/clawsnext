@@ -14,6 +14,7 @@ scripts/__pycache__/
 __pycache__/
 temp/
 frontend/dist/
+frontend/public/clawsherdr/
 *.bmp
 # 根目录临时 Python 脚本（AI 会话产物，不入库）；scripts/ 正式脚本不受影响
 /*.py
@@ -150,9 +151,9 @@ scripts/build-market-index.mjs
 !src-tauri/desktop/sherpa/*.lib
 # npm 发布产物（大文件二进制，不提交 git）
 npm-desktop/downloads/
-npm-desktop/packages/nuphus-desktop-win32-x64/
-npm-desktop/packages/nuphus-desktop-osx-arm64/
-npm-desktop/packages/nuphus-desktop-linux-x64/
+npm-desktop/packages/clawsnext-desktop-win32-x64/
+npm-desktop/packages/clawsnext-desktop-osx-arm64/
+npm-desktop/packages/clawsnext-desktop-linux-x64/
 # npm 安装验证产物（一次性测试，不提交）
 npm-desktop/install-test/
 # 内部诊断/改造文档（不对外公开）
@@ -161,6 +162,10 @@ mobile-link-diagnosis.md
 
 # 本地 AI 助手指引不入库
 CLAUDE.md
+.claude/
+.scratch/
+/build-out.txt
+/frontend/preview/
 # 独立 target 目录（cargo 检查/试验性构建产物，不入库）
 target-check/
 # dev 实例运行中无法写 target/debug（sherpa DLL 被占用），clippy/check 用这个目录绕开
@@ -176,6 +181,7 @@ target-test/
 
 # 本机专用的构建/启动脚本（内含本机绝对路径，不入库）
 rebuild-and-run.bat
+scripts/kill-dev.ps1
 
 # 官网双版本产物（本地待裁决，不入库）
 /website/

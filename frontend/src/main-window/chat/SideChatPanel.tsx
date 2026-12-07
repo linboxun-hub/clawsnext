@@ -420,6 +420,14 @@ interface SideChatPanelProps {
   mainExecTitle?: string | null
   /** 在途执行态变化上报：父组件据此切左下角入口角标（执行中 / 空闲） */
   onSendingChange?: (sending: boolean) => void
+  /**
+   * 落点形态。
+   *   · `float`（默认）：绝对定位浮在对话区之上的独立面板，可拖拽 / 可拉伸 / 可最小化；
+   *   · `rail`：作为右侧 Tab 面板的一项嵌在 `.rail-body` 里。此时**拖拽手柄、
+   *     拉伸把手、放大还原、收起**全部隐藏——几何由右栏管，面板只填满它。
+   *     入口也因此从「对话区左下角浮动钮」改成顶栏 ⋯ 菜单里的 Side Chat 项。
+   */
+  variant?: 'float' | 'rail'
 }
 
 /**
@@ -442,8 +450,11 @@ function SideChatPanelImpl({
   onSubmitToMain,
   mainExecTitle,
   onSendingChange,
+  variant = 'float',
 }: SideChatPanelProps) {
   const { t } = useLanguage()
+  /** 右栏形态：几何交给 .rail-body，面板自己的拖拽 / 拉伸 / 缩放一律不参与 */
+  const inRail = variant === 'rail'
   // 刷新续命：消息随 sessionKey 落 localStorage（webview 刷新不重载 Rust 进程，
   // 后端会话与执行体仍活着；挂回同一个 key 即无缝继续。整机重启后只剩 UI 消息，
   // 见 sideChatStorage 头注的边界声明）
@@ -1742,34 +1753,41 @@ function SideChatPanelImpl({
   return (
     <aside
       ref={panelRef}
-      className={`scp-panel${minimized ? ' is-minimized' : ''}${dragging ? ' is-dragging' : ''}${hasMoved ? ' is-moved' : ''}${resizing ? ' is-resizing' : ''}`}
+      className={`scp-panel${minimized ? ' is-minimized' : ''}${dragging ? ' is-dragging' : ''}${hasMoved ? ' is-moved' : ''}${resizing ? ' is-resizing' : ''}${inRail ? ' is-rail' : ''}`}
       aria-label={t('sideChat.title')}
-      style={{
-        ...(hasMoved ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}),
-        // 自定义尺寸：宽高一起给，并顶掉 CSS 的 bottom 推导高度——否则
-        // bottom:140px 会与 height 同时生效，实际高度变成两者之差。
-        ...(panelSize
-          ? { width: panelSize.w, height: panelSize.h, maxWidth: 'none', bottom: 'auto' }
-          : {}),
-      }}
+      style={
+        inRail
+          ? undefined
+          : {
+              ...(hasMoved ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}),
+              // 自定义尺寸：宽高一起给，并顶掉 CSS 的 bottom 推导高度——否则
+              // bottom:140px 会与 height 同时生效，实际高度变成两者之差。
+              ...(panelSize
+                ? { width: panelSize.w, height: panelSize.h, maxWidth: 'none', bottom: 'auto' }
+                : {}),
+            }
+      }
     >
       {/* ── 顶栏：左组（拖拽手柄 / 项目）· 右组（历史 / 分享 / 放大还原 / 收起 / 关闭）──
           临时伙伴设置（齿轮）已整块移除：权限固定开启，由后端 ToolPermissions
           决定实际可用面，面板不再提供任何开关。 */}
       <header className="scp-header">
         <div className="scp-header-group">
-          {/* 拖拽手柄：按住移动面板；拖动中禁用文本选择 */}
-          <IconTip text={t('sideChat.drag')} align="left">
-            <span
-              className="scp-drag-handle"
-              role="button"
-              tabIndex={-1}
-              aria-label={t('sideChat.drag')}
-              onMouseDown={onDragHandleDown}
-            >
-              <IconGrip size={14} />
-            </span>
-          </IconTip>
+          {/* 拖拽手柄：按住移动面板；拖动中禁用文本选择。
+              右栏形态不渲染——位置由 .rail-body 决定，没有「移动」这回事。 */}
+          {!inRail && (
+            <IconTip text={t('sideChat.drag')} align="left">
+              <span
+                className="scp-drag-handle"
+                role="button"
+                tabIndex={-1}
+                aria-label={t('sideChat.drag')}
+                onMouseDown={onDragHandleDown}
+              >
+                <IconGrip size={14} />
+              </span>
+            </IconTip>
+          )}
           {/* 项目：内置默认项（Explore / 跟随主会话）+ 项目中心书签表（已设项目）。
               选择只决定本面板下发给模型的「工作目录」，
               不调用 set_project_dir——临时伙伴看别的项目不应改写主会话。 */}
@@ -1944,23 +1962,26 @@ function SideChatPanelImpl({
           </IconTip>
           {/* 放大 / 还原：一键在「默认几何」与「按应用窗口自适应放大」间切换。
               宽高取宿主比例（62% / 88%），分屏小窗也不会溢出；拉过边缘后
-              按钮语义变为「还原」，点它回到初始几何。 */}
-          <IconTip text={panelZoomed ? t('sideChat.zoomReset') : t('sideChat.zoomIn')}>
-            <IconButton
-              variant="raw"
-              className="scp-icon-btn"
-              label={panelZoomed ? t('sideChat.zoomReset') : t('sideChat.zoomIn')}
-              nativeTitle={false}
-              onClick={togglePanelZoom}
-            >
-              {/* 放大 ↔ 还原：同一 MorphIcon 常驻，仅切换 icon prop → 触发形变 */}
-              <MorphIcon
-                icon={panelZoomed ? MinimizeIcon : MaximizeIcon}
-                size={15}
-                spring="snappy"
-              />
-            </IconButton>
-          </IconTip>
+              按钮语义变为「还原」，点它回到初始几何。
+              右栏形态不渲染：右栏自己就有全屏钮，再来一个放大是两套语义。 */}
+          {!inRail && (
+            <IconTip text={panelZoomed ? t('sideChat.zoomReset') : t('sideChat.zoomIn')}>
+              <IconButton
+                variant="raw"
+                className="scp-icon-btn"
+                label={panelZoomed ? t('sideChat.zoomReset') : t('sideChat.zoomIn')}
+                nativeTitle={false}
+                onClick={togglePanelZoom}
+              >
+                {/* 放大 ↔ 还原：同一 MorphIcon 常驻，仅切换 icon prop → 触发形变 */}
+                <MorphIcon
+                  icon={panelZoomed ? MinimizeIcon : MaximizeIcon}
+                  size={15}
+                  spring="snappy"
+                />
+              </IconButton>
+            </IconTip>
+          )}
           {/* 收起：只最小化，不销毁会话、不清空消息（左下角入口出角标） */}
           {onMinimize && (
             <IconTip text={t('sideChat.minimize')}>
@@ -2693,14 +2714,16 @@ function SideChatPanelImpl({
         </div>
       </footer>
       {/* 边缘拉伸把手：右下角逐像素拖拽改宽高（上限=宿主容器-40px）。
-          放在面板最上层，避开滚动条与消息区命中。 */}
-      <button
-        type="button"
-        className="scp-resize-handle"
-        aria-label={t('sideChat.resize')}
-        title={t('sideChat.resize')}
-        onMouseDown={onResizeHandleDown}
-      />
+          放在面板最上层，避开滚动条与消息区命中。右栏形态不渲染。 */}
+      {!inRail && (
+        <button
+          type="button"
+          className="scp-resize-handle"
+          aria-label={t('sideChat.resize')}
+          title={t('sideChat.resize')}
+          onMouseDown={onResizeHandleDown}
+        />
+      )}
     </aside>
   )
 }

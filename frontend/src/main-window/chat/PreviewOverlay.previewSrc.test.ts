@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../lib/api', () => ({
   readFile: vi.fn(() => Promise.resolve('')),
   readFileBase64: vi.fn(() => Promise.resolve('')),
+  readDtaPreview: vi.fn(() => Promise.resolve(null)),
+  readOfficePreview: vi.fn(() => Promise.resolve({ text: '', truncated: false })),
+  getFileMetadata: vi.fn(() => Promise.resolve(null)),
   openPath: vi.fn(() => Promise.resolve()),
   revealPath: vi.fn(() => Promise.resolve()),
   hudUpdate: vi.fn(),

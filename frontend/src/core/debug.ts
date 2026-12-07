@@ -7,19 +7,27 @@
    ≈67 条/分钟，DevTools 打开后连元素面板都点不动。
 
    约定：**默认静音**；排查时在 DevTools 控制台开启后刷新：
-     localStorage.setItem('nuphus:debug', '1')   // 开
-     localStorage.removeItem('nuphus:debug')     // 关
+     localStorage.setItem('clawsnext:debug', '1')   // 开
+     localStorage.removeItem('clawsnext:debug')     // 关
 
    边界：只用于「高频 + 成功」路径。失败 / 异常 / 罕见路径仍应直接
    console.warn / console.error —— 那些是必须被看见的信号，不受本开关约束。
    ═══════════════════════════════════════════ */
 
-/** localStorage 键：置为 '1' 即开启高频调试日志 */
-const DEBUG_LOG_KEY = 'nuphus:debug'
+import { migrateBrandStorage } from './storageMigration'
 
-/** 模块加载时读一次（刷新后生效，避免热路径上反复读 localStorage） */
+/** localStorage 键：置为 '1' 即开启高频调试日志 */
+const DEBUG_LOG_KEY = 'clawsnext:debug'
+
+/**
+ * 模块加载时读一次（刷新后生效，避免热路径上反复读 localStorage）。
+ *
+ * 先跑品牌键迁移：本模块在加载期就读 localStorage，若旧键（nuphus:debug）
+ * 还没搬过来，调试开关会「莫名其妙失效一次」。
+ */
 const enabled = (() => {
   try {
+    migrateBrandStorage()
     return localStorage.getItem(DEBUG_LOG_KEY) === '1'
   } catch {
     // 隐私模式 / 非浏览器环境：按关闭处理

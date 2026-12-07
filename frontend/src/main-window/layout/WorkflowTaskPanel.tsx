@@ -227,7 +227,7 @@ export function WorkflowTaskPanel({
   const INDENT = 20
 
   return (
-    <div className="wfst-panel">
+    <div className="wfst-panel" id="workflow-task-panel" role="dialog" aria-label="工作流">
       {/* ── Header ── */}
       <div className="wfst-header">
         <div className="wfst-header-left">
@@ -235,8 +235,8 @@ export function WorkflowTaskPanel({
           <span className="wfst-title">工作流</span>
         </div>
         {onClose && (
-          // 「收起」而非「关闭」：只隐藏 UI，不清空运行数据——收起后由右下角胶囊
-          // 或 Ctrl+Shift+W 展开（旧文案叫"关闭"，容易让人以为数据会被丢弃）。
+          // 「收起」而非「关闭」：只隐藏 UI，不清空运行数据——收起后由顶栏
+          // 「工作流」按钮或 Ctrl+Shift+W 展开（旧文案叫"关闭"，容易让人以为数据会被丢弃）。
           <button
             className="wfst-close-btn"
             onClick={onClose}

@@ -1819,7 +1819,7 @@ mod tests {
             None,
             "mock".to_string(),
             "user".to_string(),
-            "Nuphus".to_string(),
+            "ClawsNext".to_string(),
             nuphus::permissions::ToolPermissions::default(),
             0.5,
         );
@@ -2377,7 +2377,7 @@ mod tests {
     #[test]
     fn backfill_writes_path_when_tag_matches_candidate_dir() {
         let conn = backfill_conn();
-        let dir = "E:\\NUS\\Nuphus";
+        let dir = "E:\\NUS\\ClawsNext";
         let other_dir = "E:\\NUS\\1";
         let tag = nuphus::utils::derive_project_tag_from_dir(dir).unwrap();
         let other_tag = nuphus::utils::derive_project_tag_from_dir(other_dir).unwrap();
@@ -2420,9 +2420,9 @@ mod tests {
             "真实库 tag 1-228c2201 ⇒ E:\\NUS\\1（Windows 派生）"
         );
         assert_eq!(
-            nuphus::utils::derive_project_tag_from_dir("E:\\NUS\\Nuphus").as_deref(),
-            Some("Nuphus-9102132f"),
-            "真实库 tag Nuphus-9102132f ⇒ E:\\NUS\\Nuphus（Windows 派生）"
+            nuphus::utils::derive_project_tag_from_dir("E:\\NUS\\ClawsNext").as_deref(),
+            Some("ClawsNext-9102132f"),
+            "真实库 tag ClawsNext-9102132f ⇒ E:\\NUS\\ClawsNext（Windows 派生）"
         );
     }
 
@@ -2431,9 +2431,9 @@ mod tests {
     fn backfill_leaves_unmatched_tag_without_path() {
         let conn = backfill_conn();
         insert_meta(&conn, "s1", "已删除的项目-deadbeef", None);
-        insert_meta(&conn, "s2", "Nuphus-00000000", None); // 名字对但哈希不匹配
+        insert_meta(&conn, "s2", "ClawsNext-00000000", None); // 名字对但哈希不匹配
 
-        let candidates = vec!["E:\\NUS\\Nuphus".to_string()];
+        let candidates = vec!["E:\\NUS\\ClawsNext".to_string()];
         let n =
             nuphus::store::session::backfill_session_project_paths_with_conn(&conn, &candidates)
                 .unwrap();
@@ -2509,9 +2509,9 @@ mod tests {
             "",
             "   ",
             "default",
-            "Nuphus",                // 缺哈希段
-            "Nuphus-12345678-extra", // 多段
-            "🚀项目-1234abcd",       // 非 ASCII
+            "ClawsNext",                // 缺哈希段
+            "ClawsNext-12345678-extra", // 多段
+            "🚀项目-1234abcd",          // 非 ASCII
             long_tag.as_str(),
         ]
         .iter()
@@ -2519,7 +2519,7 @@ mod tests {
         {
             insert_meta(&conn, &format!("s{i}"), tag, None);
         }
-        let candidates = vec!["E:\\NUS\\Nuphus".to_string(), "".to_string()];
+        let candidates = vec!["E:\\NUS\\ClawsNext".to_string(), "".to_string()];
 
         let n =
             nuphus::store::session::backfill_session_project_paths_with_conn(&conn, &candidates)
@@ -2530,7 +2530,7 @@ mod tests {
 
         // 候选目录为空 → 直接短路，不查询、不 panic
         let conn2 = backfill_conn();
-        insert_meta(&conn2, "s1", "Nuphus-9102132f", None);
+        insert_meta(&conn2, "s1", "ClawsNext-9102132f", None);
         assert_eq!(
             nuphus::store::session::backfill_session_project_paths_with_conn(&conn2, &[]).unwrap(),
             0
@@ -2548,7 +2548,7 @@ mod tests {
     #[test]
     fn backfill_output_feeds_rail_grouping() {
         let conn = backfill_conn();
-        let dir_a = "E:\\NUS\\Nuphus";
+        let dir_a = "E:\\NUS\\ClawsNext";
         let dir_b = "E:\\NUS\\1";
         let tag_a = nuphus::utils::derive_project_tag_from_dir(dir_a).unwrap();
         let tag_b = nuphus::utils::derive_project_tag_from_dir(dir_b).unwrap();
@@ -2561,7 +2561,7 @@ mod tests {
         insert_meta(&conn, "u0", "已删除的项目-deadbeef", None);
 
         let bookmarks = vec![
-            project_bookmark("Nuphus", dir_a, false),
+            project_bookmark("ClawsNext", dir_a, false),
             project_bookmark("1", dir_b, false),
         ];
         let candidates =
@@ -2611,7 +2611,7 @@ mod tests {
         assert_eq!(
             counts.get(dir_a).copied(),
             Some(3),
-            "E:\\NUS\\Nuphus 组 3 条"
+            "E:\\NUS\\ClawsNext 组 3 条"
         );
         assert_eq!(counts.get(dir_b).copied(), Some(2), "E:\\NUS\\1 组 2 条");
     }
@@ -2631,7 +2631,7 @@ mod tests {
             return;
         };
         // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时识别沙箱库为"真实库"；
-        // 未设置时保留原小写 nuphus 拼法（Linux 上与 Nuphus 是两个目录，缺省行为不变）。
+        // 未设置时保留原小写 nuphus 拼法（Linux 上与 ClawsNext 是两个目录，缺省行为不变）。
         let real_db = if std::env::var("NUPHUS_APP_DATA_DIR")
             .ok()
             .is_some_and(|d| !d.trim().is_empty())

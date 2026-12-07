@@ -1,9 +1,9 @@
 //! External tool provisioning for the video pipeline (yt-dlp / ffmpeg / ffprobe).
 //!
 //! Probe chain per tool (first hit wins), mirroring the NUPHUS_*_DIR convention:
-//!   1. `NUPHUS_TOOLS_DIR` env override
+//!   1. `CLAWSNEXT_TOOLS_DIR` env override
 //!   2. `PATH` (spawn `<exe> --version`)
-//!   3. `<data_dir>/Nuphus/tools` (auto-download target)
+//!   3. `<data_dir>/ClawsNext/tools` (auto-download target)
 //!
 //! Missing tools are auto-downloaded (Windows only), mirroring
 //! speech/download.rs conventions: source fallback, min_size anti-poisoning,
@@ -59,7 +59,7 @@ impl BinTool {
     }
 }
 
-/// `<data_dir>/Nuphus/tools` — auto-download target & third probe candidate.
+/// `<data_dir>/ClawsNext/tools` — auto-download target & third probe candidate.
 ///
 /// dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时走权威 data 家族解析器；
 /// 未设置时仍按 `dirs::data_dir()` 是否可用决定错误语义（缺省行为不变）。
@@ -88,7 +88,15 @@ fn on_path(tool: BinTool) -> bool {
 /// PATH (Command resolves it via PATH at spawn time).
 pub fn locate(tool: BinTool) -> Option<PathBuf> {
     let exe = tool.exe_name();
-    if let Ok(dir) = std::env::var("NUPHUS_TOOLS_DIR") {
+    let override_dir = std::env::var("CLAWSNEXT_TOOLS_DIR")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            std::env::var("NUPHUS_TOOLS_DIR")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        });
+    if let Some(dir) = override_dir {
         let p = PathBuf::from(dir).join(exe);
         if p.is_file() {
             return Some(p);
@@ -128,10 +136,10 @@ pub fn ensure_ffmpeg_suite(
 fn manual_hint(tool: BinTool, err: &str) -> String {
     let dir = tools_dir()
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "<data_dir>/Nuphus/tools".to_string());
+        .unwrap_or_else(|_| "<data_dir>/ClawsNext/tools".to_string());
     format!(
         "未找到 {label}，自动下载失败：{err}。可手动下载 {exe} 后通过以下任一方式提供：\
-        ① 放入 PATH；② 放置到 {dir}；③ 设置环境变量 NUPHUS_TOOLS_DIR 指向其所在目录",
+        ① 放入 PATH；② 放置到 {dir}；③ 设置环境变量 CLAWSNEXT_TOOLS_DIR 指向其所在目录",
         label = tool.label(),
         exe = tool.exe_name(),
         dir = dir,
@@ -349,7 +357,7 @@ mod tests {
             Some(p) => eprintln!("[deps] ffmpeg at {}", p.display()),
             None => {
                 let msg = manual_hint(BinTool::Ffmpeg, "simulated failure");
-                assert!(msg.contains("NUPHUS_TOOLS_DIR"));
+                assert!(msg.contains("CLAWSNEXT_TOOLS_DIR"));
                 eprintln!("[deps] ffmpeg missing, hint OK:\n{msg}");
             }
         }

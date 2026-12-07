@@ -111,18 +111,16 @@ impl Embedder {
         if let Ok(dir) = std::env::var("NUPHUS_EMBED_MODEL_DIR") {
             return PathBuf::from(dir);
         }
-        // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
-        // 未设置时保留原小写 nuphus 拼法（Linux 上与 Nuphus 是两个目录，缺省行为不变）。
-        if let Ok(dir) = std::env::var("NUPHUS_APP_DATA_DIR") {
-            if !dir.trim().is_empty() {
-                return crate::utils::nuphus_app_data_dir()
-                    .join("models")
-                    .join("bge-small-zh");
-            }
+        // 沙箱命中（运行时 env 或编译期 suffix）一律走 data 家族解析器：
+        // 否则双击启动的沙箱包会把 embedding 模型写进正式版 %APPDATA%\nuphus\models。
+        if crate::utils::sandbox_active() {
+            return crate::utils::nuphus_app_data_dir()
+                .join("models")
+                .join("bge-small-zh");
         }
         dirs::data_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("nuphus")
+            .join("clawsnext")
             .join("models")
             .join("bge-small-zh")
     }

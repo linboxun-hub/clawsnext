@@ -1,9 +1,9 @@
 //! Windows 便携模式桌面快捷方式自建。
 //!
-//! npm 一键安装（`npm i -g @nuphus/nuphus-desktop`）或手工拷贝的便携包，
+//! npm 一键安装（`npm i -g @clawsnext/clawsnext-desktop`）或手工拷贝的便携包，
 //! 其 exe 不经过 NSIS 安装器 → 不会自动生成桌面快捷方式 → 用户找不到应用入口。
 //! 这里在应用启动时检测"便携模式"：exe 不在任何标准安装目录下即判定为便携，
-//! 然后用 PowerShell WScript.Shell COM 在用户桌面创建 Nuphus.lnk 指向自身 exe。
+//! 然后用 PowerShell WScript.Shell COM 在用户桌面创建 ClawsNext.lnk 指向自身 exe。
 //! 幂等：仅当 .lnk 不存在时创建；NSIS 安装（perUser/Program Files）场景自动跳过。
 
 #[cfg(target_os = "windows")]
@@ -26,7 +26,15 @@ pub fn ensure_portable_desktop_shortcut() {
         let Some(desktop) = dirs::desktop_dir() else {
             return;
         };
-        let lnk = desktop.join("Nuphus.lnk");
+        // 快捷方式名跟随 exe 名（即 tauri.conf.json 的 productName）：
+        // ClawsNext.exe → ClawsNext.lnk。旧版在这里写死产品名，
+        // 成品改名后桌面会多出一个指向同一个 exe 的重复图标（2026-11-20 实拍）。
+        let stem = exe
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("ClawsNext");
+        let lnk = desktop.join(format!("{stem}.lnk"));
         if lnk.exists() {
             return; // 幂等：已存在不重复创建
         }
@@ -71,21 +79,28 @@ fn create_shortcut(exe: &Path, lnk: &Path) -> std::io::Result<()> {
          $s.TargetPath='{exe}';\
          $s.WorkingDirectory='{wd}';\
          $s.IconLocation='{exe},0';\
-         $s.Description='Nuphus 桌面助手';\
+         $s.Description='ClawsNext 桌面助手';\
          $s.Save()",
         lnk = esc(lnk),
         exe = esc(exe),
         wd = esc(exe.parent().unwrap_or(exe)),
     );
-    let status = std::process::Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &script,
-        ])
-        .status()?;
+    let mut cmd = std::process::Command::new("powershell");
+    cmd.args([
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        &script,
+    ]);
+    // GUI 子系统进程拉起控制台程序会闪一个黑窗（用户感知为「终端弹出来」）；
+    // CREATE_NO_WINDOW 抑制，退出码语义不变。
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let status = cmd.status()?;
     if status.success() {
         tracing::info!("Created portable desktop shortcut: {}", lnk.display());
         Ok(())

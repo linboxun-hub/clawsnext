@@ -4,11 +4,14 @@ import {
   getBrowserConnection,
   testBrowserCdpUrl,
   detectCdpBrowsers,
+  getCaptchaSettings,
+  setCaptchaSettings,
   type BrowserConnection,
+  type CaptchaSettings,
   type DetectedBrowser,
 } from '../lib/api'
 import { Button } from '../../ui/Button'
-import { Section } from '../../ui/PageLayout'
+import { FormRow, Section } from '../../ui/PageLayout'
 import { useLanguage } from '../../locales'
 
 type Mode = 'managed' | 'external'
@@ -47,6 +50,12 @@ export function BrowserPage({ onClose: _onClose }: { onClose: () => void }) {
   const [hoverUrl, setHoverUrl] = useState('')
   const [notice, setNotice] = useState('')
   const [noticeOk, setNoticeOk] = useState(true)
+  const [captcha, setCaptcha] = useState<CaptchaSettings>({
+    enabled: false,
+    provider: 'local',
+    ttshitu_type_id: 7,
+  })
+  const [captchaBusy, setCaptchaBusy] = useState(false)
 
   // Liveness probe of the persisted endpoint (no_proxy GET /json/version).
   // Failure is not an error state to fix here — the agent side self-heals once
@@ -73,6 +82,11 @@ export function BrowserPage({ onClose: _onClose }: { onClose: () => void }) {
         if (v) probeLiveness(v)
       })
       .catch(() => setLoading(false))
+    getCaptchaSettings()
+      .then(settings => {
+        if (settings) setCaptcha(settings)
+      })
+      .catch(() => {})
   }, [])
 
   const flash = (msg: string, ok: boolean) => {
@@ -136,6 +150,20 @@ export function BrowserPage({ onClose: _onClose }: { onClose: () => void }) {
     if (savedUrl) probeLiveness(savedUrl)
   }
 
+  const saveCaptcha = async () => {
+    const previous = captcha
+    setCaptchaBusy(true)
+    try {
+      const applied = await setCaptchaSettings(captcha)
+      if (applied) setCaptcha(applied)
+      flash(t('browser.captchaSaved'), true)
+    } catch (e) {
+      setCaptcha(previous)
+      flash(String(e), false)
+    }
+    setCaptchaBusy(false)
+  }
+
   if (loading) return null
 
   return (
@@ -164,6 +192,73 @@ export function BrowserPage({ onClose: _onClose }: { onClose: () => void }) {
             {notice}
           </div>
         )}
+      </Section>
+
+      <Section title={t('browser.captchaTitle')} description={t('browser.captchaDesc')}>
+        <FormRow
+          label={t('browser.captchaEnable')}
+          control={
+            <button
+              type="button"
+              role="switch"
+              aria-checked={captcha.enabled}
+              aria-label={t('browser.captchaEnable')}
+              className="switch"
+              disabled={captchaBusy}
+              onClick={() => setCaptcha(prev => ({ ...prev, enabled: !prev.enabled }))}
+            />
+          }
+        />
+        <FormRow
+          label={t('browser.captchaProvider')}
+          control={
+            <select
+              className="select"
+              aria-label={t('browser.captchaProvider')}
+              value={captcha.provider}
+              disabled={captchaBusy}
+              onChange={event =>
+                setCaptcha(prev => ({
+                  ...prev,
+                  provider: event.target.value as CaptchaSettings['provider'],
+                }))
+              }
+            >
+              <option value="local">{t('browser.captchaProviderLocal')}</option>
+              <option value="ttshitu">{t('browser.captchaProviderTtshitu')}</option>
+            </select>
+          }
+        />
+        {captcha.provider === 'ttshitu' && (
+          <FormRow
+            label={t('browser.captchaTypeId')}
+            control={
+              <input
+                className="input"
+                type="number"
+                aria-label={t('browser.captchaTypeId')}
+                min={1}
+                max={255}
+                value={captcha.ttshitu_type_id}
+                disabled={captchaBusy}
+                onChange={event =>
+                  setCaptcha(prev => ({
+                    ...prev,
+                    ttshitu_type_id: Number(event.target.value) || 7,
+                  }))
+                }
+              />
+            }
+          />
+        )}
+        <div style={{ marginTop: 10 }}>
+          <Button variant="primary" onClick={() => void saveCaptcha()} loading={captchaBusy}>
+            {t('browser.captchaSave')}
+          </Button>
+        </div>
+        <div style={{ marginTop: 8, color: 'var(--fg-3)', fontSize: 'var(--fs-caption)' }}>
+          {t('browser.captchaCredentialHint')}
+        </div>
       </Section>
 
       {mode === 'external' && (

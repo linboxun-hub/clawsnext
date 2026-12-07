@@ -15,7 +15,7 @@ const emptyProps = {
 }
 beforeEach(() => {
   localStorage.removeItem(PROBLEMS_HEIGHT_KEY)
-  localStorage.removeItem('nuphus_language')
+  localStorage.removeItem('clawsnext_language')
 })
 
 describe('workflow bottom panel', () => {
@@ -85,7 +85,7 @@ describe('workflow bottom panel', () => {
     expect(handle.releasePointerCapture).toHaveBeenCalledWith(7)
   })
   it('provides English summaries and resize controls', () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     render(
       <LangProvider>
         <ProblemsPanel

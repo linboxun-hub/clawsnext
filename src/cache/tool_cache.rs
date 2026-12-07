@@ -40,9 +40,9 @@ pub fn global_cache() -> &'static Mutex<ToolCache> {
 }
 
 fn default_store_path() -> PathBuf {
-    // <project_root>/.nuphus/cache/tool_cache.json
+    // <project_root>/.clawsnext/cache/tool_cache.json
     let mut path = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    path.push(".nuphus");
+    path.push(".clawsnext");
     path.push("cache");
     let _ = std::fs::create_dir_all(&path);
     path.push("tool_cache.json");

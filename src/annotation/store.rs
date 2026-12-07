@@ -58,7 +58,7 @@ fn store_path() -> &'static PathBuf {
             let home = std::env::var("HOME")
                 .or_else(|_| std::env::var("USERPROFILE"))
                 .unwrap_or_else(|_| ".".to_string());
-            PathBuf::from(home).join(".nuphus").join("annotations")
+            PathBuf::from(home).join(".clawsnext").join("annotations")
         };
         if let Err(e) = std::fs::create_dir_all(&path) {
             tracing::warn!("[AnnotationStore] failed to create dir: {}", e);

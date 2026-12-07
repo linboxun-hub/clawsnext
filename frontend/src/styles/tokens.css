@@ -25,43 +25,43 @@
    ═════════════════════════════════════════════ */
 :root {
   /* ── ① 语义层：表面（背景层级，窗口 → 面板 → 悬浮 → 凹陷）── */
-  --surface-0: #0a0a10; /* 窗口基底 */
-  --surface-1: #12121a; /* 面板/卡片底 */
-  --surface-2: #1a1a24; /* 悬浮层 */
-  --surface-3: #22222e; /* 更高悬浮 */
-  --surface-hover: #2e2e3c; /* 悬停 */
-  --surface-active: #383848; /* 激活/按下 */
-  --surface-inset: #161620; /* 凹陷（输入框/代码块） */
+  --surface-0: #0e0e11; /* 窗口基底 */
+  --surface-1: #1b1b20; /* 面板/卡片底 */
+  --surface-2: #22222a; /* 悬浮层 */
+  --surface-3: #2a2a33; /* 更高悬浮 */
+  --surface-hover: #2e2e38; /* 悬停 */
+  --surface-active: #363640; /* 激活/按下 */
+  --surface-inset: #16161b; /* 凹陷（输入框/代码块） */
 
   /* ── ① 语义层：前景（文字层级，1 最强 → 5 最弱）── */
-  --fg-1: #f5f5fa; /* 主文本/标题 */
-  --fg-2: #d0d0dd; /* 次文本 */
-  --fg-3: #a0a0b0; /* 弱文本/说明 */
-  --fg-4: #707080; /* 更弱（时间戳/状态栏） */
-  --fg-5: #505060; /* 占位/禁用 */
+  --fg-1: #e8e8eb; /* 主文本/标题 */
+  --fg-2: #b9bcc2; /* 次文本 */
+  --fg-3: #8a8e96; /* 弱文本/说明 */
+  --fg-4: #6e727a; /* 更弱（时间戳/状态栏） */
+  --fg-5: #565a62; /* 占位/禁用 */
 
   /* ── ① 语义层：线条 ── */
-  --line-1: rgba(255, 255, 255, 0.08); /* 分隔线 */
-  --line-2: rgba(255, 255, 255, 0.1); /* 常规边框 */
-  --line-3: rgba(255, 255, 255, 0.15); /* 强边框 */
+  --line-1: rgba(255, 255, 255, 0.06); /* 分隔线 */
+  --line-2: rgba(255, 255, 255, 0.09); /* 常规边框 */
+  --line-3: rgba(255, 255, 255, 0.14); /* 强边框 */
 
   /* ── ①b 语义层：默认视觉层（Nuphus 默认视觉语言，新代码优先引用）──
      与上方 --surface-* / --fg-* / --line-* 并列：旧层属存量 CSS，逐块迁移。
      语义：wash = 容器/控件洗底；ink-1..5 = 墨色文字阶；solid = 深色块底；
      rule = 描边（仅密集列表用）；ok/signal/ember = 成功/极少信号/警示强调。 */
-  --wash: rgba(255, 255, 255, 0.09);
-  --wash-strong: rgba(255, 255, 255, 0.14);
-  --ink-1: #ffffff;
-  --ink-2: #b4b4b4;
-  --ink-3: #9a9a9a;
-  --ink-4: #828282;
-  --ink-5: #6b6b6b;
-  --muted: #8e8d88;
-  --solid: #000000;
-  --on-solid: #ffffff; /* 语义反色（参考文件 dark 值 #000 在纯黑块上不可读，按语义修正） */
-  --rule: rgba(255, 255, 255, 0.14);
-  --rule-soft: rgba(255, 255, 255, 0.07);
-  --ok: #34d17a;
+  --wash: rgba(255, 255, 255, 0.06);
+  --wash-strong: rgba(255, 255, 255, 0.1);
+  --ink-1: #e8e8eb;
+  --ink-2: #b9bcc2;
+  --ink-3: #8a8e96;
+  --ink-4: #6e727a;
+  --ink-5: #565a62;
+  --muted: #86868f;
+  --solid: #050507;
+  --on-solid: #e8e8eb; /* 语义反色（参考文件 dark 值 #000 在纯黑块上不可读，按语义修正） */
+  --rule: #26262c;
+  --rule-soft: rgba(255, 255, 255, 0.06);
+  --ok: #4ac26b;
   --signal: #2231dd;
   --ember: #b8431c;
 
@@ -71,13 +71,13 @@
   --canvas-grid: rgba(255, 255, 255, 0.035);
   --canvas-glow: rgba(255, 255, 255, 0.028);
 
-  /* ── ① 语义层：Accent（品牌蓝，仅用于主操作/聚焦/激活态）── */
-  --accent: #3b82f6;
-  --accent-rgb: 59, 130, 246;
-  --accent-hover: #60a5fa;
-  --accent-dim: rgba(59, 130, 246, 0.12);
-  --accent-glow: rgba(59, 130, 246, 0.25);
-  --on-accent: #ffffff;
+  /* ── ① 语义层：Accent（A+ 单色 chrome：深色主题用近白作主操作色）── */
+  --accent: #f5f5f7;
+  --accent-rgb: 245, 245, 247;
+  --accent-hover: #ffffff;
+  --accent-dim: rgba(245, 245, 247, 0.12);
+  --accent-glow: rgba(245, 245, 247, 0.22);
+  --on-accent: #101013;
 
   /* ── ① 语义层：代码语法高亮 ── */
   --syntax-keyword: var(--accent-hover);
@@ -104,6 +104,26 @@
   --term-dot-red: #ff5f57;
   --term-dot-yellow: #febc2e;
   --term-dot-green: #28c840;
+
+  /* ANSI 16 色（右侧「终端」面板的 SGR 0-15；16-255 由 termGrid.ts 算 hex）。
+     dark 用 xterm 默认调色板——命令输出里的 git / cargo 着色照原意显示。 */
+  --term-default: #c9d1d9;
+  --term-0: #1c1f26;
+  --term-1: #ff5f57;
+  --term-2: #28c840;
+  --term-3: #febc2e;
+  --term-4: #58a6ff;
+  --term-5: #c084fc;
+  --term-6: #22d3ee;
+  --term-7: #c9d1d9;
+  --term-8: #4b5563;
+  --term-9: #ff7b72;
+  --term-10: #4ade80;
+  --term-11: #fde68a;
+  --term-12: #79c0ff;
+  --term-13: #d2a8ff;
+  --term-14: #56d4dd;
+  --term-15: #f0f6fc;
 
   /* ── ① 语义层：状态色 ── */
   --success: #10b981;
@@ -174,9 +194,9 @@
   --space-12: 64px;
 
   /* ── ① 语义层：动效（时长 + 缓动）── */
-  --dur-fast: 0.12s;
-  --dur-med: 0.2s;
-  --dur-slow: 0.32s;
+  --dur-fast: 0.16s;
+  --dur-med: 0.22s;
+  --dur-slow: 0.42s;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ease-swift: cubic-bezier(0.22, 1, 0.36, 1); /* 主缓动：进场 / 浮层 */
@@ -195,7 +215,7 @@
     0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 32px rgba(0, 0, 0, 0.6),
     0 0 0 1px rgba(0, 0, 0, 0.3) inset;
   --shadow-inset: 0 0 16px rgba(0, 0, 0, 0.4) inset;
-  --shadow-focus: 0 0 0 3px rgba(59, 130, 246, 0.12);
+  --shadow-focus: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
   --shadow-drop: var(--shadow-elevated); /* 浮层落影别名（= elevated，随主题解析） */
   --shadow-input: var(--shadow-elevated); /* 输入框专属档：深色浮起已充分，等同 elevated */
   --thinking-shadow: 0 4px 32px rgba(0, 0, 0, 0.4);
@@ -213,8 +233,10 @@
   --glass-4: rgba(255, 255, 255, 0.1);
   --glass-bg: rgba(14, 14, 20, 0.9);
   --glass-bg-soft: rgba(14, 14, 22, 0.6);
-  --modal-bg: rgba(14, 14, 22, 0.8); /* 弹窗面板底（默认 80% 不透明；可被不透明度滑块覆盖） */
-  --panel-bg: rgba(14, 14, 22, 0.9); /* 设置中心面板底（弹窗族；默认 90%，可被滑块覆盖） */
+  /* 弹窗族底色跟主区同一族中性黑（#0f0f0f）：旧值带 7~8 点蓝，
+     与设置中心里已经改黑的卡片并排会显藏青。α 不变，滑块照常生效。 */
+  --modal-bg: rgba(15, 15, 15, 0.8); /* 弹窗面板底（默认 80% 不透明；可被不透明度滑块覆盖） */
+  --panel-bg: rgba(15, 15, 15, 0.9); /* 设置中心面板底（弹窗族；默认 90%，可被滑块覆盖） */
   --overlay-bg: rgba(0, 0, 0, 0.55);
 
   /* ── ② 基础层：字体族 / 字重 / 字距 ── */
@@ -232,15 +254,15 @@
 
   /* ── ② 基础层：框架尺寸 ── */
   --nav-width: 56px;
-  --titlebar-h: 48px;
+  --titlebar-h: 40px;
   --split-handle-w: 4px;
 
   /* ── ② 基础层：业务专用色（消息气泡/代码/滚动条）── */
-  --msg-user-bg: #152238;
-  --msg-assistant-bg: #12141e;
-  --input-bg: #12141e; /* 输入框底（新增语义 token，= --bg-secondary 现值） */
+  --msg-user-bg: var(--surface-1); /* A+：用户气泡用中性面板底，不用彩色 */
+  --msg-assistant-bg: transparent; /* A+：助手消息不套气泡 */
+  --input-bg: var(--surface-2); /* A+：输入区底色随主题（原为固定深蓝） */
   --skin-bg-opacity: 0; /* #117：0 = 未显式设置过就不显示；有图且用户从未设过时，由 useTheme.withSkinOpacityDefault 注入 0.35 覆盖 */
-  --code-bg: #0d0f1a;
+  --code-bg: var(--surface-inset);
   --scrollbar-thumb: #1e293b;
   --text-secondary-rgb: 148, 163, 184;
   --text-muted-rgb: 71, 85, 105;
@@ -327,39 +349,39 @@
      基底纯白靠描边分层（而非灰阶递进）；悬浮层比面板更白=浮起感；
      hover/active 用蓝黑调低透明（#263148 同思路），告别中性灰发闷。 */
   --surface-0: #ffffff;
-  --surface-1: #f7f7f8;
+  --surface-1: #f7f8f9;
   --surface-2: #ffffff;
   --surface-3: #ffffff;
-  --surface-hover: rgba(38, 49, 72, 0.06);
-  --surface-active: rgba(38, 49, 72, 0.12);
-  --surface-inset: #f6f6f7;
+  --surface-hover: rgba(16, 26, 45, 0.05);
+  --surface-active: rgba(16, 26, 45, 0.09);
+  --surface-inset: #f1f3f5;
 
   /* ── 语义层：前景（墨色稀释阶梯：焦墨 → 淡墨）── */
-  --fg-1: #1a1a1a;
-  --fg-2: #444444;
-  --fg-3: #777777;
-  --fg-4: #999999;
-  --fg-5: #bbbbbb;
+  --fg-1: #1e1e2e;
+  --fg-2: #41434d;
+  --fg-3: #6c7078;
+  --fg-4: #8a8e96;
+  --fg-5: #b0b4bb;
 
-  /* ── 语义层：线条（递增可见：0.06 → 0.10 → 0.16，修正原 l2<l1 倒挂）── */
-  --line-1: rgba(0, 0, 0, 0.06);
-  --line-2: rgba(0, 0, 0, 0.1);
-  --line-3: rgba(0, 0, 0, 0.16);
+  /* ── 语义层：线条（递增可见：0.06 → 0.12 → 0.18）── */
+  --line-1: rgba(20, 24, 32, 0.06);
+  --line-2: rgba(20, 24, 32, 0.12);
+  --line-3: rgba(20, 24, 32, 0.18);
 
   /* ── ①b 语义层：默认视觉层（light 原值，权威定义见 ui-design skill）── */
-  --wash: rgba(23, 24, 26, 0.06);
-  --wash-strong: rgba(23, 24, 26, 0.1);
-  --ink-1: #17181a;
-  --ink-2: #3c3b37;
-  --ink-3: #5c5b56;
-  --ink-4: #6f6e68;
-  --ink-5: #85847e;
-  --muted: #73726d;
-  --solid: #0e0f11;
+  --wash: rgba(16, 26, 45, 0.05);
+  --wash-strong: rgba(16, 26, 45, 0.09);
+  --ink-1: #1e1e2e;
+  --ink-2: #41434d;
+  --ink-3: #6c7078;
+  --ink-4: #8a8e96;
+  --ink-5: #b0b4bb;
+  --muted: #757b83;
+  --solid: #101319;
   --on-solid: #ffffff;
-  --rule: rgba(23, 24, 26, 0.16);
-  --rule-soft: rgba(23, 24, 26, 0.07);
-  --ok: #15803d;
+  --rule: rgba(20, 24, 32, 0.14);
+  --rule-soft: rgba(20, 24, 32, 0.07);
+  --ok: #166534;
   --signal: #2231dd;
   --ember: #b8431c;
 
@@ -367,12 +389,12 @@
   --canvas-grid: rgba(0, 0, 0, 0.04);
   --canvas-glow: rgba(0, 0, 0, 0.018);
 
-  /* ── 语义层：Accent（墨黑笔触）── */
-  --accent: #111111;
-  --accent-rgb: 17, 17, 17;
-  --accent-hover: #333333;
-  --accent-dim: rgba(17, 17, 17, 0.04);
-  --accent-glow: rgba(17, 17, 17, 0.08);
+  /* ── 语义层：Accent（A+ 浅色主题用蓝作主操作色）── */
+  --accent: #1971c2;
+  --accent-rgb: 25, 113, 194;
+  --accent-hover: #1c7ed6;
+  --accent-dim: rgba(25, 113, 194, 0.1);
+  --accent-glow: rgba(25, 113, 194, 0.2);
   --on-accent: #ffffff;
 
   /* ── 语义层：代码语法高亮 ── */
@@ -400,6 +422,26 @@
   --term-toolname-default: #1f2328;
   --term-out-text: #333;
   --term-args-color: #333;
+
+  /* ANSI 16 色（浅色体系）：GitHub light 那套。同样不能用 xterm 默认——
+     0/8 是近黑，白底下与正文糊在一起。 */
+  --term-default: #1f2328;
+  --term-0: #24292f;
+  --term-1: #cf222e;
+  --term-2: #116329;
+  --term-3: #4d2d00;
+  --term-4: #0969da;
+  --term-5: #8250df;
+  --term-6: #1b7c83;
+  --term-7: #6e7781;
+  --term-8: #57606a;
+  --term-9: #a40e26;
+  --term-10: #1a7f37;
+  --term-11: #633c01;
+  --term-12: #218bff;
+  --term-13: #a475f9;
+  --term-14: #3192aa;
+  --term-15: #8c959f;
 
   /* ── 语义层：状态色（降饱和融入白底）── */
   --success: #2e7d32; /* 竹翠绿 */
@@ -442,8 +484,8 @@
   --overlay-bg: rgba(15, 17, 21, 0.25); /* 遮罩：黑薄罩（DeepSeek mask 手法，替代白雾洗白） */
 
   /* ── 基础层：业务专用色 ── */
-  --msg-user-bg: #f0f0f2; /* 用户：浅灰气泡 */
-  --msg-assistant-bg: #ffffff; /* 智能体：白纸卡片 */
+  --msg-user-bg: var(--surface-inset); /* A+：用户气泡用中性面板底 */
+  --msg-assistant-bg: transparent; /* A+：助手消息不套气泡 */
   --input-bg: #ffffff; /* 输入框底（白卡+细描边分层，DeepSeek 输入卡手法；受滑块派生） */
   --code-bg: #f5f5f6;
   --scrollbar-thumb: #d4d4d6;
@@ -479,25 +521,25 @@
    ═════════════════════════════════════════════ */
 [data-theme='fresh'] {
   /* ── 表面 — 晨雾基底 + 纸白浮起 + 薄荷 tint ── */
-  --surface-0: #edf5f0; /* 基底：晨雾青白 */
+  --surface-0: #eef2ec; /* 基底：雾绿白（A+ 口径：低饱和） */
   --surface-1: #ffffff; /* 面板/卡片：纸白（浮起即变白） */
   --surface-2: #ffffff; /* 悬浮层 */
-  --surface-3: #e0f0e6; /* 更高悬浮：薄荷 tint，与纸白可辨 */
-  --surface-hover: rgba(6, 82, 56, 0.06); /* 悬停：竹墨透明 */
-  --surface-active: rgba(6, 82, 56, 0.12); /* 激活/按下 */
-  --surface-inset: #e7f2eb; /* 凹陷（输入框/代码块）：比基底沉一档的薄荷 */
+  --surface-3: #e4ebe4; /* 更高悬浮：一档灰绿，与纸白可辨 */
+  --surface-hover: rgba(24, 46, 34, 0.05); /* 悬停 */
+  --surface-active: rgba(24, 46, 34, 0.09); /* 激活/按下 */
+  --surface-inset: #e9efe8; /* 凹陷（输入框/代码块）：比基底沉一档 */
 
-  /* ── 前景 — 青竹墨稀释五级（fg-3 起逐级验过基底对比度）── */
-  --fg-1: #12251b; /* 主文本：深竹墨 */
-  --fg-2: #37503f; /* 次文本 */
-  --fg-3: #55705e; /* 弱文本/说明（on 基底 4.9:1） */
-  --fg-4: #6e8878; /* 更弱（仅基底上的时间戳/状态栏） */
-  --fg-5: #b9cdc2; /* 占位/禁用 */
+  /* ── 前景 — 墨绿稀释五级 ── */
+  --fg-1: #17251c; /* 主文本 */
+  --fg-2: #3b4d42; /* 次文本 */
+  --fg-3: #64766b; /* 弱文本/说明 */
+  --fg-4: #87978c; /* 更弱（时间戳/状态栏） */
+  --fg-5: #b3bfb6; /* 占位/禁用 */
 
-  /* ── 线条 — 竹影透明，递增可见 ── */
-  --line-1: rgba(8, 72, 50, 0.08); /* 分隔线 */
-  --line-2: rgba(8, 72, 50, 0.12); /* 常规边框 */
-  --line-3: rgba(8, 72, 50, 0.2); /* 强边框 */
+  /* ── 线条 — 递增可见 ── */
+  --line-1: rgba(24, 46, 34, 0.06); /* 分隔线 */
+  --line-2: rgba(24, 46, 34, 0.1); /* 常规边框 */
+  --line-3: rgba(24, 46, 34, 0.16); /* 强边框 */
 
   /* ── ①b 语义层：默认视觉层（fresh 映射到本主题既有语义，不引入新色）── */
   --wash: var(--surface-hover);
@@ -520,12 +562,12 @@
   --canvas-grid: rgba(8, 72, 50, 0.07);
   --canvas-glow: rgba(8, 72, 50, 0.05);
 
-  /* ── Accent — 青芽绿：唯一饱和色，仅交互/状态/聚焦 ── */
-  --accent: #0b7a52;
-  --accent-rgb: 11, 122, 82;
-  --accent-hover: #097049;
-  --accent-dim: rgba(11, 122, 82, 0.12);
-  --accent-glow: rgba(11, 122, 82, 0.26);
+  /* ── Accent — 低饱和墨绿：唯一强调色，仅交互/状态/聚焦 ── */
+  --accent: #2f6b4f;
+  --accent-rgb: 47, 107, 79;
+  --accent-hover: #3a7d5d;
+  --accent-dim: rgba(47, 107, 79, 0.1);
+  --accent-glow: rgba(47, 107, 79, 0.18);
   --on-accent: #ffffff;
 
   /* ── 语义层：代码语法高亮 ── */
@@ -553,6 +595,26 @@
   --term-dot-red: #d64550;
   --term-dot-yellow: #e0930b;
   --term-dot-green: #1da75c;
+
+  /* ANSI 16 色（浅色体系）：不能照搬 dark 的 xterm 调色板——0/8 是近黑，
+     白底下看不见。整套压暗一档，保持「红是红、绿是绿」的可辨性。 */
+  --term-default: #1d3527;
+  --term-0: #1d3527;
+  --term-1: #b3261e;
+  --term-2: #0a7a52;
+  --term-3: #96600a;
+  --term-4: #1a5fb4;
+  --term-5: #8250df;
+  --term-6: #0e7490;
+  --term-7: #4c6c59;
+  --term-8: #7d9787;
+  --term-9: #cf222e;
+  --term-10: #1a7f37;
+  --term-11: #9a6700;
+  --term-12: #0969da;
+  --term-13: #8250df;
+  --term-14: #0891b2;
+  --term-15: #1d3527;
 
   /* ── 语义层：状态色（与青芽绿异族可辨：青瓷绿 / 山楂红 / 深杏）── */
   --success: #0a7263; /* 青瓷绿 */
@@ -599,8 +661,8 @@
   --overlay-bg: rgba(18, 37, 27, 0.28); /* 遮罩：黑薄罩（fresh 是浅底，不用白雾） */
 
   /* ── 业务专用色 ── */
-  --msg-user-bg: #d9f0e2; /* 用户：薄荷气泡 */
-  --msg-assistant-bg: #ffffff; /* 智能体：纸白卡片 */
+  --msg-user-bg: var(--surface-inset); /* A+：用户气泡用中性面板底 */
+  --msg-assistant-bg: transparent; /* A+：助手消息不套气泡 */
   --input-bg: #ffffff; /* 输入框底：纸白 + hairline 分层 */
   --code-bg: #eff7f1;
   --scrollbar-thumb: #c4d9cc;
@@ -626,4 +688,69 @@
   --border: rgba(8, 72, 50, 0.12);
   --border-secondary: rgba(8, 72, 50, 0.08);
   --border-accent: 1px solid rgba(11, 122, 82, 0.5);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   主题扩展接口 · 别名层对齐（A+ 2026-11-16）
+
+   ① 别名层统一指向语义层
+      存量组件大量使用 --bg-primary / --text-secondary / --border-primary
+      这类旧变量，它们此前在各主题里是**硬编码色值**，换主题时不会跟随。
+      这里把它们全部改指语义层：以后只维护上面三个主题的语义层，
+      旧组件自动跟随，不必逐主题改别名。
+
+   ② 新增一套主题的做法（预留接口）
+      复制一个 [data-theme='x'] 块，只填语义层：
+        --surface-0..3 / --surface-hover / --surface-active / --surface-inset
+        --fg-1..5 / --line-1..3
+        --wash / --wash-strong / --ink-1..5 / --muted / --solid / --on-solid
+        --rule / --rule-soft / --ok / --signal / --ember
+        --accent / --accent-rgb / --accent-hover / --accent-dim / --accent-glow / --on-accent
+      圆角（--radius-1..9）、间距（--space-*）、字号（--fz-*）、动效（--dur-* / --ease-*）
+      属全局基础层，不随主题变化——新主题不需要也不应该覆盖它们。
+
+   ③ A+ 单色 chrome 规则
+      深色主题用近白（#f5f5f7）作主操作色；浅色主题用蓝（#1971c2）；
+      墨绿主题用低饱和墨绿（#2f6b4f）。彩色只出现在状态与内容上。
+   ═══════════════════════════════════════════════════════════════ */
+:root,
+[data-theme='light'],
+[data-theme='fresh'] {
+  --bg-primary: var(--surface-0);
+  --bg-secondary: var(--surface-1);
+  --bg-tertiary: var(--surface-2);
+  --bg-hover: var(--surface-hover);
+  --bg-active: var(--surface-active);
+  --bg-input: var(--surface-inset);
+  --bg-card: var(--surface-1);
+  --bg-sidebar: var(--surface-1);
+  --text-primary: var(--fg-1);
+  --text-secondary: var(--fg-2);
+  --text-tertiary: var(--fg-3);
+  --text-muted: var(--fg-4);
+  --border-primary: var(--line-2);
+  --border-secondary: var(--line-1);
+  --border: var(--line-2);
+}
+
+/* ── 派生色对齐（rgba() 拼接用的 *-rgb 与滚动条，A+ 2026-11-16）──
+   这些值不进语义层（语义层只放实色），但会以 rgba(var(--x-rgb), a)
+   的形式出现在标签、徽标、滚动条上；不跟着换就会残留旧主题的蓝灰。 */
+:root {
+  --text-secondary-rgb: 185, 188, 194;
+  --text-muted-rgb: 110, 114, 122;
+  --scrollbar-thumb: #2e2e38;
+  --scrollbar-thumb-hover: #3a3a46;
+}
+[data-theme='light'] {
+  --text-secondary-rgb: 65, 67, 77;
+  --text-muted-rgb: 138, 142, 150;
+  --scrollbar-thumb: #d4d6da;
+  --scrollbar-thumb-hover: #bcbfc5;
+}
+[data-theme='fresh'] {
+  --text-secondary-rgb: 59, 77, 66;
+  --text-muted-rgb: 135, 151, 140;
+  --scrollbar-thumb: #c8d6cc;
+  --scrollbar-thumb-hover: #b0c4b8;
 }

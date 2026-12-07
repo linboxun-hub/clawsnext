@@ -1,4 +1,6 @@
-/* ── Splash Screen — only spinning logo + status text, no card ── */
+/* ── Splash Screen — 启动标记 + 状态文本，无卡片、无品牌字标 ──
+   标记是 WelcomeScreen 同一枚线性方框（.splash-mark），三态靠颜色区分：
+   working = 常规弱色，success = 收尾，error = 警示。 */
 .splash-screen {
   position: fixed;
   inset: 0;
@@ -8,9 +10,7 @@
   align-items: center;
   justify-content: center;
   gap: 24px;
-  background:
-    radial-gradient(ellipse at 50% 30%, rgba(var(--accent-rgb), 0.03) 0%, transparent 60%),
-    var(--void-deepest);
+  background: var(--surface-0);
   user-select: none;
   opacity: 1;
   transition: opacity 0.8s ease;
@@ -20,8 +20,58 @@
   opacity: 0;
 }
 
+/* 56px 见方标记（原自绘头像的同尺寸位） */
+.splash-mark {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  color: var(--fg-3);
+  transition: color 0.3s var(--ease-out);
+}
+
+.splash-mark svg {
+  width: 48px;
+  height: 48px;
+  stroke: currentColor;
+}
+
+.splash-mark.is-success {
+  color: var(--fg-2);
+}
+
+.splash-mark.is-error {
+  color: var(--error);
+}
+
+.splash-mark.is-working {
+  animation: splash-mark-breathe 1.8s var(--ease-soft) infinite;
+}
+
+/* 呼吸只改透明度：不改尺寸/布局，弱设备也不掉帧 */
+@keyframes splash-mark-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .splash-status {
+  font-family: var(--font-ui);
   font-size: var(--fz-xs);
-  color: var(--text-tertiary);
+  color: var(--fg-4);
   min-height: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-mark.is-working {
+    animation: none;
+    opacity: 1;
+  }
+  .splash-screen {
+    transition: none;
+  }
 }

@@ -2,7 +2,7 @@
 //!
 //! On macOS:
 //!   cargo build -p desktop-api --example macos_runtime_smoke
-//!   target/debug/examples/macos_runtime_smoke /absolute/path/to/Nuphus.app
+//!   target/debug/examples/macos_runtime_smoke /absolute/path/to/ClawsNext.app
 //!
 //! This does not modify the signed bundle, load OCR models, request desktop permissions,
 //! or rely on the developer's working directory. ORT_DYLIB_PATH remains an explicit override;
@@ -12,10 +12,10 @@
 fn run() -> Result<(), String> {
     let app = std::env::args_os()
         .nth(1)
-        .ok_or("usage: macos_runtime_smoke /path/to/Nuphus.app")?;
+        .ok_or("usage: macos_runtime_smoke /path/to/ClawsNext.app")?;
     let app =
         std::fs::canonicalize(app).map_err(|error| format!("invalid bundle path: {error}"))?;
-    let executable = app.join("Contents/MacOS/nuphus");
+    let executable = app.join("Contents/MacOS/clawsnext");
     if !executable.is_file() {
         return Err(format!(
             "packaged executable missing: {}",

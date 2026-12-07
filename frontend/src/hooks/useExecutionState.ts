@@ -10,7 +10,7 @@
 // 现在只有一个来源：**后端 ExecutionStage**（`SignalState::execution_stage`），
 // 前端经两条通道取它——
 //   · 拉：`get_execution_state`（挂载即校 + 执行期轮询）
-//   · 推：`nuphus-event`（execution_started / execution_completed / execution_error）
+//   · 推：`clawsnext-event`（execution_started / execution_completed / execution_error）
 // 各 UI 只做「对同一个 stage 值的谓词派生」，不再持有自己的执行态副本。
 //
 // 阶段语义（与后端 nuphus::state::ExecutionStage 一一对应）：

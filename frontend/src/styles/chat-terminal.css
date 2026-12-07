@@ -621,10 +621,10 @@
 .wfst-panel {
   position: fixed;
   right: 20px;
-  bottom: 160px;
+  top: 52px;
   z-index: 50;
   width: 300px;
-  max-height: 520px;
+  max-height: min(520px, calc(100vh - 68px));
   display: flex;
   flex-direction: column;
   background: var(--panel-bg);
@@ -695,38 +695,6 @@
 .wfst-close-btn:hover {
   background: var(--glass-3);
   color: var(--spark-primary);
-}
-
-/* 步骤面板被收起后的恢复入口：贴在面板原位（right/bottom 与 .wfst-panel 一致），
-   让「收起」永远是可逆的，并且把暂停/终止入口一起找回来。 */
-.wfst-restore-pill {
-  position: fixed;
-  right: 20px;
-  bottom: 160px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 13px;
-  border: var(--border-divider);
-  border-radius: 999px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  box-shadow: var(--shadow-elevated);
-  color: var(--spark-secondary);
-  font-size: var(--fz-xs);
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.wfst-restore-pill:hover {
-  background: var(--glass-3);
-  color: var(--spark-primary);
-}
-
-.wfst-restore-paused {
-  color: var(--spark-dim);
 }
 
 /* ── Progress bar (system-native style) ── */
@@ -1127,4 +1095,15 @@
   color: var(--error);
   background: rgba(var(--error-rgb), 0.08);
   border-color: rgba(var(--error-rgb), 0.2);
+}
+
+/* ── 正文末尾的状态球（thinking orb）──
+   球随流式正文内联到**末行文字末尾**（与文字同行），而不是另起一行落在
+   正文下方 —— 那样正文一长就看不到"还在跑"的信号。
+   与 .message-thinking-cursor（打字光标）同处一个 inline 流，先后紧跟。 */
+.message-tail-orb {
+  display: inline-block;
+  vertical-align: text-bottom;
+  margin-left: 4px;
+  line-height: 0;
 }

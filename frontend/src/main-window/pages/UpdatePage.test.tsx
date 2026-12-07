@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getVersion } from '@tauri-apps/api/app'
-import { check } from '@tauri-apps/plugin-updater'
+import { invoke } from '@tauri-apps/api/core'
 import { getChangelog } from '../lib/api'
 import { UpdatePage as UpdatePageView } from './UpdatePage'
 import { useAppUpdate } from '../hooks/useAppUpdate'
@@ -13,7 +13,27 @@ function UpdatePage() {
 
 // Tauri 侧依赖全部桩掉：本测试只验证「版本与更新」页面的渲染与 CHANGELOG 段落切分，
 // 不触达真实 updater / IPC（jsdom 里没有 Tauri 运行时）。
-vi.mock('@tauri-apps/plugin-updater', () => ({ check: vi.fn(async () => null) }))
+// 更新走 Rust command（endpoint / pubkey 由用户自配），不再用插件的 check()。
+interface MockUpdate {
+  version: string
+  body?: string
+}
+const { mockCheck } = vi.hoisted(() => ({
+  // 显式标注返回类型：默认 null 会被推断成 null，之后 mockResolvedValue(update) 报 never
+  mockCheck: vi.fn(async (): Promise<MockUpdate | null> => null),
+}))
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(async (cmd: string) => {
+    if (cmd === 'check_app_update') {
+      const found = await mockCheck()
+      return found
+        ? { configured: true, available: true, version: found.version, currentVersion: '1.0.0', body: found.body ?? '' }
+        : { configured: true, available: false, version: '', currentVersion: '1.0.0', body: '' }
+    }
+    return null
+  }),
+}))
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }))
 vi.mock('@tauri-apps/api/app', () => ({ getVersion: vi.fn(async () => '0.2.16') }))
 vi.mock('@tauri-apps/plugin-process', () => ({ relaunch: vi.fn(async () => {}) }))
 vi.mock('../lib/api', () => ({ getChangelog: vi.fn() }))
@@ -42,12 +62,18 @@ const CHANGELOG = `# Changelog
 
 const mockedGetVersion = vi.mocked(getVersion)
 const mockedGetChangelog = vi.mocked(getChangelog)
-const mockedCheck = vi.mocked(check)
+const mockedCheck = mockCheck
 
 function arrange(version: string, changelog: string) {
   mockedGetVersion.mockResolvedValue(version)
   mockedGetChangelog.mockResolvedValue(changelog)
 }
+
+// 应用只在**用户配置了更新源**时才检查更新；测试里默认给一个用户自配地址。
+beforeEach(() => {
+  localStorage.clear()
+  localStorage.setItem('clawsnext_update_endpoint', 'https://updates.example.com/latest.json')
+})
 
 describe('UpdatePage 本版更新内容', () => {
   it('切出当前版本段落并渲染（含小节与条目，不含其它版本内容）', async () => {
@@ -73,17 +99,18 @@ describe('UpdatePage 本版更新内容', () => {
     expect(screen.queryByText('上一轮的旧改动。')).toBeNull()
   })
 
-  it('check 必须携带超时参数（端点降级的前置条件：无超时 = 首端点停滞即永久挂死）', async () => {
+  it('检查更新必须把用户配置的更新源随命令下发（不外联到任何默认服务器）', async () => {
     arrange('0.2.16', CHANGELOG)
     render(<UpdatePage />)
 
     fireEvent.click(screen.getByRole('button', { name: /检查更新/ }))
     await waitFor(() => expect(mockedCheck).toHaveBeenCalled())
-    expect(mockedCheck).toHaveBeenCalledWith(
-      expect.objectContaining({ timeout: expect.any(Number) }),
+    // endpoint 必须随命令下发到后端 —— 后端据此构造动态 updater，
+    // 编译期的默认端点（不可解析的保留域名）永远不参与。
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith(
+      'check_app_update',
+      expect.objectContaining({ endpoint: 'https://updates.example.com/latest.json' }),
     )
-    const arg = mockedCheck.mock.calls[0][0]
-    expect(arg?.timeout).toBeGreaterThanOrEqual(1000)
   })
 
   it('渲染行内代码、强调和链接，保留代码字符与可复制的路径', async () => {

@@ -16,10 +16,10 @@ function anchorWithChild(href: string, target?: string) {
 describe('handleExternalAnchorClick 外链点击接管', () => {
   it('target="_blank" 的 http(s) 外链 → 接管并回调 URL（点击落在子节点上也生效）', () => {
     const open = vi.fn()
-    const span = anchorWithChild('https://github.com/mrpulor-gh/nuphus', '_blank')
+    const span = anchorWithChild('https://github.com/example/repo', '_blank')
 
     expect(handleExternalAnchorClick(span, open)).toBe(true)
-    expect(open).toHaveBeenCalledExactlyOnceWith('https://github.com/mrpulor-gh/nuphus')
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://github.com/example/repo')
   })
 
   it('站内路由 / 锚点 / mailto / 无 target 的链接一律放行原行为', () => {

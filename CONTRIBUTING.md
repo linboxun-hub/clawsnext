@@ -1,6 +1,6 @@
-# Contributing to Nuphus
+# Contributing to ClawsNext
 
-感谢你对 Nuphus 的关注！Nuphus 是一个协同共生桌面助手，采用 Rust 构建核心 + Tauri 桌面壳。
+感谢你对 ClawsNext 的关注！ClawsNext 是一个协同共生桌面助手，采用 Rust 构建核心 + Tauri 桌面壳。
 
 ## 开发环境
 
@@ -15,8 +15,8 @@
 ### 快速开始
 
 ```bash
-git clone https://github.com/mrpulor-gh/nuphus.git
-cd nuphus
+git clone https://github.com/linboxun-hub/clawsnext.git
+cd clawsnext
 
 # 安装依赖（根目录 Tauri CLI + 前端依赖）
 npm install
@@ -46,8 +46,8 @@ cargo test --manifest-path relay-server/Cargo.toml
 ## 项目结构
 
 ```
-nuphus/
-├── src/                        # 核心库（nuphus crate；同时经 main.rs 导出 nuphus CLI）
+clawsnext/
+├── src/                        # 核心库（nuphus crate；桌面命令经 src-tauri/main.rs 导出）
 │   ├── agent/                  # Agent 引擎（Leader 决策、ExecAgent 执行、WorkflowAgent 设计）
 │   ├── runtime/                # 统一主循环，三模式路由（Leader / Workflow / Custom）
 │   ├── transports/             # 多 Provider 抽象（chat_completions / anthropic / responses）
@@ -75,7 +75,7 @@ nuphus/
 ├── relay-server/               # 中继服务器（独立 workspace；只路由不落盘）
 ├── plugin/                     # 零编译扩展（workflows、skills、knowledge、ui-maps、apps、mcp…）
 ├── frontend/                   # React 前端（Tauri 渲染层，含 mobile PWA 与 locales/）
-├── npm-desktop/                # npm 分发包（@nuphus/nuphus-desktop）
+├── npm-desktop/                # npm 分发包（@clawsnext/clawsnext-desktop）
 └── hooks/                      # Agent 生命周期钩子（pre/post_tool_call、session_start/end）
 ```
 
@@ -143,7 +143,7 @@ git commit -m "feat(chat): route images by vision resolution with strategy hints
 
 两条纪律：
 
-- **Rust 一律 `--release` 增量**：debug target 会被运行中的 `nuphus.exe` 锁住（`os error 32`），release 增量首次全量后复用缓存更快，且只维护一份 target
+- **Rust 一律 `--release` 增量**：debug target 会被运行中的 `clawsnext.exe` 锁住（`os error 32`），release 增量首次全量后复用缓存更快，且只维护一份 target
 - **格式即时**：改完 `.ts` / `.tsx` / `.css` 立即 `npx prettier --write <file>`——工具编辑会破坏缩进，带破损格式提交只会换来一轮红灯
 
 > 最小化指**范围**，不指深度：只验受影响面，但该跑的层不许跳级、不许省略断言。
@@ -152,7 +152,7 @@ git commit -m "feat(chat): route images by vision resolution with strategy hints
 
 `main` 受分支保护：外部改动**必须**通过 Pull Request，直推会被拒绝。
 
-主仓库为 GitHub（`mrpulor-gh/nuphus`），Gitee（`nuphus/nuphus`）是同步镜像，由维护者双推；贡献者只需关注 GitHub 侧。PR 合入后无需（也无法）自行同步 Gitee。
+主仓库为 GitHub（`linboxun-hub/clawsnext`）。贡献者只需关注 GitHub 侧；PR 合入后由维护者发布新版本。
 
 ### CI 实际门禁
 
@@ -175,7 +175,7 @@ git commit -m "feat(chat): route images by vision resolution with strategy hints
 
 ## 国际化贡献
 
-Nuphus 支持中文（zh）和英文（en）两种语言，语言包在 `frontend/src/locales/`：
+ClawsNext 支持中文（zh）和英文（en）两种语言，语言包在 `frontend/src/locales/`：
 
 ```
 locales/

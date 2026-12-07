@@ -828,8 +828,22 @@ export interface BrowserConnection {
   user_data_dir?: string | null
 }
 
+export interface CaptchaSettings {
+  enabled: boolean
+  provider: 'local' | 'ttshitu'
+  ttshitu_type_id: number
+}
+
 export function getBrowserConnection() {
   return invoke<BrowserConnection>('get_browser_connection')
+}
+
+export function getCaptchaSettings() {
+  return invoke<CaptchaSettings>('get_captcha_settings')
+}
+
+export function setCaptchaSettings(settings: CaptchaSettings) {
+  return invoke<CaptchaSettings>('set_captcha_settings', { settings })
 }
 
 export function testBrowserCdpUrl(url: string) {
@@ -857,6 +871,17 @@ export interface ModelInfo {
   alias: string[]
   supports_streaming: boolean
   supports_vision: boolean
+  /**
+   * 模型是否支持推理（思考）。与 `reasoning_efforts` 解耦：支持推理但无分级时
+   * efforts 为空数组、本字段仍为 true。能力判断用本字段，不要用 efforts 反推。
+   */
+  supports_reasoning?: boolean
+  /** 是否接受视频输入（输入模态），与 vision（图片）独立 */
+  supports_video?: boolean
+  /** 是否支持工具调用；false 时后端不得下发 tools（上游会 400）。未知按支持处理 */
+  supports_tool_calling?: boolean
+  /** 推理是否强制开启、不可关闭（上游 reasoningMode=required） */
+  reasoning_required?: boolean
   supports_audio: boolean
   supports_image_generation: boolean
   /** 上下文窗口（tokens）；undefined = 未知 */
@@ -2103,6 +2128,48 @@ export function readFileBase64(path: string) {
   return invoke<string>('read_file_base64', { path })
 }
 
+/** 通用文件元信息：所有文件在 Agent 预览里都能看到名称、类型、大小、时间与位置。 */
+export interface FileMetadataResult {
+  name: string
+  path: string
+  extension: string
+  size: number
+  modified_ms: number | null
+  is_dir: boolean
+}
+export function getFileMetadata(path: string) {
+  return invoke<FileMetadataResult>('file_metadata', { path })
+}
+
+/** Office 文本预览：复用后端 docx/pptx/xls/xlsx/ods/odt/odp 解析器。 */
+export interface OfficePreviewResult {
+  text: string
+  truncated: boolean
+}
+export function readOfficePreview(path: string, maxChars = 200000) {
+  return invoke<OfficePreviewResult>('read_office_preview', { path, maxChars })
+}
+
+/** Stata .dta 预览：后端解析元数据 + 前 N 行（大文件 seek 跳过中间，不整文件读取） */
+export interface DtaColumnInfo {
+  name: string
+  label: string
+  format: string
+  type_label: string
+}
+export interface DtaPreviewResult {
+  columns: DtaColumnInfo[]
+  rows: string[][]
+  total_rows: number
+  shown_rows: number
+  truncated: boolean
+  dataset_label: string
+  byteorder: string
+}
+export function readDtaPreview(path: string, maxRows = 200) {
+  return invoke<DtaPreviewResult>('read_dta_preview', { path, maxRows: maxRows })
+}
+
 /** 系统默认程序打开文件/文件夹 */
 export function openPath(path: string) {
   return invoke<void>('open_path', { path })
@@ -2114,6 +2181,206 @@ export function revealPath(path: string) {
 }
 
 // ── 应用内浏览器（后端 src-tauri/src/commands/browser.rs） ──
+
+// ── 右侧「文件」面板（后端 src-tauri/src/commands/rail_files.rs） ──
+
+/** 目录条目（单层）。kind 只分 dir / file，前端按它选图标 */
+export interface RailDirEntry {
+  name: string
+  /** 绝对路径：点开 / 拖拽都用它，前端不再自己拼 */
+  path: string
+  kind: 'dir' | 'file'
+  /** 文件字节数；目录恒 0 */
+  size: number
+  /** 本地时间 "YYYY-MM-DD HH:mm"；取不到时为空串 */
+  mtime: string
+}
+
+export interface RailDirListing {
+  /** canonicalize 后的目录绝对路径 */
+  path: string
+  entries: RailDirEntry[]
+  /** 命中 500 条上限被截断 */
+  truncated: boolean
+  /** 因隐藏过滤跳过的条目数 */
+  skippedHidden: number
+}
+
+/**
+ * 列举一层目录（相对路径以 work_root() 为基准，传空串 = 项目根）。
+ *
+ * 不递归：文件树按「展开哪层读哪层」懒加载，一次递归会把 node_modules / target
+ * 全走一遍。limit 500，truncated 为 true 时前端提示「还有更多」。
+ */
+export function railListDir(path: string, includeHidden = false) {
+  return invoke<RailDirListing>('rail_list_dir', { path, include_hidden: includeHidden })
+}
+
+// ── 右侧「变更 / 提交」面板（后端 src-tauri/src/commands/rail_git.rs） ──
+
+/** git porcelain 的两字母状态码，如 "M " / " M" / "??" / "A " / "D " / "R " */
+export type RailGitStatusCode = string
+
+export interface RailGitFile {
+  path: string
+  status: RailGitStatusCode
+  /** 已进暂存区（X 位非空格且非 ??） */
+  staged: boolean
+  /** 新增行数；二进制文件或新文件为 null */
+  additions: number | null
+  deletions: number | null
+}
+
+export interface RailGitStatus {
+  isRepo: boolean
+  root: string
+  branch: string
+  untracked: number
+  files: RailGitFile[]
+  /** git 不可用 / 命令失败时的可读原因 */
+  error: string | null
+}
+
+export interface RailGitDiff {
+  path: string
+  /** 统一 diff 全文 */
+  text: string
+  additions: number
+  deletions: number
+  binary: boolean
+}
+
+/** 仓库状态 + 变更文件列表（含暂存 / 未暂存的增删行数） */
+export function railGitStatus() {
+  return invoke<RailGitStatus>('rail_git_status')
+}
+
+/** 单个文件的 diff；staged 决定看 index 还是 worktree */
+export function railGitDiff(path: string, staged: boolean) {
+  return invoke<RailGitDiff>('rail_git_diff', { path, staged })
+}
+
+/** 暂放 / 取消暂存。paths 为空 = 全部 */
+export function railGitStage(paths: string[], stage: boolean) {
+  return invoke<void>('rail_git_stage', { paths, stage })
+}
+
+/** 提交。stagedOnly=false 时带 -a 连未暂存一起提 */
+export function railGitCommit(message: string, stagedOnly: boolean) {
+  return invoke<{ ok: boolean; shortHash: string | null; message: string }>('rail_git_commit', {
+    message,
+    staged_only: stagedOnly,
+  })
+}
+
+// ── 右侧「终端」面板（后端 src-tauri/src/commands/rail_terminal.rs） ──
+//
+// 输出不是 invoke 拉取，是后端**读线程主动推**的 Tauri 事件：
+//   rail-terminal-data  { id, data: base64 }  —— 一次 read 的裸字节
+//   rail-terminal-exit  { id, code: number|null }
+// 为什么 base64：一次 read 可能把多字节汉字劈成两半，走字节才不会出 �。
+
+/** 起一个 shell 会话，返回会话 id + 实际用的 shell / 目录。cwd 空串 = work_root() */
+export function railTerminalSpawn(cwd: string, cols: number, rows: number) {
+  return invoke<{ id: string; shell: string; cwd: string; cols: number; rows: number }>(
+    'rail_terminal_spawn',
+    { cwd, cols, rows },
+  )
+}
+
+/** 写入按键序列（前端已把按键转成字节：`\r` / `\x1b[A` / `\x03` …） */
+export function railTerminalWrite(id: string, data: string) {
+  return invoke<void>('rail_terminal_write', { id, data })
+}
+
+/** 改窗口尺寸（前端 ResizeObserver 实测 + 防抖后调用） */
+export function railTerminalResize(id: string, cols: number, rows: number) {
+  return invoke<void>('rail_terminal_resize', { id, cols, rows })
+}
+
+/** 结束会话。幂等 */
+export function railTerminalKill(id: string) {
+  return invoke<void>('rail_terminal_kill', { id })
+}
+
+// ── Stata 面板（社科研究：批处理执行 + 原生结果产物） ──
+//
+// 与终端面板的事件流对应，但这里是行式文本（非 base64 字节）：
+//   stata-log  { run_id, line, stream: 'out'|'err' }  —— 读线程逐行推
+//   stata-done { run_id, code: number|null, message } —— 进程退出/取消
+// 前端 listen 后按 run_id 过滤：面板可能被 React 重挂（StrictMode 双挂 /
+// 切 tab 再切回），上一个 run 的事件不能画到新面板上。
+
+/** 探测到的 Stata 安装（found=false 时面板显示手动指定入口） */
+export interface StataInstallInfo {
+  found: boolean
+  executable: string
+  flavor: string
+  version: string
+  /** config / registry / filesystem / path */
+  source: string
+  message: string
+}
+
+/** 探测链：config.toml `[stata]` 手填 > 注册表 > 文件系统 > PATH */
+export function stataDetect() {
+  return invoke<StataInstallInfo>('stata_detect')
+}
+
+/** 起一次批处理运行，立即返回 run_id；日志走 stata-log 事件 */
+export function stataRun(req: {
+  doFile: string
+  cwd: string
+  ssh?: string
+  remoteCmd?: string
+}) {
+  return invoke<string>('stata_run', {
+    doFile: req.doFile,
+    cwd: req.cwd,
+    ssh: req.ssh ?? '',
+    remoteCmd: req.remoteCmd ?? '',
+  })
+}
+
+/** 取消运行（幂等；进程已退出时返回 killed=false） */
+export function stataCancel(runId: string) {
+  return invoke<{ killed: boolean; message: string }>('stata_cancel', { runId })
+}
+
+/** 列 cwd 下 results/（及根目录）的导出产物，按大小倒序 */
+export function stataArtifacts(cwd: string) {
+  return invoke<Array<{ name: string; path: string; size: number; ext: string }>>(
+    'stata_artifacts',
+    { cwd },
+  )
+}
+
+/** 读 `[stata]` 配置（executable / working_dir / ssh / remote_cmd） */
+export function stataConfigGet() {
+  return invoke<{
+    executable: string
+    working_dir: string
+    ssh: string
+    remote_cmd: string
+  }>('stata_config_get')
+}
+
+/** 写 `[stata]` 配置（整表替换） */
+export function stataConfigSet(cfg: {
+  executable: string
+  workingDir: string
+  ssh: string
+  remoteCmd: string
+}) {
+  return invoke<void>('stata_config_set', {
+    cfg: {
+      executable: cfg.executable,
+      working_dir: cfg.workingDir,
+      ssh: cfg.ssh,
+      remote_cmd: cfg.remoteCmd,
+    },
+  })
+}
 
 // ── 数据目录（只读列举） ──
 
@@ -2489,6 +2756,21 @@ export async function getChangelog() {
  */
 export function openExternal(url: string) {
   return invoke<void>('open_external', { url })
+}
+
+/** 启动内嵌的 ClawsHerdr 科研工作台。 */
+export function launchClawsHerdr() {
+  return invoke<void>('launch_clawsherdr')
+}
+
+/** 将完整 ClawsHerdr 作为原生子窗口嵌入主窗口。 */
+export function embedClawsHerdr() {
+  return invoke<void>('embed_clawsherdr')
+}
+
+/** 关闭内嵌的 ClawsHerdr 子窗口。 */
+export function closeClawsHerdr() {
+  return invoke<void>('close_clawsherdr')
 }
 
 /**

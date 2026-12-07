@@ -13,9 +13,22 @@ import {
   Crosshair,
   Send,
   CircleX,
+  Copy,
+  Check,
 } from 'lucide-react'
 import MarkdownContent from './MarkdownContent'
-import { readFile, readFileBase64, openPath, revealPath, hudUpdate } from '../lib/api'
+import { CsvPreview } from './CsvPreview'
+import {
+  readFile,
+  readFileBase64,
+  readDtaPreview,
+  readOfficePreview,
+  getFileMetadata,
+  openPath,
+  revealPath,
+  hudUpdate,
+} from '../lib/api'
+import type { DtaPreviewResult, FileMetadataResult } from '../lib/api'
 import {
   type AnnotationItem,
   type AnnotationMessage,
@@ -25,23 +38,109 @@ import type { ChatReference } from '../../core/types'
 import { useLanguage } from '../../locales'
 import './preview-overlay.css'
 
-const MD_EXTS = new Set(['md'])
-const HTML_EXTS = new Set(['html', 'htm'])
+const MD_EXTS = new Set(['md', 'mdx', 'markdown'])
+const HTML_EXTS = new Set(['html', 'htm', 'xhtml'])
+const DELIMITED_EXTS = new Set(['csv', 'tsv'])
+const OFFICE_TEXT_EXTS = new Set(['pptx', 'xls', 'xlsx', 'xlsm', 'ods', 'odt', 'odp'])
 const CODE_EXTS = new Set([
   'rs',
   'ts',
   'tsx',
   'js',
   'jsx',
+  'mjs',
+  'cjs',
   'py',
+  'pyw',
+  'ipynb',
   'json',
+  'jsonl',
+  'ndjson',
+  'geojson',
+  'xml',
   'toml',
-  'css',
-  'yml',
   'yaml',
+  'yml',
+  'ini',
+  'cfg',
+  'conf',
+  'config',
+  'env',
+  'properties',
+  'css',
+  'scss',
+  'sass',
+  'less',
+  'sql',
   'sh',
+  'bash',
+  'zsh',
+  'fish',
+  'ps1',
+  'bat',
+  'cmd',
+  'c',
+  'h',
+  'cc',
+  'cpp',
+  'cxx',
+  'hpp',
+  'cs',
+  'go',
+  'java',
+  'kt',
+  'kts',
+  'swift',
+  'm',
+  'mm',
+  'r',
+  'lua',
+  'pl',
+  'pm',
+  'rb',
+  'php',
+  'dart',
+  'scala',
+  'clj',
+  'cljs',
+  'ex',
+  'exs',
+  'erl',
+  'hrl',
+  'hs',
+  'lhs',
+  'ml',
+  'mli',
+  'fs',
+  'fsx',
+  'vb',
+  'asm',
+  's',
+  'v',
+  'sv',
+  'vhd',
+  'vhdl',
+  'sol',
+  'graphql',
+  'gql',
+  'proto',
+  'vue',
+  'svelte',
+  'tex',
+  'bib',
+  'rst',
+  'diff',
+  'patch',
   'txt',
+  'text',
   'log',
+  'out',
+  'err',
+  'rtf',
+  // Stata do 文件与结果日志：纯文本，走同一渲染链（stata 语法高亮 + 等宽）
+  'do',
+  'ado',
+  'smcl',
 ])
 /** 支持内联预览的图片扩展名（后端 base64 读取，CSP 已允许 data:） */
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico'])
@@ -94,7 +193,7 @@ export function previewFileSrc(path: string): string {
  * （iframe 内 selector 回定位 DOM）才是闭环。发送/放弃即清库，与 overlay 侧清 markers
  * 语义对齐（刷新不再恢复已处理完的标注）。
  */
-const ANNOTATION_LS_PREFIX = 'nuphus:annotations:'
+const ANNOTATION_LS_PREFIX = 'clawsnext:annotations:'
 
 function annotationLsKey(path: string): string {
   return ANNOTATION_LS_PREFIX + path
@@ -286,6 +385,24 @@ function extOf(path: string): string {
   return m ? m[1].toLowerCase() : ''
 }
 
+/** 是否有专用内容渲染器；未知类型仍由通用文件信息卡承接。 */
+export function canPreviewFile(path: string): boolean {
+  const ext = extOf(path)
+  return (
+    MD_EXTS.has(ext) ||
+    HTML_EXTS.has(ext) ||
+    CODE_EXTS.has(ext) ||
+    IMAGE_EXTS.has(ext) ||
+    VIDEO_EXTS.has(ext) ||
+    AUDIO_EXTS.has(ext) ||
+    ext === 'pdf' ||
+    ext === 'docx' ||
+    ext === 'dta' ||
+    DELIMITED_EXTS.has(ext) ||
+    OFFICE_TEXT_EXTS.has(ext)
+  )
+}
+
 export function baseName(path: string): string {
   const parts = path.split(/[\\\\/]/)
   return parts[parts.length - 1] || path
@@ -421,10 +538,396 @@ function PdfPreview({ path }: { path: string }) {
 }
 
 /**
+ * Stata .dta 预览（后端解析，2026-11-29）。
+ *
+ * 为什么在后端：.dta 是二进制且可以很大（用户的 FS_Combas.dta 753.9MB），前端
+ * base64 整文件读取会被 8MB 上限挡死。后端只解析「元数据 + 前 N 行」并 seek
+ * 跳过中间，这里拿到的是 JSON 表格。
+ *
+ * 类型码映射由后端按实测校准（double=-10 / int=-8 / str#=正数），行宽自校验，
+ * 撞上未知类型码时后端直接报错——这里把错误句原样呈现（打不开也比看错数强）。
+ */
+function DtaPreview({ path }: { path: string }) {
+  const [data, setData] = useState<DtaPreviewResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    readDtaPreview(path)
+      .then(r => {
+        if (cancelled) return
+        setData(r)
+        setLoading(false)
+      })
+      .catch(e => {
+        if (cancelled) return
+        setError(typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+
+  if (loading) return <div className="pv-loading">解析中…</div>
+  if (error)
+    return (
+      <div className="pv-error">
+        <div className="pv-error-title">无法预览此数据文件</div>
+        <div className="pv-error-msg">{error}</div>
+        <div className="pv-error-path">{path}</div>
+      </div>
+    )
+  if (!data || data.columns.length === 0)
+    return (
+      <div className="pv-error">
+        <div className="pv-error-title">数据文件无变量</div>
+        <div className="pv-error-path">{path}</div>
+      </div>
+    )
+  return (
+    <div className="pv-dta">
+      <div className="pv-dta-meta">
+        <span className="pv-dta-count">
+          {data.columns.length} 个变量 · 共 {data.total_rows.toLocaleString()} 行
+          {data.truncated ? `（显示前 ${data.shown_rows.toLocaleString()} 行）` : ''}
+        </span>
+        {data.dataset_label && (
+          <span className="pv-dta-label" title={data.dataset_label}>
+            {data.dataset_label}
+          </span>
+        )}
+      </div>
+      <div className="pv-dta-scroll">
+        <table className="pv-dta-table">
+          <thead>
+            <tr>
+              <th className="pv-dta-rownum">#</th>
+              {data.columns.map((c, i) => (
+                <th key={i} title={c.label || c.name}>
+                  <span className="pv-dta-varname">{c.name}</span>
+                  <span className="pv-dta-vartype">{c.type_label}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row, r) => (
+              <tr key={r}>
+                <td className="pv-dta-rownum">{r + 1}</td>
+                {row.map((cell, c) => (
+                  <td key={c} className={cell === '.' ? 'pv-dta-missing' : undefined}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {data.truncated && (
+        <div className="pv-dta-more">
+          仅预览前 {data.shown_rows.toLocaleString()} 行，完整数据请用 Stata 或「系统打开」查看
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * DOCX 内联预览（mammoth.js 转 HTML，2026-11-29）。
+ *
+ * 为什么补这个：Stata/办公流程里 .docx 是主要产物格式（回归表、图注、说明文档），
+ * 此前点开只有「已请求系统默认程序打开」一屏死胡同——用户要的是在对话里直接看。
+ *
+ * 数据源与图片/PDF 一致（后端 read_file_base64），docx 本质是 zip 容器，
+ * mammoth 在浏览器侧解包 + 转换，不引入新的协议/后端依赖。
+ * - 图片走 mammoth.images.dataUri：嵌入图转 data URI（CSP 对 data: img 已放行，
+ *   与图片预览分支同源）。
+ * - 产出 HTML 由 mammoth 从 docx XML 模型**生成**（非原文透传），标签集合封闭
+ *   （h1-6/p/table/strong/em/ul/ol/img/a），可安全 innerHTML；样式由
+ *   preview-overlay.css 的 .pv-docx 接管。
+ * - 上限同图片分支（后端 ≤8MB）：超限走 readFileBase64 的既有错误路径。
+ */
+function DocxPreview({ path }: { path: string }) {
+  const [html, setHtml] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  /** 转换中的警告（ mammoth 对无法映射的格式会降级并给原因，如嵌入对象） */
+  const [warnings, setWarnings] = useState<string[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    setWarnings([])
+    readFileBase64(path)
+      .then(async b64 => {
+        if (cancelled || !b64) return null
+        const mammoth = await import('mammoth')
+        return mammoth.convertToHtml(
+          { arrayBuffer: base64ToUint8(b64).buffer as ArrayBuffer },
+          { convertImage: mammoth.images.dataUri },
+        )
+      })
+      .then(result => {
+        if (cancelled || !result) return
+        setHtml(result.value)
+        setWarnings(result.messages.map(m => m.message).filter(Boolean))
+        setLoading(false)
+      })
+      .catch(e => {
+        if (cancelled) return
+        setError(typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+
+  if (loading) return <div className="pv-loading">转换中…</div>
+  if (error)
+    return (
+      <div className="pv-error">
+        <div className="pv-error-title">无法预览此文档</div>
+        <div className="pv-error-msg">{error}</div>
+        <div className="pv-error-path">{path}</div>
+      </div>
+    )
+  if (!html || !html.trim())
+    return (
+      <div className="pv-error">
+        <div className="pv-error-title">文档无正文内容</div>
+        <div className="pv-error-msg">这个 .docx 里没有可转换的文字（可能只有嵌入对象）。</div>
+        <div className="pv-error-path">{path}</div>
+      </div>
+    )
+  return (
+    <div className="pv-docx-wrap">
+      {warnings.length > 0 && (
+        <div className="pv-docx-warn" title={warnings.join('；')}>
+          {warnings.length} 处格式已降级转换
+        </div>
+      )}
+      {/* mammoth 产出的封闭标签集 HTML，见组件头注释的安全说明 */}
+      <div className="pv-docx" dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  )
+}
+
+/**
+ * 文件类型徽标：扩展名 → 色系。
+ * Office 三件套与 PDF 用各自的品牌色认知（用户扫一眼就知道「这是 Word/Excel」），
+ * 压缩包琥珀色，其余中性灰。色只做 12% 底 + 40% 边 + 实色字，不做大面积填充——
+ * 预览浮层是深色底，重色块会抢内容。徽标文本即扩展名本身（最强识别符），
+ * 不引图标库： lucide 没有分品牌的 Office 图标，硬凑反而不准。
+ */
+const FILE_TONES: Record<string, 'word' | 'excel' | 'ppt' | 'pdf' | 'archive' | 'generic'> = {
+  doc: 'word',
+  docx: 'word',
+  rtf: 'word',
+  xls: 'excel',
+  xlsx: 'excel',
+  xlsm: 'excel',
+  ods: 'excel',
+  csv: 'excel',
+  tsv: 'excel',
+  dta: 'excel',
+  parquet: 'excel',
+  feather: 'excel',
+  ppt: 'ppt',
+  pptx: 'ppt',
+  odp: 'ppt',
+  pdf: 'pdf',
+  zip: 'archive',
+  rar: 'archive',
+  '7z': 'archive',
+  tar: 'archive',
+  gz: 'archive',
+  tgz: 'archive',
+}
+
+function FileKindBadge({ ext }: { ext: string }) {
+  const tone = FILE_TONES[ext] ?? 'generic'
+  const label = ext ? ext.slice(0, 4).toUpperCase() : 'FILE'
+  return (
+    <div className={`pv-file-badge pv-file-badge--${tone}`} aria-hidden>
+      {label}
+    </div>
+  )
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+}
+
+function OfficeTextPreview({
+  path,
+  onOpen,
+  onReveal,
+}: {
+  path: string
+  onOpen: () => void
+  onReveal: () => void
+}) {
+  const { t } = useLanguage()
+  const [result, setResult] = useState<{ text: string; truncated: boolean } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    readOfficePreview(path)
+      .then(value => {
+        if (cancelled) return
+        setResult(value)
+        setLoading(false)
+      })
+      .catch(e => {
+        if (cancelled) return
+        setError(typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+
+  if (loading) return <div className="pv-loading">{t('preview.officeLoading')}</div>
+  if (error)
+    return (
+      <div className="pv-error">
+        <div className="pv-error-title">{t('preview.officeError')}</div>
+        <div className="pv-error-msg">{error}</div>
+        <div className="pv-error-path">{path}</div>
+        <button type="button" className="pv-btn" onClick={onReveal}>
+          <FolderOpen size={13} /> {t('preview.externalReveal')}
+        </button>
+      </div>
+    )
+  if (!result?.text.trim())
+    return (
+      <div className="pv-error">
+        <div className="pv-error-title">{t('preview.officeEmptyTitle')}</div>
+        <div className="pv-error-path">{path}</div>
+        <button type="button" className="pv-btn" onClick={onOpen}>
+          <ExternalLink size={13} /> {t('preview.externalOpen')}
+        </button>
+      </div>
+    )
+  return (
+    <div className="pv-md pv-office">
+      <MarkdownContent content={result.text} />
+      {result.truncated && (
+        <div className="pv-dta-more">{t('preview.officeTruncated')}</div>
+      )}
+    </div>
+  )
+}
+
+/** 通用文件信息卡：任何类型都能在 Agent 内打开，绝不自动唤出外部程序。 */
+function FileInfoPreview({
+  path,
+  onOpen,
+  onReveal,
+  onCopy,
+  copied,
+  openErr,
+}: {
+  path: string
+  onOpen: () => void
+  onReveal: () => void
+  onCopy: () => void
+  copied: boolean
+  openErr: string | null
+}) {
+  const { t } = useLanguage()
+  const ext = extOf(path)
+  const [metadata, setMetadata] = useState<FileMetadataResult | null>(null)
+  const [metadataError, setMetadataError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setMetadata(null)
+    setMetadataError(null)
+    getFileMetadata(path)
+      .then(value => {
+        if (cancelled) return
+        setMetadata(value)
+      })
+      .catch(e => {
+        if (cancelled) return
+        setMetadataError(typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+
+  const modified = metadata?.modified_ms
+    ? new Date(metadata.modified_ms).toLocaleString()
+    : '—'
+
+  return (
+    <div className="pv-file-info">
+      <FileKindBadge ext={ext} />
+      <div className="pv-external-status">{t('preview.fileInfoTitle')}</div>
+      <div className="pv-external-name" title={path}>
+        {metadata?.name || baseName(path)}
+      </div>
+      <p className="pv-external-lead">{t('preview.fileInfoLead')}</p>
+      <div className="pv-file-info-grid">
+        <div>
+          <span>{t('preview.fileInfoType')}</span>
+          <strong>{ext ? ext.toUpperCase() : t('preview.fileInfoUnknownType')}</strong>
+        </div>
+        <div>
+          <span>{t('preview.fileInfoSize')}</span>
+          <strong>{metadata ? formatBytes(metadata.size) : '—'}</strong>
+        </div>
+        <div>
+          <span>{t('preview.fileInfoModified')}</span>
+          <strong>{modified}</strong>
+        </div>
+        <div className="pv-file-info-path">
+          <span>{t('preview.fileInfoPath')}</span>
+          <code title={path}>{path}</code>
+        </div>
+      </div>
+      {metadataError && <div className="pv-file-info-error">{metadataError}</div>}
+      {openErr && <div className="pv-file-info-error">{openErr}</div>}
+      <div className="pv-external-actions">
+        <button type="button" className="pv-btn pv-btn--primary" onClick={onReveal}>
+          <FolderOpen size={13} /> {t('preview.externalReveal')}
+        </button>
+        <button type="button" className="pv-btn" onClick={onOpen}>
+          <ExternalLink size={13} /> {t('preview.externalOpen')}
+        </button>
+        <button type="button" className="pv-btn" onClick={onCopy}>
+          {copied ? <Check size={13} /> : <Copy size={13} />}
+          {copied ? t('preview.externalCopied') : t('preview.externalCopyPath')}
+        </button>
+      </div>
+      <p className="pv-external-hint">{t('preview.fileInfoHint')}</p>
+    </div>
+  )
+}
+
+/**
  * 文件内容预览（无壳、可内嵌）。
  * 供 PreviewOverlay（全屏覆盖层）与 ToolsPage（独立整页里的预览区）复用：
- * 按扩展名渲染 图片 / PDF（pdf.js 翻页）/ 视频 / 音频 / MD / HTML 沙箱 / 代码高亮，
- * 其余类型直接调系统默认程序打开（失败可见）。
+ * 图片 / PDF / DOCX / DTA / Office 文本 / CSV 表格 / 音视频 / MD / HTML / 代码直接渲染；
+ * 其余类型显示通用文件信息卡，绝不自动调用系统默认程序。
  */
 export function FilePreviewContent({
   path,
@@ -441,36 +944,37 @@ export function FilePreviewContent({
   onIframeLoad?: () => void
 }) {
   const ext = extOf(path)
+  const { t } = useLanguage()
   const isImage = IMAGE_EXTS.has(ext)
   const isPdf = ext === 'pdf'
+  const isDocx = ext === 'docx'
+  const isDta = ext === 'dta'
+  const isDelimited = DELIMITED_EXTS.has(ext)
+  const isOffice = OFFICE_TEXT_EXTS.has(ext)
   const isVideo = VIDEO_EXTS.has(ext)
   const isAudio = AUDIO_EXTS.has(ext)
-  const isText = MD_EXTS.has(ext) || CODE_EXTS.has(ext)
+  const isText = MD_EXTS.has(ext) || CODE_EXTS.has(ext) || isDelimited
   // HTML 经 preview:// 协议在沙箱 iframe 中运行（脚本可执行、同目录资源可引用），
   // 不走文本读取——src 直连协议 URL。
-  // ⚠️ isHtml 必须与 isText 一起参与下方「非文本类型 → 系统默认程序打开」的判定：
-  // 漏掉它，html/htm 会在这里被甩给系统默认程序，文件末尾的 iframe 分支成死代码
-  // （2026-09-20 修：该分支自 preview:// 底座上线起就不可达，html 永远落到
-  // 「已请求系统默认程序打开」占位）。
   const isHtml = HTML_EXTS.has(ext)
   const [content, setContent] = useState<string | null>(null)
   const [imageData, setImageData] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(isText || isImage || isPdf)
+  const [loading, setLoading] = useState(isText || isImage)
   /** 系统打开/定位失败信息（此前被静默吞掉，表现为「点了打不开」无反馈） */
   const [openErr, setOpenErr] = useState<string | null>(null)
+  /** 「复制路径」成功反馈（1.5s 后回落，与 ChatPanel 的 copiedMsgId 同节奏） */
+  const [copied, setCopied] = useState(false)
 
-  // 读取内容
+  // 读取内容。自渲染组件（PDF/DOCX/DTA/Office/音视频）与 HTML 自己管理数据；
+  // 未知类型由 FileInfoPreview 拉元信息。任何分支都不自动 openPath。
   useEffect(() => {
     setOpenErr(null)
-    // HTML 由 preview:// iframe 直渲染：不读内容、不进 loading 态，也不许落到下方
-    // 「非文本 → 系统默认程序打开」或「文本读取」任一分支（2026-09-20 修——漏掉这道
-    // 早退，html 会撞进文本读取分支卡在「读取中…」）。
-    if (isHtml) return
+    setError(null)
+    if (isHtml || isPdf || isDocx || isDta || isOffice || isVideo || isAudio) return
     if (isImage) {
       let cancelled = false
       setLoading(true)
-      setError(null)
       readFileBase64(path)
         .then(b64 => {
           if (cancelled) return
@@ -486,19 +990,9 @@ export function FilePreviewContent({
         cancelled = true
       }
     }
-    if (!isText && !isHtml && !isPdf && !isVideo && !isAudio) {
-      // 其余非文本类型（docx/xlsx 等）：不读内容，直接系统默认程序打开；失败必须可见
-      let cancelled = false
-      openPath(path).catch(err => {
-        if (!cancelled) setOpenErr(typeof err === 'string' ? err : String(err))
-      })
-      return () => {
-        cancelled = true
-      }
-    }
+    if (!isText) return
     let cancelled = false
     setLoading(true)
-    setError(null)
     readFile(path)
       .then(text => {
         if (cancelled) return
@@ -513,7 +1007,7 @@ export function FilePreviewContent({
     return () => {
       cancelled = true
     }
-  }, [path, isText, isHtml])
+  }, [path, isText, isHtml, isImage, isPdf, isDocx, isDta, isOffice, isVideo, isAudio])
 
   const handleReveal = () => {
     setOpenErr(null)
@@ -522,6 +1016,24 @@ export function FilePreviewContent({
   const handleOpen = () => {
     setOpenErr(null)
     openPath(path).catch(err => setOpenErr(typeof err === 'string' ? err : String(err)))
+  }
+  /** 复制路径：clipboard API + textarea 兜底（Tauri webview 对 clipboard 的
+   *  权限态与浏览器一致，失败路径与 ChatPanel handleCopy 同款），成功后按钮
+   *  内联变「已复制」+ HUD 一条轻反馈——不弹模态、不打断。 */
+  const handleCopyPath = async () => {
+    try {
+      await navigator.clipboard.writeText(path)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = path
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    setCopied(true)
+    hudUpdate(t('preview.externalPathCopied'), 'done')
+    setTimeout(() => setCopied(false), 1500)
   }
 
   return (
@@ -549,6 +1061,12 @@ export function FilePreviewContent({
         )
       ) : isPdf ? (
         <PdfPreview path={path} />
+      ) : isDocx ? (
+        <DocxPreview path={path} />
+      ) : isDta ? (
+        <DtaPreview path={path} />
+      ) : isOffice ? (
+        <OfficeTextPreview path={path} onOpen={handleOpen} onReveal={handleReveal} />
       ) : isVideo ? (
         <div className="pv-media">
           <video className="pv-video" src={convertFileSrc(path, 'preview')} controls autoPlay />
@@ -558,24 +1076,14 @@ export function FilePreviewContent({
           <audio className="pv-audio" src={convertFileSrc(path, 'preview')} controls autoPlay />
         </div>
       ) : !isText && !isHtml ? (
-        openErr ? (
-          <div className="pv-error">
-            <div className="pv-error-title">无法打开此文件</div>
-            <div className="pv-error-msg">{openErr}</div>
-            <div className="pv-error-path">{path}</div>
-            <button type="button" className="pv-btn" onClick={handleReveal}>
-              <FolderOpen size={13} /> 在文件夹显示
-            </button>
-          </div>
-        ) : (
-          <div className="pv-placeholder">
-            <div className="pv-placeholder-title">已请求系统默认程序打开</div>
-            <div className="pv-placeholder-path">{path}</div>
-            <div className="pv-placeholder-hint">
-              该类型不支持内联预览（pdf 等），已调用系统默认程序打开；若未弹出窗口请查看上方提示。
-            </div>
-          </div>
-        )
+        <FileInfoPreview
+          path={path}
+          onOpen={handleOpen}
+          onReveal={handleReveal}
+          onCopy={handleCopyPath}
+          copied={copied}
+          openErr={openErr}
+        />
       ) : loading ? (
         <div className="pv-loading">读取中…</div>
       ) : error ? (
@@ -583,10 +1091,15 @@ export function FilePreviewContent({
           <div className="pv-error-title">无法预览此文件</div>
           <div className="pv-error-msg">{error}</div>
           <div className="pv-error-path">{path}</div>
+          <button type="button" className="pv-btn" onClick={handleReveal}>
+            <FolderOpen size={13} /> {t('preview.externalReveal')}
+          </button>
           <button type="button" className="pv-btn" onClick={handleOpen}>
-            <ExternalLink size={13} /> 系统打开
+            <ExternalLink size={13} /> {t('preview.externalOpen')}
           </button>
         </div>
+      ) : isDelimited ? (
+        <CsvPreview content={content ?? ''} delimiter={ext === 'tsv' ? '\t' : undefined} />
       ) : MD_EXTS.has(ext) ? (
         <div className="pv-md">
           <MarkdownContent content={content ?? ''} />

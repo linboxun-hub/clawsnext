@@ -292,7 +292,7 @@ pub fn is_busy(state: State<'_, AppState>) -> Result<bool, String> {
     Ok(state.busy.load(Ordering::SeqCst))
 }
 
-/// 后端唯一权威执行态快照 —— 前端执行态的**单一来源**（拉通道；推通道 = nuphus-event）。
+/// 后端唯一权威执行态快照 —— 前端执行态的**单一来源**（拉通道；推通道 = clawsnext-event）。
 ///
 /// - `stage`：`"idle"` / `"running"` / `"finalizing"`
 /// - `busy`：`stage != "idle"`（= 旧 `is_busy`，终止按钮 / 会话锁定用）

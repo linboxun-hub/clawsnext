@@ -375,7 +375,7 @@ pub async fn test_jev_connection(
             fingerprint: "connection-test".into(),
             app: AppIdentity {
                 id: "nuphus-settings".into(),
-                display_name: "Nuphus Settings".into(),
+                display_name: "ClawsNext Settings".into(),
             },
             window: WindowIdentity {
                 id: "jev-settings".into(),

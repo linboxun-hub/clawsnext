@@ -27,7 +27,7 @@ describe('mobile server configuration', () => {
 
     saveMobileServerUrl(url)
     expect(getPreferredMobileServerUrl()).toBe('https://relay.example.com/?device=desktop-1')
-    expect(localStorage.getItem('nuphus_mobile_server_url')).not.toContain('secret')
+    expect(localStorage.getItem('clawsnext_mobile_server_url')).not.toContain('secret')
   })
 
   it('rejects empty, credential-bearing, and unsupported addresses', () => {

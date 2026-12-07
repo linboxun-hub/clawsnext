@@ -141,7 +141,7 @@ export function BackgroundTasksPanel({ executionStage }: BackgroundTasksPanelPro
   useEffect(() => {
     let unlisten: (() => void) | null = null
     let cancelled = false
-    void listen<{ seq: number; event: { type: string } }>('nuphus-event', ({ event }) => {
+    void listen<{ seq: number; event: { type: string } }>('clawsnext-event', ({ event }) => {
       if (event?.type === 'background_tasks_changed') void refreshCount()
     }).then(fn => {
       // 卸载竞态：listen 是异步的，组件可能已卸载才拿到取消函数
@@ -203,8 +203,9 @@ export function BackgroundTasksPanel({ executionStage }: BackgroundTasksPanelPro
 
   return (
     <>
-      {/* 锚点：唯一 fixed 元素，接管胶囊的定位与堆叠职责（见 background-tasks.css）。
-          面板在锚点内向左展开，右缘对齐胶囊左缘——避开桌面工具条的命中区。 */}
+      {/* 锚点：挂在 ChatPanel 的输入 dock 内，绝对定位在输入框左上方。
+          面板在锚点内向上展开，左缘与入口对齐；随主区宽度和侧栏开合移动，
+          不再用 fixed 钉死窗口右下角。 */}
       <div className="bgt-anchor">
         <button
           className="bgt-entry"

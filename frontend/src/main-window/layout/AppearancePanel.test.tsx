@@ -72,8 +72,8 @@ function seedCustomTheme(name = '深夜蓝调') {
     base: 'dark',
     overrides: { '--accent': '#3b82f6', '--surface-0': '#0d1b2a' },
   }
-  localStorage.setItem('nuphus_custom_themes', JSON.stringify([{ ...theme, id: 'ct-seed-1' }]))
-  localStorage.setItem('nuphus_custom_active', 'ct-seed-1')
+  localStorage.setItem('clawsnext_custom_themes', JSON.stringify([{ ...theme, id: 'ct-seed-1' }]))
+  localStorage.setItem('clawsnext_custom_active', 'ct-seed-1')
 }
 
 /** 读回持久化的主题列表 */
@@ -84,7 +84,7 @@ function storedThemes(): Array<{
   overrides: Record<string, string>
   skin?: string
 }> {
-  return JSON.parse(localStorage.getItem('nuphus_custom_themes') || '[]')
+  return JSON.parse(localStorage.getItem('clawsnext_custom_themes') || '[]')
 }
 
 /** 已广播的皮肤变更序列（null = 清除）；jsdom 里路径经 blob 兜底解析，故有图时为 blob: */
@@ -147,10 +147,10 @@ describe('AppearancePanel 外观浮窗', () => {
     expect(panel(view).textContent).not.toContain('更换背景')
     // 正断言：每张主题卡的媒体区都有上传钮（hover 浮出）
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([{ id: 'ct-a', name: '海蓝', base: 'dark', overrides: {} }]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const seeded = await renderPanel()
     expect(themeCards(seeded)[0].querySelector('.apnp-theme-upload')?.textContent).toBe('上传')
   })
@@ -209,18 +209,18 @@ describe('AppearancePanel 外观浮窗', () => {
     expect(cards[2].classList.contains('active')).toBe(true)
     expect(cards[2].querySelector('.apnp-preset-check')).toBeInTheDocument()
     // 基底落盘（全局链路不被浮窗化改变）
-    expect(localStorage.getItem('nuphus_theme')).toBe('fresh')
+    expect(localStorage.getItem('clawsnext_theme')).toBe('fresh')
   })
 
   it('挂着自定义主题时点预设卡：背景同步离开主题快照（回到系统预设态）', async () => {
-    localStorage.setItem('nuphus_skin_bg', 'C:/img/global.png')
+    localStorage.setItem('clawsnext_skin_bg', 'C:/img/global.png')
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {}, skin: 'C:/img/theme.png' },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
     skinBroadcasts = []
 
@@ -238,12 +238,12 @@ describe('AppearancePanel 外观浮窗', () => {
      （LS_SKIN；本仓该键已无写入点，故为"无背景"），而不是继续显示上一张图。 */
   it('激活带皮肤图的自定义主题后点系统主题卡：背景图被清掉（不留上一张）', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {}, skin: 'C:/img/theme.png' },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
     skinBroadcasts = []
 
@@ -288,7 +288,7 @@ describe('AppearancePanel 外观浮窗', () => {
     })
 
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {}, skin: 'C:/img/theme.png' },
       ]),
@@ -328,13 +328,13 @@ describe('AppearancePanel 外观浮窗', () => {
 
   it('「我的主题」是卡片网格：卡面缩略图 + 卡底名称/铅笔 + 删除钮 + 激活高亮', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: { '--surface-0': '#0d1b2a' } },
         { id: 'ct-b', name: '暖灰', base: 'light', overrides: {} },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     const cards = themeCards(view)
@@ -355,8 +355,9 @@ describe('AppearancePanel 外观浮窗', () => {
     expect(view.container.querySelectorAll('.apnp-theme-delete')).toHaveLength(2)
     expect(view.container.querySelectorAll('.apnp-theme-edit')).toHaveLength(2)
     // 无皮肤 → 卡面用该主题色板兜底：ct-b 走内置基底 light，ct-a 用 surface-0 覆盖值
+    // （A+ 换肤：light 的 surface-0 由 #f0f4f8 改为 #ffffff，断言语义不变，只跟值）
     expect((cards[0].querySelector('.apnp-theme-thumb') as HTMLElement).style.background).toBe(
-      'rgb(240, 244, 248)',
+      'rgb(255, 255, 255)',
     )
     expect((cards[1].querySelector('.apnp-theme-thumb') as HTMLElement).style.background).toBe(
       'rgb(13, 27, 42)',
@@ -377,7 +378,7 @@ describe('AppearancePanel 外观浮窗', () => {
     expect(stored[0].base).toBe('dark')
     expect(stored[0].overrides).toEqual({})
     // 落盘即激活
-    expect(localStorage.getItem('nuphus_custom_active')).toBe(stored[0].id)
+    expect(localStorage.getItem('clawsnext_custom_active')).toBe(stored[0].id)
     // 新卡出现在网格首位（第一张主题卡）并进入行内改名态
     const cards = themeCards(view)
     expect(cards).toHaveLength(1)
@@ -394,14 +395,14 @@ describe('AppearancePanel 外观浮窗', () => {
 
   it('「＋ 新建」不继承当前生效的背景图（新主题皮肤留空，背景被清空）', async () => {
     // 前提：已有一个带背景图的自定义主题处于激活态
-    localStorage.setItem('nuphus_skin_bg', 'C:/img/global.png')
+    localStorage.setItem('clawsnext_skin_bg', 'C:/img/global.png')
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {}, skin: 'C:/img/theme.png' },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
     skinBroadcasts = []
 
@@ -538,10 +539,10 @@ describe('AppearancePanel 外观浮窗', () => {
 
   it('铅笔行内改名：回车 / 失焦都落盘，空输入保留原名', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([{ id: 'ct-a', name: '海蓝', base: 'dark', overrides: {} }]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     fireEvent.click(view.container.querySelector('.apnp-theme-edit') as HTMLElement)
@@ -573,10 +574,10 @@ describe('AppearancePanel 外观浮窗', () => {
     // jsdom 无 canvas：注入缩略图编码器替身（生产路径见 assetUrl.encodeThumbWithCanvas）
     __setThumbEncoder(async () => 'blob:thumb-320')
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([{ id: 'ct-a', name: '海蓝', base: 'dark', overrides: {} }]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
     skinBroadcasts = []
     // 上传前：无皮肤 → 色板兜底，没有缩略图
@@ -608,12 +609,12 @@ describe('AppearancePanel 外观浮窗', () => {
   it('卡面缩略图：渲染的是 canvas 缩小版（编码器产出），原图只作解码输入', async () => {
     __setThumbEncoder(async () => 'blob:thumb-320')
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {}, skin: 'C:/img/skin-a.png' },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     await waitFor(() => {
@@ -630,13 +631,13 @@ describe('AppearancePanel 外观浮窗', () => {
 
   it('点卡面激活主题：落盘激活 id + 按该主题皮肤快照恢复全局背景', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {}, skin: 'C:/img/skin-a.png' },
         { id: 'ct-b', name: '暖灰', base: 'light', overrides: {} },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
     skinBroadcasts = []
 
@@ -645,7 +646,7 @@ describe('AppearancePanel 外观浮窗', () => {
       fireEvent.click(themeCards(view)[0].querySelector('.apnp-theme-face') as HTMLElement)
     })
 
-    expect(localStorage.getItem('nuphus_custom_active')).toBe('ct-b')
+    expect(localStorage.getItem('clawsnext_custom_active')).toBe('ct-b')
     // 无皮肤主题 = 清全局皮肤（广播 null）
     expect(skinBroadcasts).toEqual([null])
 
@@ -653,14 +654,14 @@ describe('AppearancePanel 外观浮窗', () => {
     await act(async () => {
       fireEvent.click(themeCards(view)[1].querySelector('.apnp-theme-face') as HTMLElement)
     })
-    expect(localStorage.getItem('nuphus_custom_active')).toBe('ct-a')
+    expect(localStorage.getItem('clawsnext_custom_active')).toBe('ct-a')
     expect(skinBroadcasts).toHaveLength(2)
     expect(skinBroadcasts[1]).toMatch(/^blob:/)
   })
 
   it('删除主题卡：confirm 后移除并落盘；取消则不动', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {} },
         { id: 'ct-b', name: '暖灰', base: 'light', overrides: {} },
@@ -724,14 +725,14 @@ describe('AppearancePanel 外观浮窗', () => {
   })
 
   it('停用自定义：回纯内置基底，背景回 LS_SKIN', async () => {
-    localStorage.setItem('nuphus_skin_bg', 'C:/img/global.png')
+    localStorage.setItem('clawsnext_skin_bg', 'C:/img/global.png')
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: {}, skin: 'C:/img/skin-a.png' },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
     skinBroadcasts = []
 
@@ -742,7 +743,7 @@ describe('AppearancePanel 外观浮窗', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: '停用自定义' }))
     })
 
-    expect(localStorage.getItem('nuphus_custom_active')).toBeNull()
+    expect(localStorage.getItem('clawsnext_custom_active')).toBeNull()
     // 列表保留，卡片仍在
     expect(themeCards(view)).toHaveLength(1)
     // 背景回到系统预设态（LS_SKIN 解析出的 URL，而不是被清空）
@@ -752,7 +753,7 @@ describe('AppearancePanel 外观浮窗', () => {
 
   it('保存（编辑激活主题）：更新该条，名称与皮肤快照原样保留', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         {
           id: 'ct-a',
@@ -763,7 +764,7 @@ describe('AppearancePanel 外观浮窗', () => {
         },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     // 改一个核心色 → 进入预览态 → 保存
@@ -865,10 +866,10 @@ describe('AppearancePanel 外观浮窗', () => {
 
   it('【核心收益】关闭再打开，未落盘的行内改名草稿不丢', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([{ id: 'ct-a', name: '海蓝', base: 'dark', overrides: {} }]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     // 点铅笔 → 改名（先不回车，草稿只在本地 state）
@@ -1085,12 +1086,12 @@ describe('系统主题切换：自定义区实时跟随当前基底', () => {
 
   it('已保存自定义主题激活态：自身 overrides 优先；切系统预设卡后回落基底', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-ov', name: '海蓝', base: 'dark', overrides: { '--surface-0': '#0d1b2a' } },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-ov')
+    localStorage.setItem('clawsnext_custom_active', 'ct-ov')
     const view = await renderPanel()
 
     // 自定义激活态：覆盖优先（surface-0 读覆盖值，其余回落 dark 基底）
@@ -1105,7 +1106,7 @@ describe('系统主题切换：自定义区实时跟随当前基底', () => {
 
   it('切换自定义主题：按目标主题自己的不透明度恢复，不被源主题滑块覆盖', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         {
           id: 'ct-src',
@@ -1128,7 +1129,7 @@ describe('系统主题切换：自定义区实时跟随当前基底', () => {
         },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-src')
+    localStorage.setItem('clawsnext_custom_active', 'ct-src')
     const view = await renderPanel()
 
     // 源主题激活态：滑块读自身覆盖（60%）
@@ -1154,13 +1155,13 @@ describe('系统主题切换：自定义区实时跟随当前基底', () => {
 
   it('每个自定义主题各自保存不透明度：改完保存后切走再切回仍保留', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '甲', base: 'dark', overrides: {} },
         { id: 'ct-b', name: '乙', base: 'light', overrides: {} },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
     const cardByName = (name: string) =>
       themeCards(view).find(c => c.querySelector('.apnp-theme-name')?.textContent === name)!
@@ -1290,12 +1291,12 @@ describe('行内「恢复默认」：只回退未保存草稿，不碰已保存�
 
   it('编辑已激活自定义主题时，「恢复默认」回落到该主题已保存的值（而非主题基底）', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: { '--surface-0': '#0d1b2a' } },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     // 改「窗口底色」→ 草稿覆盖了该主题已保存的值
@@ -1314,14 +1315,14 @@ describe('行内「恢复默认」：只回退未保存草稿，不碰已保存�
 
   it('恢复默认只动草稿：已保存主题数据与 localStorage 均未被改写（saveCustom 未被调用）', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: { '--surface-0': '#0d1b2a' } },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
-    const storedBefore = localStorage.getItem('nuphus_custom_themes')
+    const storedBefore = localStorage.getItem('clawsnext_custom_themes')
 
     // 写入 spy：恢复路径若碰了 saveCustom / persistCustomStore，这里必被记到
     const spy = vi.spyOn(Storage.prototype, 'setItem')
@@ -1332,11 +1333,11 @@ describe('行内「恢复默认」：只回退未保存草稿，不碰已保存�
     fireEvent.click(resetBtn('窗口底色（全局背景的基础色）'))
 
     // 已保存主题数据逐字未变
-    expect(localStorage.getItem('nuphus_custom_themes')).toBe(storedBefore)
+    expect(localStorage.getItem('clawsnext_custom_themes')).toBe(storedBefore)
     expect(storedThemes()[0].overrides).toEqual({ '--surface-0': '#0d1b2a' })
     // 恢复路径没有一次 localStorage 写入（不落盘、不新增持久化键）
-    expect(spy.mock.calls.filter(c => c[0] === 'nuphus_custom_themes')).toHaveLength(0)
-    expect(spy.mock.calls.filter(c => c[0] === 'nuphus_custom_active')).toHaveLength(0)
+    expect(spy.mock.calls.filter(c => c[0] === 'clawsnext_custom_themes')).toHaveLength(0)
+    expect(spy.mock.calls.filter(c => c[0] === 'clawsnext_custom_active')).toHaveLength(0)
 
     spy.mockRestore()
   })
@@ -1385,12 +1386,12 @@ describe('行内「恢复默认」：只回退未保存草稿，不碰已保存�
   it('基线只有强调色主键（导入的主题）时，恢复后派生键按主键重新派生（保持同源）', async () => {
     // 外部导入的主题 JSON 可能只带主键，没有 4 个派生键
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-b', name: '橄榄', base: 'dark', overrides: { '--accent': '#0d1b2a' } },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-b')
+    localStorage.setItem('clawsnext_custom_active', 'ct-b')
     const view = await renderPanel()
 
     // 改强调色 → 主键 + 派生键一起进草稿
@@ -1408,12 +1409,12 @@ describe('行内「恢复默认」：只回退未保存草稿，不碰已保存�
 
   it('恢复默认后草稿与基线等值 → 清空草稿（不留「假未保存」态）', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: { '--surface-0': '#0d1b2a' } },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     // 改「窗口底色」→ 草稿覆盖该主题已保存的值
@@ -1432,12 +1433,12 @@ describe('行内「恢复默认」：只回退未保存草稿，不碰已保存�
 
   it('恢复默认后仍有其它真实差异 → 草稿保留（只清等值部分，不误伤真草稿）', async () => {
     localStorage.setItem(
-      'nuphus_custom_themes',
+      'clawsnext_custom_themes',
       JSON.stringify([
         { id: 'ct-a', name: '海蓝', base: 'dark', overrides: { '--surface-0': '#0d1b2a' } },
       ]),
     )
-    localStorage.setItem('nuphus_custom_active', 'ct-a')
+    localStorage.setItem('clawsnext_custom_active', 'ct-a')
     const view = await renderPanel()
 
     // 两处真实修改：窗口底色 + 强调色

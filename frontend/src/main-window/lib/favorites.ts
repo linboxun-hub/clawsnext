@@ -13,7 +13,7 @@
  */
 
 /** 收藏清单的 localStorage key（值为 `{ [provider]: string[] }`）。 */
-export const FAVORITE_MODELS_KEY = 'nuphus_favorite_models'
+export const FAVORITE_MODELS_KEY = 'clawsnext_favorite_models'
 
 /** 收藏清单：provider → 收藏的 model id 列表（只含非空数组）。 */
 export type FavoriteModelsMap = Record<string, string[]>

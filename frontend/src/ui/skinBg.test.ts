@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe('皮肤背景（广播链路）', () => {
   it('localStorage 键名固定（与 ChatPanel 的历史硬编码一致，不得漂移）', () => {
-    expect(LS_SKIN_BG).toBe('nuphus_skin_bg')
+    expect(LS_SKIN_BG).toBe('clawsnext_skin_bg')
   })
 
   it('readSkinBg：无值返回空串', () => {

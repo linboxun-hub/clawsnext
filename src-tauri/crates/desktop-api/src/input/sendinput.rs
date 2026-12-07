@@ -1,4 +1,4 @@
-//! Nuphus Input — 输入法理念的 Unicode 文本输入
+//! ClawsNext Input — 输入法理念的 Unicode 文本输入
 //!
 //! 核心设计：把文本输入当作「输入法会话」处理，而非简单按键。
 //! 1. 焦点准备：AttachThreadInput 确保跨线程焦点正确转移
@@ -51,7 +51,7 @@ impl Default for InputSession {
     }
 }
 
-/// Nuphus 统一输入接口 — 输入法理念
+/// ClawsNext 统一输入接口 — 输入法理念
 ///
 /// 流程：焦点准备 → 编码转换 → 逐字注入 → 可选提交 → 延迟等待
 pub fn nuphus_input(text: &str, session: &InputSession) -> Result<usize> {

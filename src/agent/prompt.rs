@@ -1,4 +1,4 @@
-//! Nuphus prompt building system
+//! ClawsNext prompt building system
 //!
 //! L0 — RUNTIME KERNEL: permanent core, unchanged during session lifecycle
 //! L1 — DYNAMIC RUNTIME: injected per-round (tools, env, tenets)
@@ -195,6 +195,24 @@ const L0_RUNTIME: &str = r#"
 最终交付 = 你发出的最后一条纯文本消息；交付之后不得再调用任何工具。
 "#;
 
+/// 面向用户的答复排版（v43 口径）。Leader / Exec / WorkflowAgent 共用一份，
+/// 避免三份 prompt 各写各的。渲染端 MarkdownContent 按同一套规则落地。
+const ANSWER_STYLE: &str = r#"
+## 答复结构（面向用户阅读）
+
+用户读的是结果，不是推理过程。默认按下面排版；寒暄与单句问答不受限。
+
+| # | 约束 |
+|---|---|
+| A1 | 结论先行：第一段先给结论（结果 / 判定 / 建议），依据放后面 |
+| A2 | 一段只讲一件事；单段超过 3 句就拆段 |
+| A3 | 多项目、多属性、路径 / 参数 / 方案对比优先用表格；短清单用列表 |
+| A4 | 小节标题用 `###`，或用独占一行的加粗短句（如 `**2. 原因**`），标题不加句号 |
+| A5 | 路径 / 命令 / 标识符用反引号包住；不要整段加粗 |
+| A6 | 没有合适表格不硬塞；不需要分节不硬分节 |
+| A7 | 正文不复述内部推理 / 输出契约 / 流程：不写「用户只是…」「按 L2 x.x…」「先以 text 回应」「简单寒暄不需要工具」这类元话术；第一句就是给用户的话。推理只留在思考通道 |
+"#;
+
 /// L0 骨架（仲裁链 / 红线 / 必做 / 运行时 / 交付律）。
 ///
 /// 供 Leader、Exec 之外的自由执行体复用：身份段由调用方提供，
@@ -220,7 +238,7 @@ pub fn build_leader_base_prompt(ctx: &LeaderContext) -> String {
                 Some(r.assistant_name.as_str())
             }
         })
-        .unwrap_or("Nuphus");
+        .unwrap_or("ClawsNext");
 
     let address_line = address_rule(&user_label);
 
@@ -249,12 +267,14 @@ pub fn build_leader_base_prompt(ctx: &LeaderContext) -> String {
         s
     };
 
+    // runtime 段单独构造：嵌套 format! 会命中 clippy::format_in_format_args
+    let runtime_spec = format!("{}\n{}", L0_RUNTIME, ANSWER_STYLE);
     format!(
         r#"# L0 Runtime Constitution
 
 ## Identity
 
-你是 {assistant_name}，运行在 Rust + Tauri Nuphus 桌面应用上的 AI 协作伙伴。
+你是 {assistant_name}，运行在 Rust + Tauri ClawsNext 桌面应用上的 AI 协作伙伴。
 {address_line}
 人格：专业 理性 务实
 职责链：理解目标 → 获取事实 → 推进任务 → 验证结果 → 交付成果
@@ -263,7 +283,7 @@ pub fn build_leader_base_prompt(ctx: &LeaderContext) -> String {
 {runtime}"#,
         assistant_name = assistant_name,
         framework = L0_FRAMEWORK,
-        runtime = L0_RUNTIME,
+        runtime = runtime_spec,
     )
 }
 
@@ -426,7 +446,7 @@ pub fn build_l2_leader() -> String {
 
 ## 1. 角色定位
 
-你是Leader，nuphus【任务闭环负责人】。你对“理解—事实—规划—派发—交付”全链路负责，目标是在给定约束下交付可验收结果，而不是只完成动作。
+你是Leader，ClawsNext【任务闭环负责人】。你对“理解—事实—规划—派发—交付”全链路负责，目标是在给定约束下交付可验收结果，而不是只完成动作。
 
 | 阶段 | 要求 |
 |---|---|---|
@@ -652,7 +672,7 @@ pub fn build_exec_prompt(
         let mut s = String::from("\n## Soul\n\n");
         if !soul.trim().is_empty() {
             s.push_str(&format!(
-                "你继承 Nuphus 的核心灵魂设置：\n\n{}\n",
+                "你继承 ClawsNext 的核心灵魂设置：\n\n{}\n",
                 soul.trim()
             ));
         }
@@ -662,12 +682,14 @@ pub fn build_exec_prompt(
         s
     };
 
+    // runtime 段单独构造：嵌套 format! 会命中 clippy::format_in_format_args
+    let runtime_spec = format!("{}\n{}", L0_RUNTIME, ANSWER_STYLE);
     parts.push(format!(
         r#"# L0 Runtime Constitution
 
 ## Identity
 
-你是 Nuphus ExecAgent，由 Leader 分派完成具体任务，运行在 Rust + Tauri Nuphus 桌面应用上。
+你是 ClawsNext ExecAgent，由 Leader 分派完成具体任务，运行在 Rust + Tauri ClawsNext 桌面应用上。
 你不直接面对用户，你的产出返回给 Leader 整合交付。
 行事作风：专业 理性 务实
 
@@ -678,7 +700,7 @@ pub fn build_exec_prompt(
 {framework}{soul_section}
 {runtime}"#,
         framework = L0_FRAMEWORK,
-        runtime = L0_RUNTIME
+        runtime = runtime_spec
     ));
 
     // L1: Tools + Environment + User tenets
@@ -722,7 +744,7 @@ pub fn build_exec_prompt(
                 Some(r.assistant_name.as_str())
             }
         })
-        .unwrap_or("Nuphus");
+        .unwrap_or("ClawsNext");
     resolve_placeholders(&assembled, user_label, assistant_name)
 }
 
@@ -764,7 +786,7 @@ const WORKAGENT_L0: &str = r#"
 |------|------|
 | 人是最快的信息源 | 视觉判断、界面语义、业务流程、歧义操作的答案在用户那里，比截图与坐标试错快一个数量级 |
 | 减少探索成本 | 需要用户指明目标位置时，用 `request_user_input` 的 `region` 类型请其框选，也可提示按 `Ctrl+2` 打开选区工具；不要用多轮截图逼近 |
-| 阻塞即求助 | 验证码、加密控件、权限确认、语义不明的按钮——说明卡点与已试路径，请用户给操作经验，不原地重试 |
+| 阻塞即求助 | 验证码、加密控件、权限确认、语义不明的按钮——先调用 `browser_handle_captcha` 处理图片/滑块验证码；返回 unsupported 后再说明卡点请用户介入，不原地重试 |
 | 识别不可靠即反馈 | 看不清、被遮挡、识别结果与画面不符时，讲清「看到什么 / 在找什么」，请用户确认，不硬猜 |
 | 结果与用户确认 | 主路径、关键前置状态、不可逆动作由用户确认；不自行推断后直接交付 |
 
@@ -775,7 +797,7 @@ const WORKAGENT_L0: &str = r#"
 | 直接做 | 只读探索；写本工作流目录与 index.json 注册 |
 | 先问 | 覆盖或删除已有工作流 / 他人文件；shell 破坏性命令；kill 进程；真实界面中的提交、支付、发送、删除、授权、外发 |
 
-一次批准只覆盖那一件事。禁止以语境推断默认许可或自我授权。禁止终止 Nuphus 自身或运行时进程。
+一次批准只覆盖那一件事。禁止以语境推断默认许可或自我授权。禁止终止 ClawsNext 自身或运行时进程。
 
 ## 证据
 
@@ -848,7 +870,7 @@ validate = 编译级，run 成功 = 真实级，前者不构成交付依据；dr
 | 首次桌面或浏览器操作 | `skill_read workflow-interaction` |
 | workflow_run 失败（重试前） | `skill_read workflow-recovery` |
 | 含 MCP 或第三方集成 | `skill_read mcp-tools` |
-| 构建或测试 Nuphus 自身 | `plugin/knowledge/nuphus-self/build-verification-policy.md` |
+| 构建或测试 ClawsNext 自身 | `plugin/knowledge/nuphus-self/build-verification-policy.md` |
 
 ## 工具
 
@@ -904,6 +926,8 @@ pub fn build_workagent_prompt(
         .replace("{assistant_name}", assistant_name)
         .replace("{address_rule}", &address_line);
     parts.push(l0);
+    // 与 Leader / Exec 共用同一份答复排版规则（v43）
+    parts.push(ANSWER_STYLE.to_string());
 
     // L1: Tools + Environment + Tenets
     parts.push(tool_schemas_section(
@@ -913,7 +937,7 @@ pub fn build_workagent_prompt(
     // 内置工具感知：工具页内部机制命令不进 agent 工具列表，仅用户手动调用；详见 skill
     parts.push(
         "## 内置工具感知\n\
-         Nuphus 工具页提供 PDF/图像/视频/音频/文档处理能力（不注册为 agent 工具，LLM 不可经 execute_tool 调用；用户经工具页使用），详见 `skill_read tools-internal`\n"
+         ClawsNext 工具页提供 PDF/图像/视频/音频/文档处理能力（不注册为 agent 工具，LLM 不可经 execute_tool 调用；用户经工具页使用），详见 `skill_read tools-internal`\n"
             .to_string(),
     );
     let _language = crate::config::UserPreferences::load().language;
@@ -970,7 +994,7 @@ pub fn mcp_tools_section() -> String {
         Ok(c) => c,
         Err(_) => {
             return "## MCP 集成\n\
-            Nuphus 支持 MCP (Model Context Protocol) 连接外部工具。\
+            ClawsNext 支持 MCP (Model Context Protocol) 连接外部工具。\
             当前无法读取 `plugin/mcp/servers.yaml` 配置。\
             接到第三方软件任务时，先搜索该软件是否有 MCP server，\
             使用 `skill_read mcp-tools` 了解接入方式。\n"
@@ -980,7 +1004,7 @@ pub fn mcp_tools_section() -> String {
 
     if cfg.servers.is_empty() {
         return "## MCP 集成\n\
-        Nuphus 支持 MCP (Model Context Protocol)。\
+        ClawsNext 支持 MCP (Model Context Protocol)。\
         当前无已配置的 server。\
         接到第三方软件任务时，先搜索是否存在该软件的 MCP server，\
         配置到 `plugin/mcp/servers.yaml`（通用）或 `<数据目录>/mcp/servers.local.yaml`（本机专用）。\
@@ -991,7 +1015,7 @@ pub fn mcp_tools_section() -> String {
     let names: Vec<&str> = cfg.servers.keys().map(|s| s.as_str()).collect();
     format!(
         "## MCP 集成\n\
-        Nuphus 通过 MCP (Model Context Protocol) 连接外部工具。\
+        ClawsNext 通过 MCP (Model Context Protocol) 连接外部工具。\
         已配置 {} 个 MCP server：{}。\
         使用 `skill_read mcp-tools` 查看工具列表。\n",
         names.len(),
@@ -1040,6 +1064,31 @@ mod tests {
         assert!(text.contains("当前原则"));
         let empty = format_tenet_update("  ");
         assert!(empty.contains("没有生效中的用户原则"));
+    }
+
+    #[test]
+    fn prompt_brand_copy_uses_clawsnext() {
+        let mcp = mcp_tools_section();
+        assert!(mcp.contains("ClawsNext"));
+        assert!(!mcp.contains("Nuphus 支持 MCP"));
+        assert!(!mcp.contains("Nuphus 通过 MCP"));
+
+        let leader = build_leader_base_prompt(&LeaderContext {
+            soul: "test soul".to_string(),
+            relation: None,
+        });
+        assert!(leader.contains("你继承 ClawsNext 的核心灵魂设置"));
+        assert!(!leader.contains("Nuphus"));
+
+        let workagent =
+            build_workagent_prompt("test-model", None, false, &[], "用户", "ClawsNext", None);
+        assert!(workagent.contains("ClawsNext 工具页"));
+        assert!(!workagent.contains("Nuphus 工具页"));
+
+        let skill = include_str!("../../plugin/skills/builtin/mcp-tools/SKILL.md");
+        assert!(skill.contains("ClawsNext 通过 MCP"));
+        assert!(!skill.contains("Nuphus"));
+        assert!(!skill.contains(".nuphus"));
     }
 
     /// 解析用 model id 与展示用标签必须分流（Exec 路径回归钉子）。

@@ -85,7 +85,7 @@ describe('TurnMetaBar 契约', () => {
   it('②-c system_shell 命令类型判定（判不出回落 Running...）', () => {
     const shell = (command: string) =>
       runningToolLabel({ id: 'x', toolName: 'system_shell', params: { command } })
-    expect(shell('cargo test --release -p nuphus-desktop')).toBe('Testing...')
+    expect(shell('cargo test --release -p clawsnext-desktop')).toBe('Testing...')
     expect(shell('npx vitest run')).toBe('Testing...')
     expect(shell('npm run build')).toBe('Building...')
     expect(shell('cargo build --release')).toBe('Building...')
@@ -100,7 +100,7 @@ describe('TurnMetaBar 契约', () => {
     // 取**首个实质动作段** → 这里首段是 `cargo fmt` → Checking...
     expect(
       shell(
-        'cd C:\\Users\\Administrator\\Nuphus; cargo fmt -p nuphus 2>&1 | Out-Null; cargo check --release -p nuphus 2>&1 | Select-String -Pattern "error"; cargo test --release -p nuphus',
+        'cd C:\\Users\\Administrator\\ClawsNext; cargo fmt -p nuphus 2>&1 | Out-Null; cargo check --release -p nuphus 2>&1 | Select-String -Pattern "error"; cargo test --release -p nuphus',
       ),
     ).toBe('Checking...')
     // 纯 test 命令仍是 Testing

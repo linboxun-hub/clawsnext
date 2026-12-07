@@ -1,0 +1,94 @@
+/* ═══════════════════════════════════════════════════════════════
+   assistant-ui 主题令牌（2026-11-18 按官网 demo 实测像素校准）
+
+   ⚠️ 这里**不是** @assistant-ui/react-ui 的 default.css 原值。
+   官网 demo（assistant-ui.com 那个 Thread 预览）实测：
+     主区底   #0f0f0f   (rgb 15,15,15)
+     侧栏底   #181818   (rgb 24,24,24)  ← 比主区**亮**
+     输入卡   #161616   (rgb 22,22,22)  ← **无描边**，纯色块
+     主文本   #f0f0f0
+     次文本   #909090
+   package 里的 default.css 是 hsl(0 0% 7%) / hsl(240 3.7% 15.9%)，
+   比官网实际更亮更紫 —— 那是库默认值，官网 demo 另调过。
+   以**官网实测**为准（用户要求「完全照搬」的那张图）。
+
+   浅色主题同样按官网浅色版实测（见下），不套库默认值。
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* 主区底 */
+  --aui-background: #ffffff;
+  --aui-foreground: #09090b;
+
+  /* 侧栏底：与主区有 1 级明度差（暗色下比主区亮，浅色下比主区暗） */
+  --aui-sidebar: #f7f7f8;
+  --aui-sidebar-foreground: #09090b;
+
+  /* 输入卡：浅色下要比主区(#fff)略深一档，否则卡片与主区同色、边界消失 */
+  --aui-card: #fafafa;
+  --aui-card-foreground: #09090b;
+
+  --aui-popover: #ffffff;
+  --aui-popover-foreground: #09090b;
+
+  --aui-primary: #18181b;
+  --aui-primary-foreground: #fafafa;
+
+  --aui-secondary: #f4f4f5;
+  --aui-secondary-foreground: #18181b;
+
+  --aui-muted: #f4f4f5;
+  --aui-muted-foreground: #71717a;
+
+  --aui-accent: #f4f4f5;
+  --aui-accent-foreground: #18181b;
+
+  --aui-destructive: #ef4444;
+  --aui-destructive-foreground: #fafafa;
+
+  /* 描边：极淡（官网图里几乎看不见输入卡描边，这里给 6% 白） */
+  --aui-border: rgba(0, 0, 0, 0.08);
+  --aui-input: rgba(0, 0, 0, 0.12);
+  /* 浅色下给输入卡一条极淡的描边（暗色下不要 —— 官网图里暗色卡片无描边） */
+  --aui-card-border: 1px solid rgba(0, 0, 0, 0.06);
+  --aui-ring: #09090b;
+
+  --aui-radius: 8px;
+  /* 内容列宽：672 → 860。v43 答复排版按 860 列定版（.chat 860 / .bot 820），
+     同时让消息列与输入卡一起向两侧展开；超宽屏仍居中，不铺满。 */
+  --aui-thread-max-width: 860px;
+}
+
+[data-theme='dark'] {
+  --aui-background: #0f0f0f;      /* 主区底 */
+  --aui-foreground: #f0f0f0;
+
+  --aui-sidebar: #181818;          /* 侧栏底：比主区亮一级 */
+  --aui-sidebar-foreground: #f0f0f0;
+
+  --aui-card: #161616;              /* 输入卡底 */
+  --aui-card-foreground: #f0f0f0;
+
+  --aui-popover: #181818;
+  --aui-popover-foreground: #f0f0f0;
+
+  --aui-primary: #f0f0f0;
+  --aui-primary-foreground: #18181b;
+
+  --aui-secondary: #1c1c1c;
+  --aui-secondary-foreground: #f0f0f0;
+
+  --aui-muted: #1c1c1c;
+  --aui-muted-foreground: #909090;
+
+  --aui-accent: #232323;
+  --aui-accent-foreground: #f0f0f0;
+
+  --aui-destructive: #7f1d1d;
+  --aui-destructive-foreground: #f0f0f0;
+
+  --aui-border: rgba(255, 255, 255, 0.08);
+  --aui-input: rgba(255, 255, 255, 0.12);
+  --aui-card-border: 0;
+  --aui-ring: #d4d4d8;
+}

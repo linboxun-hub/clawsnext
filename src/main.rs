@@ -1,4 +1,4 @@
-//! Nuphus CLI — 入口（基于 ExecuteAgent）
+//! ClawsNext CLI — 入口（基于 ExecuteAgent）
 //!
 //! 用法:
 //!   nuphus [任务描述]          — 单次执行模式（默认）
@@ -16,7 +16,7 @@ async fn main() {
 
     // 解析 --help
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("Nuphus CLI");
+        println!("ClawsNext CLI");
         println!();
         println!("用法:");
         println!("  nuphus [任务描述]              单次执行模式");
@@ -29,7 +29,7 @@ async fn main() {
 
 /// 单次执行模式（原有逻辑，不变）
 async fn run_single(args: Vec<String>) {
-    println!("Nuphus - 协同共生桌面助手\n");
+    println!("ClawsNext - 协同共生桌面助手\n");
     println!("========================\n");
 
     // 1. 加载模型配置

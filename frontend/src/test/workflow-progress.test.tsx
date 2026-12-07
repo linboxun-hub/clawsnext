@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { composeAssistantReplies, foldAssistantHistory } from '../core/progressMessages'
 import { chatReducer, initialChatState } from '../mobile/store'
 import { useEvents, type EventHandlers } from '../hooks/useEvents'
@@ -43,10 +43,10 @@ const completed: NuphusEvent = {
   total_calls: 0,
 }
 
-function desktop() {
-  let messages: ChatMessage[] = []
+function desktop(initialMessages: ChatMessage[] = [], streamingMsgId: string | null = null) {
+  let messages: ChatMessage[] = initialMessages
   const refs = {
-    streamingMsgId: { current: null as string | null },
+    streamingMsgId: { current: streamingMsgId },
     lastStreamingMsgId: { current: null as string | null },
     executionActiveRef: { current: false },
     processingRef: { current: false },
@@ -72,14 +72,21 @@ function desktop() {
   renderHook(() => useEvents(handlers as unknown as EventHandlers))
   let seq = 0
   const send = (event: NuphusEvent) =>
-    act(() => callbacks.get('nuphus-event')?.({ seq: ++seq, event }))
+    act(() => callbacks.get('clawsnext-event')?.({ seq: ++seq, event }))
   send(started)
   return { send, messages: () => composeAssistantReplies(messages), records: () => messages, refs }
 }
 
 describe('workflow reply aligned with leader (single streaming bubble + final override)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callback(0)
+      return 1
+    })
+  })
   afterEach(() => {
     callbacks.clear()
+    vi.unstubAllGlobals()
     vi.useRealTimers()
   })
   it('streams agent text into the bubble and overrides with the final reply on completion', () => {
@@ -91,6 +98,22 @@ describe('workflow reply aligned with leader (single streaming bubble + final ov
     // 完成后：最终回复覆盖流式过程文本（与 leader 同构，气泡不混杂）
     expect(h.messages().map(m => m.content)).toEqual(['完成了。'])
     expect(h.messages()[0].runtime).toBe('done')
+  })
+  it('adopts the optimistic desktop draft instead of appending a second live bubble', () => {
+    const optimistic: ChatMessage = {
+      id: 'optimistic',
+      role: 'assistant',
+      content: '',
+      runtime: 'live',
+      timestamp: 1,
+      meta: { startedAtMs: 1 },
+    }
+    const h = desktop([optimistic], optimistic.id)
+    expect(h.records()).toHaveLength(1)
+    expect(h.records()[0]?.id).toBe(optimistic.id)
+    expect(h.refs.streamingMsgId.current).toBe(optimistic.id)
+    h.send(text)
+    expect(h.messages().map(m => m.content)).toEqual(['先检查已有流程。'])
   })
   it('keeps thinking out of the bubble but in the timeline', () => {
     const h = desktop()
@@ -108,10 +131,11 @@ describe('workflow reply aligned with leader (single streaming bubble + final ov
     expect(h.messages().map(m => m.content)).toEqual(['先检查已有流程。', '改用新目录', '完成了。'])
     expect(new Set(h.messages().map(m => m.id)).size).toBe(3)
   })
-  it('does not leave an empty bubble when stopped before any public text', () => {
+  it('seals an empty live bubble when stopped before any public text', () => {
     const h = desktop()
     h.send({ type: 'execution_error', step_index: 0, error: 'Stopped' })
-    expect(h.messages()).toHaveLength(0)
+    expect(h.messages()).toHaveLength(1)
+    expect(h.messages()[0].runtime).toBe('done')
   })
 })
 

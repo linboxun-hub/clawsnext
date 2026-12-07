@@ -164,7 +164,7 @@ fn check_shell_patterns(normalized: &str) -> Option<SecurityDecision> {
     ];
     for &p in deny_patterns {
         if normalized.contains(p) {
-            let reason = if p.contains("nuphus") {
+            let reason = if p.contains("nuphus") || p.contains("clawsnext") {
                 "禁止kill自身进程，请遵守提示词规则。"
             } else {
                 "command will destroy system drive, blocked for system safety"

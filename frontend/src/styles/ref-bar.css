@@ -53,9 +53,9 @@
 
 /* type color variants */
 .ref-chip--skill {
-  background: rgba(59, 130, 246, 0.12);
-  color: #3b82f6;
-  border: 1px solid rgba(59, 130, 246, 0.25);
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid var(--accent-glow);
 }
 
 .ref-chip--knowledge {

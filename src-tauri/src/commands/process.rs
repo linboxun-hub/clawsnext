@@ -810,13 +810,13 @@ let leader_binding = crate::commands::config::llm::effective_model_binding(
                         &r.user_label
                     };
                     let an = if r.assistant_name.is_empty() {
-                        "Nuphus"
+                        "ClawsNext"
                     } else {
                         &r.assistant_name
                     };
                     (ul.to_string(), an.to_string())
                 })
-                .unwrap_or_else(|| ("用户".to_string(), "Nuphus".to_string()));
+                .unwrap_or_else(|| ("用户".to_string(), "ClawsNext".to_string()));
 
             let mut wa = if let Some(mut wa) = existing_workflow_agent2 {
                 // Agent 级模型变更：workflow 模型变化 → 换 llm + 更新 model_label（保留 session）

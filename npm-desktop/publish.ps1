@@ -1,5 +1,5 @@
 ﻿# npm-desktop/publish.ps1
-# Nuphus Desktop npm release pipeline:
+# ClawsNext Desktop npm release pipeline:
 #   download platform assets from GitHub Releases
 #   -> assemble 4 packages (meta + 3 platform) -> publish -> verify install
 #
@@ -15,10 +15,10 @@
 #
 # Requirements:
 #   - Windows 10+ (uses built-in tar.exe for zip and tar.gz extraction)
-#   - npm authenticated with publish rights on the @nuphus scope (npm whoami)
+#   - npm authenticated with publish rights on the @clawsnext scope (npm whoami)
 #   - GitHub Release tag v<version> already published with assets (2026-08-24 命名格式：
-#     nuphus-<platform>-<version>，由 .github/workflows/release.yml 打包上传):
-#       nuphus-win32-x64-<version>.zip / nuphus-osx-arm64-<version>.zip / nuphus-linux-x64-<version>.tar.gz
+#     clawsnext-<platform>-<version>，由 .github/workflows/release.yml 打包上传):
+#       clawsnext-win32-x64-<version>.zip / clawsnext-osx-arm64-<version>.zip / clawsnext-linux-x64-<version>.tar.gz
 
 [CmdletBinding()]
 param(
@@ -55,9 +55,9 @@ $RepoRoot   = Split-Path -Parent $PSScriptRoot
 $NpmDesktop = $PSScriptRoot
 $Downloads  = Join-Path $NpmDesktop 'downloads'
 $Packages   = Join-Path $NpmDesktop 'packages'
-$ReleaseUrl = 'https://github.com/mrpulor-gh/nuphus/releases/download'
-# GitHub Release API（digest 权威来源，本机直连可达；schannel 握手失败的机器设 NUPHUS_GITHUB_PROXY）
-$ReleaseApi = 'https://api.github.com/repos/mrpulor-gh/nuphus'
+$ReleaseUrl = 'https://github.com/linboxun-hub/clawsnext/releases/download'
+# GitHub Release API（digest 权威来源，本机直连可达；schannel 握手失败的机器设 CLAWSNEXT_GITHUB_PROXY）
+$ReleaseApi = 'https://api.github.com/repos/linboxun-hub/clawsnext'
 # 国内镜像前缀（2026-09-28 本机实测：gh-proxy ~6.4 MB/s >> cors.isteed ~548 KB/s > ghfast.top ~295 KB/s；
 # 而 GitHub 资产直连实测 TLS 被重置或仅 19 KB/s）。镜像只加速传输、不承担可信度：每个资产都要与
 # Release API 的 sha256 digest 对账，对不上即删除换源；取不到 digest 时只允许 GitHub 权威源，
@@ -66,37 +66,37 @@ $MirrorUrls = @('https://gh-proxy.com', 'https://cors.isteed.cc')
 # 共享下载内核：curl --resolve 锁快节点直连（IWR 走域名会落慢节点、大文件停滞，见其头注）
 . (Join-Path $PSScriptRoot 'lib\mirror-download.ps1')
 # 访问 GitHub API 需经代理的机器设此环境变量，如 http://127.0.0.1:2081
-$ApiProxy = $(if ($env:NUPHUS_GITHUB_PROXY) { $env:NUPHUS_GITHUB_PROXY } else { '' })
+$ApiProxy = $(if ($env:CLAWSNEXT_GITHUB_PROXY) { $env:CLAWSNEXT_GITHUB_PROXY } else { '' })
 $Registry   = 'https://registry.npmjs.org'
-$MetaName   = 'nuphus-desktop'
+$MetaName   = 'clawsnext-desktop'
 
 $Platforms = @(
     @{
-        Name     = 'nuphus-desktop-win32-x64'
-        Asset    = 'nuphus-win32-x64-{0}.zip'
+        Name     = 'clawsnext-desktop-win32-x64'
+        Asset    = 'clawsnext-win32-x64-{0}.zip'
         Dir      = 'win64'
         Os       = 'win32'
         Cpu      = 'x64'
-        Desc     = 'Nuphus desktop binary for win32 x64. Installed automatically by the @nuphus/nuphus-desktop meta package.'
-        Keywords = @('nuphus', 'desktop', 'win32')
+        Desc     = 'ClawsNext desktop binary for win32 x64. Installed automatically by the @clawsnext/clawsnext-desktop meta package.'
+        Keywords = @('clawsnext', 'desktop', 'win32')
     },
     @{
-        Name     = 'nuphus-desktop-osx-arm64'
-        Asset    = 'nuphus-osx-arm64-{0}.zip'
+        Name     = 'clawsnext-desktop-osx-arm64'
+        Asset    = 'clawsnext-osx-arm64-{0}.zip'
         Dir      = 'macos'
         Os       = 'darwin'
         Cpu      = 'arm64'
-        Desc     = 'Nuphus desktop binary for macOS arm64 (Apple Silicon). Installed automatically by the @nuphus/nuphus-desktop meta package.'
-        Keywords = @('nuphus', 'desktop', 'macos', 'arm64')
+        Desc     = 'ClawsNext desktop binary for macOS arm64 (Apple Silicon). Installed automatically by the @clawsnext/clawsnext-desktop meta package.'
+        Keywords = @('clawsnext', 'desktop', 'macos', 'arm64')
     },
     @{
-        Name     = 'nuphus-desktop-linux-x64'
-        Asset    = 'nuphus-linux-x64-{0}.tar.gz'
+        Name     = 'clawsnext-desktop-linux-x64'
+        Asset    = 'clawsnext-linux-x64-{0}.tar.gz'
         Dir      = 'linux'
         Os       = 'linux'
         Cpu      = 'x64'
-        Desc     = 'Nuphus desktop binary for linux x64. Installed automatically by the @nuphus/nuphus-desktop meta package.'
-        Keywords = @('nuphus', 'desktop', 'linux')
+        Desc     = 'ClawsNext desktop binary for linux x64. Installed automatically by the @clawsnext/clawsnext-desktop meta package.'
+        Keywords = @('clawsnext', 'desktop', 'linux')
     }
 )
 
@@ -126,7 +126,7 @@ function Test-NpmAuth {
     }
     $who = & npm.cmd whoami --registry $Registry 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $who) {
-        throw 'npm not authenticated. Run `npm login` or set NPM_TOKEN first (must have publish rights on @nuphus scope).'
+        throw 'npm not authenticated. Run `npm login` or set NPM_TOKEN first (must have publish rights on @clawsnext scope).'
     }
     Write-Ok "authenticated as: $who"
 }
@@ -179,7 +179,7 @@ function Get-ReleaseDigest($assetName, $version) {
     }
 }
 function Get-Asset($p, $version) {
-    # Asset 为命名模板（{0}=version）：nuphus-<platform>-<version> 格式
+    # Asset 为命名模板（{0}=version）：clawsnext-<platform>-<version> 格式
     $assetName = $p.Asset -f $version
     # 版本隔离缓存：downloads/<version>/<asset>，避免同名资产跨版本误复用（资产名不随版本变）
     $versionDir = "$Downloads\$version"
@@ -284,11 +284,11 @@ function Build-PlatformPackage($p, $version, $assetFile) {
 
     # Generate platform package.json (UTF-8 no BOM: npm/Node parse cleanly)
     $pkgJson = @{
-        name        = "@nuphus/$($p.Name)"
+        name        = "@clawsnext/$($p.Name)"
         version     = $version
         description = $p.Desc
         license     = 'Apache-2.0'
-        repository  = @{ type = 'git'; url = 'git+https://github.com/mrpulor-gh/nuphus.git' }
+        repository  = @{ type = 'git'; url = 'git+https://github.com/linboxun-hub/clawsnext.git' }
         os          = @($p.Os)
         cpu         = @($p.Cpu)
         keywords    = $p.Keywords
@@ -319,7 +319,7 @@ function Update-MetaPackage($version) {
     # 2026-08-23 曾因此把被 git 跟踪的 meta package.json 写乱。
     $raw = Get-Content $pkgPath -Raw -Encoding UTF8
     $raw = [regex]::Replace($raw, '"version"\s*:\s*"[^"]*"', "`"version`": `"$version`"")
-    foreach ($n in $Platforms | ForEach-Object { "@nuphus/$($_.Name)" }) {
+    foreach ($n in $Platforms | ForEach-Object { "@clawsnext/$($_.Name)" }) {
         # PS 字符串内引号必须用反引号转义（\" 是 C# 写法，PowerShell 会提前终止字符串）
         $esc = [regex]::Escape($n)
         $raw = [regex]::Replace($raw, "`"$esc`"\s*:\s*`"[^`"]*`"", "`"$n`": `"$version`"")
@@ -370,7 +370,7 @@ function Publish-Package($pkgName, $version) {
     $confirmed = $false
     foreach ($line in $out) {
         $s = ("$line").Trim()
-        if ($s.StartsWith('+') -and $s.Contains("@nuphus/$pkgName") -and $s.Contains($version)) {
+        if ($s.StartsWith('+') -and $s.Contains("@clawsnext/$pkgName") -and $s.Contains($version)) {
             $confirmed = $true
             break
         }
@@ -390,16 +390,16 @@ function Verify-Install($version) {
     if ($DryRun) { Write-Ok '[dry-run] would run install verification'; return }
     if ($SkipVerify) { Write-Ok 'install verification skipped (--skip-verify)'; return }
 
-    Write-Step "Verifying install of @nuphus/nuphus-desktop@$version"
-    $testDir = Join-Path $env:TEMP ("nuphus-install-test-" + [guid]::NewGuid().ToString('N'))
+    Write-Step "Verifying install of @clawsnext/clawsnext-desktop@$version"
+    $testDir = Join-Path $env:TEMP ("clawsnext-install-test-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $testDir | Out-Null
     try {
         Push-Location $testDir
         try {
             & npm.cmd init -y 2>$null | Out-Null
-            & npm.cmd install "@nuphus/nuphus-desktop@$version" --registry $Registry 2>$null
+            & npm.cmd install "@clawsnext/clawsnext-desktop@$version" --registry $Registry 2>$null
             if ($LASTEXITCODE -ne 0) { throw 'npm install verification failed' }
-            $bin = Join-Path $testDir 'node_modules\.bin\nuphus.cmd'
+            $bin = Join-Path $testDir 'node_modules\.bin\clawsnext.cmd'
             if (-not (Test-Path $bin)) { throw "launcher not found after install: $bin" }
             Write-Ok "install verification passed (launcher: $bin)"
         } finally {
@@ -414,7 +414,7 @@ function Verify-Install($version) {
 $version = Resolve-Version
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor Magenta
-Write-Host " Nuphus Desktop npm release pipeline" -ForegroundColor Magenta
+Write-Host " ClawsNext Desktop npm release pipeline" -ForegroundColor Magenta
 Write-Host "   version : $version" -ForegroundColor Magenta
 Write-Host "   mode    : $(if ($DryRun) { 'DRY-RUN (no download/publish)' } else { 'LIVE' })" -ForegroundColor Magenta
 Write-Host '============================================================' -ForegroundColor Magenta
@@ -425,8 +425,8 @@ Test-NpmAuth
 # 返回值收进哈希，避免落到输出流；-Resume 下已发布的包在发布段整段跳过
 # （registry 不可变，重发只会拿到 E403）。不加 -Resume 时 Test-NotPublished 自己 throw。
 $needsPublish = @{}
-foreach ($p in $Platforms) { $needsPublish[$p.Name] = Test-NotPublished "@nuphus/$($p.Name)" $version }
-$needsPublish[$MetaName] = Test-NotPublished "@nuphus/$MetaName" $version
+foreach ($p in $Platforms) { $needsPublish[$p.Name] = Test-NotPublished "@clawsnext/$($p.Name)" $version }
+$needsPublish[$MetaName] = Test-NotPublished "@clawsnext/$MetaName" $version
 
 $assetFiles = @{}
 foreach ($p in $Platforms) {
@@ -460,10 +460,10 @@ Write-Step 'Publishing (platform packages first, then meta)'
 $script:PublishResults = @{}
 foreach ($p in $Platforms) {
     if ($needsPublish[$p.Name]) { Publish-Package $p.Name $version }
-    else { Write-Ok "skipping publish of @nuphus/$($p.Name)@$version (already on registry)" }
+    else { Write-Ok "skipping publish of @clawsnext/$($p.Name)@$version (already on registry)" }
 }
 if ($needsPublish[$MetaName]) { Publish-Package $MetaName $version }
-else { Write-Ok "skipping publish of @nuphus/$MetaName@$version (already on registry)" }
+else { Write-Ok "skipping publish of @clawsnext/$MetaName@$version (already on registry)" }
 
 # Verify published versions on registry.
 #
@@ -495,7 +495,7 @@ if ($DryRun) {
         $firstRound = $false
         $still = @()
         foreach ($n in $pending) {
-            $pkg = "@nuphus/$n"
+            $pkg = "@clawsnext/$n"
             $v = Get-PublishedVersion $pkg
             if ($v -eq $version) {
                 Write-Ok "$pkg@$v confirmed on registry"
@@ -510,7 +510,7 @@ if ($DryRun) {
         }
     }
     foreach ($n in $pending) {
-        $pkg = "@nuphus/$n"
+        $pkg = "@clawsnext/$n"
         $lastView = Get-PublishedVersion $pkg
         $npmConfirmed = $script:PublishResults.ContainsKey($n) -and $script:PublishResults[$n]
         if ($npmConfirmed) {
@@ -527,40 +527,13 @@ if ($DryRun) {
 
 Verify-Install $version
 
-# ── Gitee 国内下载点同步 ──────────────────────────────────────────────────
-# 国内用户没有本地下载渠道（Gitee 此前只有 v0.2.0 源码包），而 updater 的
-# endpoint[] 第一顺位就是 Gitee raw 清单：不同步，国内用户会"成功读到旧清单"
-# 而不回落到权威源 —— 那不是报错，是静默收不到更新。所以这是发版必做步骤。
-# 详细机制与踩坑（均已实测）：Gitee API v5 只收 form（JSON body 报 tag_name is missing）；
-# 资产下载是 302×2 重定向，校验必须 curl -sL 跟随；中文 body 写临时文件再 -F "body=<file"
-# 避开命令行编码；上传后必须从 Gitee 下载回来再哈希一次，与 GitHub Release API 的 sha256 对账；
-# Gitee 清单里的 signature 与 GitHub 权威版逐字节相同——镜像换的是传输通道，minisign 按内容验签。
-$SyncGitee = Join-Path $PSScriptRoot 'sync-gitee-release.ps1'
-if (Test-Path $SyncGitee) {
-    Write-Step 'Sync to Gitee (domestic download point)'
-    try {
-        # dry-run 必须传导给同步脚本：否则 publish 的 dry-run 会真去 Gitee 建
-        # release、传资产、推 latest.json，dry-run 名不副实。
-        $syncArgs = @('-NoProfile', '-File', $SyncGitee, '-Version', $version)
-        if ($DryRun) { $syncArgs += '-DryRun' }
-        & pwsh @syncArgs
-    } catch {
-        # 不同步不阻断 npm 发包（npm 是主渠道），但必须显式失败而不是假装成功
-        Write-WarnMsg "Gitee sync FAILED: $($_.Exception.Message)"
-        Write-WarnMsg '  Domestic users will NOT receive this version until it is synced.'
-        Write-WarnMsg "  Re-run manually:  pwsh -File `"$SyncGitee`" -Version $version"
-    }
-} else {
-    Write-WarnMsg "sync script not found: $SyncGitee (Gitee domestic point NOT updated)"
-}
-
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor Green
 $allConfirmed = ($script:PublishResults.Count -eq 4) -and (($script:PublishResults.Values | Where-Object { $_ -ne $true } | Measure-Object).Count -eq 0)
 if ($allConfirmed) {
-    Write-Host " DONE: @nuphus/$MetaName@$version + 3 platform packages published (npm confirmed)" -ForegroundColor Green
+    Write-Host " DONE: @clawsnext/$MetaName@$version + 3 platform packages published (npm confirmed)" -ForegroundColor Green
 } else {
-    Write-WarnMsg "DONE WITH CAVEAT: @nuphus/$MetaName@$version — some packages were not confirmed by npm."
+    Write-WarnMsg "DONE WITH CAVEAT: @clawsnext/$MetaName@$version — some packages were not confirmed by npm."
     Write-WarnMsg "  Registry is immutable; if a package really is missing, bump the version and republish."
 }
 Write-Host '============================================================' -ForegroundColor Green

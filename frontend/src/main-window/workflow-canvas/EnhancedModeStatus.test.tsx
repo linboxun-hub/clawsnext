@@ -18,7 +18,7 @@ vi.mock('../lib/api', () => ({
 describe('EnhancedModeStatus —— 只读状态行（无开关 / 点击跳增强判断模型设置）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    localStorage.removeItem('nuphus_language')
+    localStorage.removeItem('clawsnext_language')
   })
 
   const item = () => screen.getByRole('menuitem', { name: /增强模式/ })

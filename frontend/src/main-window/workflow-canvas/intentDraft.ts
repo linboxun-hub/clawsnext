@@ -1,7 +1,7 @@
 import type { IntentStage } from './intentTypes'
 
 export function intentDraftKey(workspace: string, workflow: string): string {
-  return `nuphus.workflow.intent.v1:${JSON.stringify([workspace, workflow])}`
+  return `clawsnext.workflow.intent.v1:${JSON.stringify([workspace, workflow])}`
 }
 
 export function readIntentDraft(

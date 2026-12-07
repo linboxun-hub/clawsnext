@@ -669,7 +669,7 @@ fn scan_think_with_depth(text: &str, mut depth: u32) -> (Option<String>, String,
     (reasoning, remaining, depth)
 }
 
-/// Resolve the Nuphus project root directory using a 4-level fallback strategy.
+/// Resolve the ClawsNext project root directory using a 4-level fallback strategy.
 ///
 /// 1. `CARGO_MANIFEST_DIR` env var (set by cargo at compile time) — probe upward for Cargo.toml
 /// 2. `current_exe` parent — probe upward for Cargo.toml
@@ -748,11 +748,11 @@ pub fn resolve_project_root() -> PathBuf {
 ///
 /// 构建时设置 `NUPHUS_SANDBOX_SUFFIX=Dev`，五套默认根目录整体改名，正式安装版与
 /// 本变体从此不共用任何一个目录：
-///   %APPDATA%\Nuphus              → %APPDATA%\NuphusDev
-///   %APPDATA%\nuphus              → %APPDATA%\nuphusDev
-///   %APPDATA%\.nuphus             → %APPDATA%\.nuphusDev
-///   %HOME%\.nuphus\generated      → %HOME%\.nuphusDev\generated
-///   %LOCALAPPDATA%\nuphus\memory  → %LOCALAPPDATA%\nuphusDev\memory
+///   %APPDATA%\ClawsNext          → %APPDATA%\ClawsNextDev
+///   %APPDATA%\clawsnext          → %APPDATA%\clawsnextDev
+///   %APPDATA%\.clawsnext         → %APPDATA%\.clawsnextDev
+///   %HOME%\.clawsnext\generated  → %HOME%\.clawsnextDev\generated
+///   %LOCALAPPDATA%\clawsnext\memory → %LOCALAPPDATA%\clawsnextDev\memory
 ///
 /// 为什么用编译期而不是运行时环境变量：release 包要能脱离启动脚本双击运行，
 /// 而环境变量只在 `dev.ps1` 拉起的进程里有效，一缺就退回正式版的目录。
@@ -762,38 +762,52 @@ pub fn sandbox_suffix() -> Option<&'static str> {
     option_env!("NUPHUS_SANDBOX_SUFFIX").filter(|s| !s.trim().is_empty())
 }
 
-/// data 家族根目录名：`Nuphus`（正式版）/ `Nuphus{suffix}`（沙箱变体）。
+/// data 家族根目录名：`ClawsNext`（正式版）/ `ClawsNext{suffix}`（沙箱变体）。
 fn app_data_dir_name() -> String {
-    match sandbox_suffix() {
-        Some(s) => format!("Nuphus{s}"),
-        None => "Nuphus".to_string(),
+    app_data_dir_name_for(sandbox_suffix())
+}
+
+/// 按给定后缀派生 data 家族根目录名（纯函数，便于跨模块复用与单测）。
+pub fn app_data_dir_name_for(suffix: Option<&str>) -> String {
+    match suffix.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => format!("ClawsNext{s}"),
+        None => "ClawsNext".to_string(),
     }
 }
 
-/// config 家族根目录名：`nuphus`（正式版）/ `nuphus{suffix}`（沙箱变体）。
+/// 沙箱是否生效：运行时 `NUPHUS_APP_DATA_DIR` 覆盖，或编译期 `NUPHUS_SANDBOX_SUFFIX`。
+///
+/// 后者保证**双击 exe（没有任何环境变量）**时也不会落回正式版目录。
+/// 只认 env 的解析器必须改调本函数，否则 release 沙箱包会与安装版共用数据。
+pub fn sandbox_active() -> bool {
+    sandbox_suffix().is_some()
+        || matches!(std::env::var("NUPHUS_APP_DATA_DIR"), Ok(d) if !d.trim().is_empty())
+}
+
+/// config 家族根目录名：`clawsnext`（正式版）/ `clawsnext{suffix}`（沙箱变体）。
 fn config_dir_name() -> String {
     match sandbox_suffix() {
-        Some(s) => format!("nuphus{s}"),
-        None => "nuphus".to_string(),
+        Some(s) => format!("clawsnext{s}"),
+        None => "clawsnext".to_string(),
     }
 }
 
-/// runtime 家族根目录名：`.nuphus`（正式版）/ `.nuphus{suffix}`（沙箱变体）。
+/// runtime 家族根目录名：`.clawsnext`（正式版）/ `.clawsnext{suffix}`（沙箱变体）。
 fn runtime_dir_name() -> String {
     match sandbox_suffix() {
-        Some(s) => format!(".nuphus{s}"),
-        None => ".nuphus".to_string(),
+        Some(s) => format!(".clawsnext{s}"),
+        None => ".clawsnext".to_string(),
     }
 }
 
-/// Nuphus 用户数据目录——运行时数据（memory 快照、plan 文件等）的写入根目录。
+/// ClawsNext 用户数据目录——运行时数据（memory 快照、plan 文件等）的写入根目录。
 ///
 /// 优先级：
 /// 1. `NUPHUS_DATA_DIR` 环境变量显式覆盖
-/// 2. `dirs::data_dir()/.nuphus`（Windows: `%APPDATA%\.nuphus`，macOS:
-///    `~/Library/Application Support/.nuphus`，Linux: `~/.local/share/.nuphus`）——
+/// 2. `dirs::data_dir()/.clawsnext`（Windows: `%APPDATA%\.clawsnext`，macOS:
+///    `~/Library/Application Support/.clawsnext`，Linux: `~/.local/share/.clawsnext`）——
 ///    始终指向用户可写目录
-/// 3. 兜底 `resolve_project_root()/.nuphus`（`data_dir` 不可用等极端情况）
+/// 3. 兜底 `resolve_project_root()/.clawsnext`（`data_dir` 不可用等极端情况）
 ///
 /// 与 `resolve_project_root()` 的区别：后者探测仓库/cwd，发布版会退化到
 /// `current_dir`，安装到 Program Files 等受保护目录时写入会 Access Denied。
@@ -814,7 +828,7 @@ pub fn nuphus_data_dir() -> PathBuf {
 /// 应用数据根（"data 家族"）—— models / browser_profile_v2 / dicts / stt / tools /
 /// dropped / nuphus-mcp / nuphus.db 等功能数据的写入根。
 ///
-/// 上游各处拼法为 `dirs::data_dir()/Nuphus`（Windows: `%APPDATA%\Nuphus`）。
+/// 上游各处拼法为 `dirs::data_dir()/ClawsNext`（Windows: `%APPDATA%\ClawsNext`）。
 ///
 /// dev 沙箱覆盖：`NUPHUS_APP_DATA_DIR` 非空时直接作为根目录，正式安装版
 /// （未设置该变量）行为与改动前完全一致。
@@ -861,7 +875,7 @@ fn config_dir_from_env(env_value: Option<&str>) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(".").join(&name))
 }
 
-/// 生成产物目录—— `~/.nuphus/generated`（图片 / 音视频等生成工具落盘处）。
+/// 生成产物目录—— `~/.clawsnext/generated`（图片 / 音视频等生成工具落盘处）。
 ///
 /// dev 沙箱覆盖：`NUPHUS_DATA_DIR` 非空时取 `<NUPHUS_DATA_DIR>/generated`，
 /// 正式安装版（未设置该变量）行为与改动前完全一致。
@@ -989,17 +1003,17 @@ fn dev_checkout_root() -> Option<PathBuf> {
 /// handoff 根目录推导——**纯函数**，`data_dir` 显式入参（测试无需改环境变量）。
 ///
 /// 规则：
-/// - `plugin_root` 位于 `data_dir` 之下（发布版：`%APPDATA%\.nuphus\plugin`）→
+/// - `plugin_root` 位于 `data_dir` 之下（发布版：`%APPDATA%\.clawsnext\plugin`）→
 ///   `data_dir/handoff`。handoff 落在用户数据根旁边，避开 `plugin_root.parent()`
-///   直接拼 `.nuphus` 造成的 `.nuphus\.nuphus\handoff` 嵌套坑
-/// - 否则（开发机：`<repo>/plugin`）→ `plugin_root.parent()/.nuphus/handoff`
-///   = `<repo>/.nuphus/handoff`，与收敛前逐字节一致、零迁移
+///   直接拼 `.clawsnext` 造成的 `.clawsnext\.clawsnext\handoff` 嵌套坑
+/// - 否则（开发机：`<repo>/plugin`）→ `plugin_root.parent()/.clawsnext/handoff`
+///   = `<repo>/.clawsnext/handoff`，与收敛前逐字节一致、零迁移
 pub fn handoff_root_from(plugin_root: &Path, data_dir: &Path) -> PathBuf {
     if plugin_root.starts_with(data_dir) {
         return data_dir.join("handoff");
     }
     match plugin_root.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent.join(".nuphus").join("handoff"),
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(".clawsnext").join("handoff"),
         // 退化输入（相对 plugin 根无父目录）：与发布版同样收敛到 data_dir，
         // 绝不拼出依赖 cwd 的 `.nuphus/handoff`
         _ => data_dir.join("handoff"),
@@ -1110,7 +1124,7 @@ fn candidate_usable(c: &PluginRootCandidate) -> bool {
     } else if !c.path.is_dir() {
         return false;
     }
-    let probe = c.path.join(".nuphus-write-probe");
+    let probe = c.path.join(".clawsnext-write-probe");
     match std::fs::write(&probe, b"") {
         Ok(()) => {
             let _ = std::fs::remove_file(&probe);
@@ -1288,7 +1302,7 @@ fn seed_plugin_assets_with(
 
 /// 应用根目录（`plugin/` 的父目录），cross-platform: Linux/macOS/Windows。
 ///
-/// Nuphus layout: `workspace_root/src/` (lib crate), `workspace_root/src-tauri/` (app)。
+/// ClawsNext layout: `workspace_root/src/` (lib crate), `workspace_root/src-tauri/` (app)。
 /// 开发机上是源码检出根，发布版上是用户数据目录（见 `plugin_root()`）——
 /// 因此所有 `workspace_root().join("plugin")` 的调用点自动获得运行时解析。
 pub fn workspace_root() -> PathBuf {
@@ -1304,7 +1318,7 @@ struct SafeWriter {
 }
 
 /// 日志单文件体积上限：超过则在下次写入前轮转，保留一份历史文件（`*.log.1`）。
-/// 未加此机制时 `nuphus-debug.log` 只 append 从不回收，实测可累积到 40 MB 以上。
+/// 未加此机制时 `clawsnext-debug.log` 只 append 从不回收，实测可累积到 40 MB 以上。
 const LOG_ROTATE_BYTES: u64 = 5 * 1024 * 1024;
 
 /// 按体积轮转日志：超出上限即把当前文件改名为 `<原名>.1`（覆盖上一份历史）。
@@ -1347,7 +1361,7 @@ impl SafeWriter {
     fn new() -> Self {
         let log_path = std::env::current_dir()
             .unwrap_or_else(|_| std::path::PathBuf::from("."))
-            .join("nuphus-debug.log");
+            .join("clawsnext-debug.log");
         rotate_log_if_oversized(&log_path, LOG_ROTATE_BYTES);
         let file = std::fs::OpenOptions::new()
             .create(true)
@@ -1383,7 +1397,7 @@ impl std::io::Write for SafeWriter {
 //
 // 动机（线上事故 2026-10-11）：主 webview 渲染进程死亡后，wry 消息循环对每一次
 // 失败的 JS 注入都 `log::error!` 一条——事件推送速率越高，错误洪水越凶
-// （实测 46 条/秒，64 秒 2977 条），把 nuphus-debug.log 冲成刷屏现场，用户
+// （实测 46 条/秒，64 秒 2977 条），把 clawsnext-debug.log 冲成刷屏现场，用户
 // 以为应用崩溃。源头修复（UI 失联检测 + 事件节流，见 src-tauri/emitter.rs）
 // 已消除这一特定洪水，但任何「同一样本点高频重复」的日志都应有兜底：
 // 本模块对每个 callsite 做窗口限流，折叠数周期性汇总，绝不静默吞掉全部。
@@ -1619,7 +1633,7 @@ pub fn now_unix_ms() -> u64 {
 // 历史缺陷（issue：产物落错位置）：文件、计划等工具各自 `Path::new(raw)`，相对路径
 // 由**进程 cwd** 解析。而 cwd 是应用启动目录（全仓无 `set_current_dir`），于是对话
 // 产物落在程序目录 —— 与「对话归属某项目」的产品语义断裂，还会污染安装目录
-// （现场证据：每个启动目录都长出一份 nuphus-debug.log，实测最大 14.7 MB）。
+// （现场证据：每个启动目录都长出一份 clawsnext-debug.log，实测最大 14.7 MB）。
 //
 // 语义定准（一处定义，全仓引用）：
 //   1. 绝对路径 → 原样使用；
@@ -1675,7 +1689,7 @@ pub(crate) mod path_base_tests {
     /// 跨模块（`tools::definitions::file`）也复用这把锁。
     pub(crate) static HOME_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    /// 在隔离的 HOME 下执行：`UserPreferences::load()` 读 `$HOME/.nuphus/preferences.json`，
+    /// 在隔离的 HOME 下执行：`UserPreferences::load()` 读 `$HOME/.clawsnext/preferences.json`，
     /// 改 HOME 即可控制项目目录而不触碰真实用户配置。
     ///
     /// 这组用例守护的是一条产品语义（issue：产物落错位置）：
@@ -1692,13 +1706,13 @@ pub(crate) mod path_base_tests {
                 .unwrap_or_default()
                 .as_nanos()
         ));
-        std::fs::create_dir_all(dir.join(".nuphus")).expect("建临时 HOME");
+        std::fs::create_dir_all(dir.join(".clawsnext")).expect("建临时 HOME");
 
         let previous = std::env::var("HOME").ok();
         std::env::set_var("HOME", &dir);
 
         if let Some(pd) = project_dir {
-            let prefs = dir.join(".nuphus").join("preferences.json");
+            let prefs = dir.join(".clawsnext").join("preferences.json");
             std::fs::write(
                 &prefs,
                 format!("{{\"language\":\"zh-CN\",\"project_dir\":{pd:?}}}"),
@@ -2001,7 +2015,7 @@ mod log_rotation_tests {
     /// 独立临时目录（pid + 用例名隔离，避免并行测试互相干扰）
     fn scratch_dir(case: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir()
-            .join("nuphus_log_rotation_tests")
+            .join("clawsnext_log_rotation_tests")
             .join(format!("{}_{}", std::process::id(), case));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("创建临时目录");
@@ -2011,7 +2025,7 @@ mod log_rotation_tests {
     #[test]
     fn oversized_log_is_rotated_to_backup() {
         let dir = scratch_dir("oversized");
-        let log = dir.join("nuphus-debug.log");
+        let log = dir.join("clawsnext-debug.log");
         std::fs::write(&log, vec![b'x'; 4096]).expect("写入超限日志");
 
         rotate_log_if_oversized(&log, 1024);
@@ -2026,7 +2040,7 @@ mod log_rotation_tests {
     #[test]
     fn small_log_is_left_untouched() {
         let dir = scratch_dir("small");
-        let log = dir.join("nuphus-debug.log");
+        let log = dir.join("clawsnext-debug.log");
         std::fs::write(&log, vec![b'x'; 256]).expect("写入小日志");
 
         rotate_log_if_oversized(&log, 1024);
@@ -2039,7 +2053,7 @@ mod log_rotation_tests {
     #[test]
     fn missing_log_is_noop() {
         let dir = scratch_dir("missing");
-        let log = dir.join("nuphus-debug.log");
+        let log = dir.join("clawsnext-debug.log");
 
         rotate_log_if_oversized(&log, 1024); // 首次运行：不 panic、不创建文件
 
@@ -2051,7 +2065,7 @@ mod log_rotation_tests {
     #[test]
     fn repeated_rotation_keeps_single_backup() {
         let dir = scratch_dir("repeat");
-        let log = dir.join("nuphus-debug.log");
+        let log = dir.join("clawsnext-debug.log");
         let backup = log.with_extension("log.1");
 
         std::fs::write(&log, vec![b'a'; 4096]).expect("第一份");
@@ -2074,7 +2088,7 @@ mod log_rotation_tests {
     #[test]
     fn failed_rename_keeps_existing_backup() {
         let dir = scratch_dir("rename_fail");
-        let log = dir.join("nuphus-debug.log");
+        let log = dir.join("clawsnext-debug.log");
         let backup = log.with_extension("log.1");
 
         // 既有历史：占位成目录（rename 无法覆盖目录 → 必定失败）
@@ -2622,30 +2636,30 @@ mod tests {
     // ── handoff / knowledge 路径权威派生 ─────────────────────────────
 
     /// 开发机（plugin 根在源码检出内，不在 data_dir 之下）：
-    /// handoff 仍解析到 `<repo>/.nuphus/handoff`，零迁移。
+    /// handoff 仍解析到 `<repo>/.clawsnext/handoff`，零迁移。
     #[test]
-    fn handoff_root_from_dev_checkout_stays_repo_dot_nuphus() {
-        let repo = Path::new("C:/Users/Administrator/Nuphus");
-        let data_dir = Path::new("C:/Users/Administrator/AppData/Roaming/.nuphus");
+    fn handoff_root_from_dev_checkout_stays_repo_dot_clawsnext() {
+        let repo = Path::new("C:/Users/Administrator/ClawsNext");
+        let data_dir = Path::new("C:/Users/Administrator/AppData/Roaming/.clawsnext");
         let root = super::handoff_root_from(&repo.join("plugin"), data_dir);
         assert_eq!(
             root,
-            repo.join(".nuphus").join("handoff"),
-            "开发机行为必须不变：handoff 仍在仓库 .nuphus/handoff"
+            repo.join(".clawsnext").join("handoff"),
+            "开发机行为必须不变：handoff 仍在仓库 .clawsnext/handoff"
         );
     }
 
     /// 发布版（plugin 根落在 data_dir 之下）：handoff 收敛到 data_dir/handoff，
-    /// 不得出现 `.nuphus/.nuphus/handoff` 嵌套。
+    /// 不得出现 `.clawsnext/.clawsnext/handoff` 嵌套。
     #[test]
-    fn handoff_root_from_data_dir_plugin_avoids_nested_dot_nuphus() {
-        let data_dir = Path::new("C:/Users/x/AppData/Roaming/.nuphus");
+    fn handoff_root_from_data_dir_plugin_avoids_nested_dot_clawsnext() {
+        let data_dir = Path::new("C:/Users/x/AppData/Roaming/.clawsnext");
         let root = super::handoff_root_from(&data_dir.join("plugin"), data_dir);
         assert_eq!(root, data_dir.join("handoff"));
         assert!(
-            !root.to_string_lossy().contains(".nuphus\\.nuphus")
-                && !root.to_string_lossy().contains(".nuphus/.nuphus"),
-            "不得出现 data_dir 内二次嵌套 .nuphus，实际 {:?}",
+            !root.to_string_lossy().contains(".clawsnext\\.clawsnext")
+                && !root.to_string_lossy().contains(".clawsnext/.clawsnext"),
+            "不得出现 data_dir 内二次嵌套 .clawsnext，实际 {:?}",
             root
         );
     }
@@ -2883,7 +2897,10 @@ mod tests {
     #[test]
     fn app_data_dir_defaults_to_dirs_data_dir_nuphus() {
         let expected = dirs::data_dir().expect("test env must provide dirs::data_dir");
-        assert_eq!(super::app_data_dir_from_env(None), expected.join("Nuphus"));
+        assert_eq!(
+            super::app_data_dir_from_env(None),
+            expected.join("ClawsNext")
+        );
     }
 
     #[test]
@@ -2897,7 +2914,7 @@ mod tests {
         let expected = dirs::home_dir().expect("test env must provide dirs::home_dir");
         assert_eq!(
             super::generated_dir_from_env(None),
-            expected.join(".nuphus").join("generated")
+            expected.join(".clawsnext").join("generated")
         );
     }
 
@@ -2932,7 +2949,7 @@ mod tests {
         let home = dirs::home_dir().expect("home_dir");
         assert_eq!(
             super::app_data_dir_from_env(Some("   ")),
-            data.join("Nuphus")
+            data.join("ClawsNext")
         );
         assert_eq!(
             super::config_dir_from_env(Some("\t")),
@@ -2940,7 +2957,7 @@ mod tests {
         );
         assert_eq!(
             super::generated_dir_from_env(Some("  ")),
-            home.join(".nuphus").join("generated")
+            home.join(".clawsnext").join("generated")
         );
     }
 

@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  *
  * 契约：
  * 1. **默认静音** —— 不打日志，且连结果序列化都不执行（真正零开销）；
- * 2. `localStorage['nuphus:debug'] = '1'` 时恢复结果体日志；
+ * 2. `localStorage['clawsnext:debug'] = '1'` 时恢复结果体日志；
  * 3. 失败路径不受开关约束 —— `invoke` 抛错仍 `console.warn`（那是必须被看见的信号）。
  *
  * 注：开关在 `core/debug.ts` 模块加载时求值，故每个用例都 `resetModules` 后重新 import。
@@ -29,7 +29,7 @@ async function loadBridge() {
 
 describe('bridge 高频日志开关', () => {
   beforeEach(() => {
-    localStorage.removeItem('nuphus:debug')
+    localStorage.removeItem('clawsnext:debug')
     enableTauri()
     vi.restoreAllMocks()
   })
@@ -52,7 +52,7 @@ describe('bridge 高频日志开关', () => {
   })
 
   it('开关打开：恢复结果体日志', async () => {
-    localStorage.setItem('nuphus:debug', '1')
+    localStorage.setItem('clawsnext:debug', '1')
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const { invoke } = await loadBridge()
 

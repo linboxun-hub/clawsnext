@@ -44,16 +44,18 @@ fn config_path() -> std::path::PathBuf {
     nuphus::utils::nuphus_app_config_dir().join("relay_client.json")
 }
 
-// ── 官方中继配置 ──────────────────────────────────────────────────────
-// 2026-11-07：产品转为完全本地运行，官方中继线路暂时下线。保留这套可逆开关，
-// 方便未来重新开放；当前版本只允许用户显式配置自建服务端。
-// ⚠️ 官方中继凭据（device/caller token）绝不硬编码在源码——仓库公开（github/gitee），
-// 硬编码 = 任何人克隆即拿到服务器凭据（2026-08-26 审计发现，commit ab71791 曾硬编码）。
-// 改为构建/运行时经环境变量注入：NUPHUS_RELAY_DEVICE_TOKEN / NUPHUS_RELAY_CALLER_TOKEN；
-// 未注入时留空（用户自建中继在 relay_client.json 自行配置，或官方发布流程注入）。
+// ── 官方中继：**不存在** ────────────────────────────────────────────────
+// ClawsNext 没有自有中继服务器，也没有任何"默认服务端"。手机配对只支持
+// 用户自建中继（在 relay_client.json 里填自己的地址），或走局域网直连。
+//
+// 为什么默认地址留空而不是保留上游地址：留一个上游地址意味着用户一开配对就
+// 把设备注册到**别人的**服务器上，那是别人的基础设施，不是我们的。
+//
+// 下方 `is_official_relay_url` 保留为**黑名单**：旧版本（含上游 Nuphus）的用户
+// 配置里可能仍存着那些地址，启动时会被识别并清退，避免悄悄复活。
 const OFFICIAL_RELAY_AVAILABLE: bool = false;
-const DEFAULT_RELAY_URL: &str = "wss://relay.nuphus.com";
-const DEFAULT_RELAY_PUBLIC_URL: &str = "https://r.nuphus.com";
+const DEFAULT_RELAY_URL: &str = "";
+const DEFAULT_RELAY_PUBLIC_URL: &str = "";
 
 /// 历史版本曾默认下发的共享 device_id——公共中继上多用户互抢同一路由槽的根源，
 /// ensure_default_config 检测到即自动迁移为唯一 id
@@ -71,8 +73,11 @@ fn url_host(raw: &str) -> Option<&str> {
     authority.split(':').next().filter(|host| !host.is_empty())
 }
 
-/// 是否为 Nuphus 官方中继地址。用于当前“完全本地运行”阶段阻止旧配置、
-/// 构建注入或手工编辑重新接回官方服务。
+/// 是否为上游（Nuphus）官方中继地址 —— **黑名单**。
+///
+/// ClawsNext 没有自有中继：用户要么自建服务端，要么走局域网直连。旧版本的用户配置
+/// 里可能仍存着这些上游地址，启动时一律识别并清退，避免配对悄悄把设备注册到
+/// 别人的服务器上。这些字符串是"要拦掉的地址"，不是"要连的地址"。
 fn is_official_relay_url(raw: &str) -> bool {
     let Some(host) = url_host(raw) else {
         return false;
@@ -122,8 +127,8 @@ pub fn ensure_default_config() {
     if OFFICIAL_RELAY_AVAILABLE && is_official_relay_url(&cfg.url) && cfg.token.trim().is_empty() {
         // 官方凭据仅经构建期注入（env!：发布 CI 设环境变量 → 二进制内嵌）或运行时
         // 环境变量注入；均未注入则留空，用户自建中继在 relay_client.json 自行配置。
-        let injected = env!("NUPHUS_RELAY_DEVICE_TOKEN").trim().to_string();
-        let rt = std::env::var("NUPHUS_RELAY_DEVICE_TOKEN").unwrap_or_default();
+        let injected = env!("CLAWSNEXT_RELAY_DEVICE_TOKEN").trim().to_string();
+        let rt = std::env::var("CLAWSNEXT_RELAY_DEVICE_TOKEN").unwrap_or_default();
         let t = if !injected.is_empty() { injected } else { rt };
         if !t.trim().is_empty() {
             cfg.token = t;
@@ -134,8 +139,8 @@ pub fn ensure_default_config() {
         && is_official_relay_url(&cfg.url)
         && cfg.caller_token.trim().is_empty()
     {
-        let injected = env!("NUPHUS_RELAY_CALLER_TOKEN").trim().to_string();
-        let rt = std::env::var("NUPHUS_RELAY_CALLER_TOKEN").unwrap_or_default();
+        let injected = env!("CLAWSNEXT_RELAY_CALLER_TOKEN").trim().to_string();
+        let rt = std::env::var("CLAWSNEXT_RELAY_CALLER_TOKEN").unwrap_or_default();
         let t = if !injected.is_empty() { injected } else { rt };
         if !t.trim().is_empty() {
             cfg.caller_token = t;
@@ -305,8 +310,8 @@ pub async fn relay_client_reset_official(app: tauri::AppHandle) -> Result<String
     cfg.public_url = DEFAULT_RELAY_PUBLIC_URL.to_string();
     // 官方 device token：构建期注入（env!）优先，其次运行时环境变量；均未注入则保留
     // 现有 token（已启用场景下现有 token 通常即官方 token，避免自建 token 残留）。
-    let injected = env!("NUPHUS_RELAY_DEVICE_TOKEN").trim().to_string();
-    let rt = std::env::var("NUPHUS_RELAY_DEVICE_TOKEN").unwrap_or_default();
+    let injected = env!("CLAWSNEXT_RELAY_DEVICE_TOKEN").trim().to_string();
+    let rt = std::env::var("CLAWSNEXT_RELAY_DEVICE_TOKEN").unwrap_or_default();
     let t = if !injected.is_empty() { injected } else { rt };
     if !t.is_empty() {
         cfg.token = t;

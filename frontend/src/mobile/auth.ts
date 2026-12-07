@@ -4,7 +4,7 @@
  * 后续 WS 用 query、POST/GET 用 Header。token 仅存 localStorage，不明文另存他处。
  */
 
-const TOKEN_KEY = 'nuphus_mobile_token'
+const TOKEN_KEY = 'clawsnext_mobile_token'
 
 /** 启动时解析 token：优先 URL query（配对链接进入），否则读 localStorage */
 export function initToken(): string | null {

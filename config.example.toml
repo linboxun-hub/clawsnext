@@ -1,4 +1,4 @@
-# Nuphus 模型配置文件
+# ClawsNext 模型配置文件
 #
 # 复制为 config.toml 并填入你的 API Key：
 #   cp config.example.toml config.toml
@@ -176,3 +176,23 @@ tts = ""
 
 [refine]
 large_force_threshold = 0.5
+
+# ──────────────────────────────────────────────────────────────────────
+# Stata · 社科研究面板（右侧 Stata tab）
+#   全部可缺省。探测链：executable 手填 > Windows 注册表 > 文件系统枚举
+#   （Program Files\Stata13..19 × MP/SE/BE/IC）> PATH。默认挑最新版。
+#   面板里的「保存」按钮直接写这张表。
+# ──────────────────────────────────────────────────────────────────────
+
+[stata]
+# Stata 可执行文件绝对路径。填了就用、不再探测（显式钉版本）；
+# 例：C:\Program Files\Stata18\StataSE-64.exe
+# macOS：/Applications/Stata18/StataSE.app/Contents/MacOS/StataSE
+executable = ""
+# 默认工作目录（决定 .do 里 use data.dta 这类相对路径去哪找）
+working_dir = ""
+# SSH 远程 runner，如 user@server。空 = 本地批处理。
+# 远程场景要求：.do 与数据在服务器共享盘同一挂载路径下。
+ssh = ""
+# 远程 Stata 命令，空 = stata-mp -b
+remote_cmd = ""

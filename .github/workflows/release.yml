@@ -2,13 +2,10 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
 
 permissions:
   contents: write
-
-env:
-  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
 
 jobs:
   release:
@@ -17,170 +14,136 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # FIX 1: 保持 ubuntu-24.04
-          # 22.04 无 webkit2gtk-2.40（tauri 2.11.5 要求 v2_40 feature），无法编译。
-          # AppImage 打包根因（VPS 复现 + --verbose 拿到真实 stderr）：
-          # Nuphus 二进制 link 期链接 libsherpa-onnx-c-api.so，但 deb/AppImage 都不
-          # 携带该库且 Linux 无 rpath → linuxdeploy 报 "Could not find dependency:
-          # libsherpa-onnx-c-api.so"。此前 v0.1.3 deb 也坏（装了 /usr/bin/nuphus 启动
-          # 即 error while loading shared libraries）。
-          # 修复：tauri.linux.conf.json bundle.resources 把 2 个 sherpa .so 打进
-          # /usr/lib/Nuphus/sherpa/ + build.rs Linux rpath $ORIGIN/../lib/Nuphus/sherpa
-          # （--disable-new-dtags 让 DT_RPATH 传递查找 libonnxruntime）。
-          # 已在 VPS 用 tauri 同款 linuxdeploy(build 10) + 真实二进制端到端验证：
-          # deb/AppDir 布局 ldd 全解析、linuxdeploy exit 0、AppImage 内 ldd 全解析。
-          # 构建命令带 --verbose：让 tauri 把 linuxdeploy 的 stdout/stderr 写入 CI 日志，
-          # 避免再次"failed to run linuxdeploy"却无任何输出（tauri 默认全吞）。
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-            artifact: nuphus_linux_amd64
+            artifact: clawsnext_linux_amd64
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            artifact: nuphus_windows_amd64
-          # macOS: macos-15 免费 runner 为 Apple Silicon (arm64)，产物为原生 aarch64 app。
-          # （2026-11-09：macos-14 镜像退役——注解报「The configuration
-          # 'macos-14-arm64-us-default' is not supported」，mac leg 开跑即取消；
-          # 换 macos-15 与 ci.yml Smoke 一致。）
-          # build.rs macOS sherpa 源已切换 osx-universal2（含 x86_64+arm64 双 slice）。
-          # dmg 打包在 CI 无头环境 hdiutil 失败（待攻关），当前打 .app + zip 发布。
+            artifact: clawsnext_windows_amd64
           - os: macos-15
             target: aarch64-apple-darwin
-            artifact: nuphus_macos_arm64
+            artifact: clawsnext_macos_arm64
     runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v4
-      # 统一发布命名（2026-08-24 指定格式）：nuphus-<platform>-<version>
-      # VER 取自 tag 去掉 v 前缀，供各打包步骤与 Upload 文件名使用。
-      # 必须显式 shell: bash——Windows runner 默认 pwsh 不认 ${VAR#prefix} 展开，
-      # 静默产出空 VER（实测 v0.1.7 首跑资产名缺版本号）
-      - name: Resolve version (strip v prefix from tag)
+
+      - name: Resolve version
         shell: bash
         run: echo "VER=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      # FIX 2: 添加 prefix-key，避免 24.04/22.04 缓存互相污染
+
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: ${{ matrix.os }}
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: "20"
+          cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install system deps (Linux)
+      - name: Install system dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libpipewire-0.3-dev libasound2-dev libgbm-dev libxdo-dev libfuse2 squashfs-tools libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev file desktop-file-utils
 
-      - name: Install frontend deps
+      - name: Install frontend dependencies
         run: |
           npm ci
           cd frontend && npm ci
 
-      # macOS: --bundles app（.app 构建；dmg 由下一步手动 hdiutil 创建——
-      # tauri bundle_dmg.sh 的 stderr 被吞无法诊断，手动命令的失败信息直接可见）
-      - name: Build installer (tauri bundle)
+      - name: Build application bundle
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
-          # 中继官方凭据：经 GitHub Secrets 注入（build.rs 编译期嵌入二进制）。
-          # 开源仓库不硬编码 token（2026-08-26 安全加固），未配置 secrets 时二进制
-          # 无官方中继凭据（自建中继用户不受影响）。
-          NUPHUS_RELAY_DEVICE_TOKEN: ${{ secrets.NUPHUS_RELAY_DEVICE_TOKEN }}
-          NUPHUS_RELAY_CALLER_TOKEN: ${{ secrets.NUPHUS_RELAY_CALLER_TOKEN }}
-        run: npx tauri build --verbose ${{ runner.os == 'Linux' && '--bundles deb,appimage' || runner.os == 'macOS' && '--bundles app' || '' }}
+          CLAWSNEXT_RELAY_DEVICE_TOKEN: ${{ secrets.CLAWSNEXT_RELAY_DEVICE_TOKEN }}
+          CLAWSNEXT_RELAY_CALLER_TOKEN: ${{ secrets.CLAWSNEXT_RELAY_CALLER_TOKEN }}
+        run: npx tauri build --verbose ${{ runner.os == 'Linux' && '--bundles deb,appimage' || runner.os == 'macOS' && '--bundles app' || '--bundles nsis' }}
 
-      - name: Deep-sign dylibs & verify (macOS)
+      - name: Sign and verify macOS bundle
         if: runner.os == 'macOS'
         run: |
-          APP_PATH="target/release/bundle/macos/Nuphus.app"
-          # macOS：tauri 只签主二进制，bundle.macOS.files 拷入 Contents/Frameworks 的
-          # sherpa/onnxruntime dylib 是预编译 adhoc 签名；必须深签名，否则用户侧
-          # 直接 SIGKILL (Code Signature Invalid)。
-          # 优先使用配置的签名身份；未配置时退化为 adhoc（用于 CI 验证签名链路）。
+          APP_PATH='target/release/bundle/macos/ClawsNext.app'
           SIGN_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
           codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_PATH"
           codesign --verify --deep --strict "$APP_PATH"
-          echo "macOS deep-sign + verify OK ($APP_PATH)"
 
-      - name: Create DMG (macOS, manual hdiutil)
+      - name: Create macOS DMG
         if: runner.os == 'macOS'
         run: |
-          df -h / | tail -1
           cd target/release/bundle/macos
-          # 手动 hdiutil create -srcfolder：一步创建，无需 attach/detach/AppleScript，
-          # 是 dmg 打包最简可靠方式；GitHub Actions 直接显示 stderr 便于诊断。
-          # 重试 3 次：v0.2.26 首跑撞见 `hdiutil: create failed - Resource busy`
-          # （深签名刚落盘、Spotlight/文件系统仍在扫新 .app，一次性竞态；磁盘余量充足，
-          # 非空间问题）。sleep 5s 后重试即过——环境竞态，靠重试兜底，不改变产物。
           for attempt in 1 2 3; do
-            if hdiutil create -volname "Nuphus" -srcfolder Nuphus.app -ov -format UDZO ../../../../nuphus-osx-arm64-${{ env.VER }}.dmg; then
-              echo "dmg created on attempt $attempt"
-              break
+            if hdiutil create -volname 'ClawsNext' -srcfolder ClawsNext.app -ov -format UDZO ../../../../clawsnext-osx-arm64-${{ env.VER }}.dmg; then
+              exit 0
             fi
-            echo "hdiutil attempt $attempt failed, retrying in 5s"
             sleep 5
           done
-          test -f ../../../../nuphus-osx-arm64-${{ env.VER }}.dmg
-          ls -lh ../../../../nuphus-osx-arm64-${{ env.VER }}.dmg
+          echo 'Failed to create macOS DMG after three attempts.' >&2
+          exit 1
 
-      - name: Package portable (Linux)
+      - name: Package portable application (Linux)
         if: runner.os == 'Linux'
         run: |
           mkdir -p release
-          cp target/release/nuphus release/
+          cp target/release/clawsnext release/
           cp -r plugin release/
           cp README.md LICENSE PRIVACY.md config.example.toml release/
           cp -r src-tauri/desktop release/desktop
-          # FIX 4: 安全复制 .so 文件，避免 libonnxruntime_providers_shared.so 不存在时失败
           cp release/desktop/sherpa/libsherpa-onnx-c-api.so release/desktop/sherpa/libonnxruntime.so release/ 2>/dev/null || true
-          if [ -f "release/desktop/sherpa/libonnxruntime_providers_shared.so" ]; then
+          if [ -f release/desktop/sherpa/libonnxruntime_providers_shared.so ]; then
             cp release/desktop/sherpa/libonnxruntime_providers_shared.so release/
           fi
-          patchelf --set-rpath '$ORIGIN' release/nuphus
+          patchelf --set-rpath '$ORIGIN' release/clawsnext
           for so in release/*.so; do
             [ -f "$so" ] && patchelf --set-rpath '$ORIGIN' "$so"
           done
-          cd release && tar czf ../nuphus-linux-x64-${{ env.VER }}.tar.gz *
+          cd release && tar czf ../clawsnext-linux-x64-${{ env.VER }}.tar.gz *
 
-      - name: Package portable (Windows)
+      - name: Package portable application (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release -Force
-          Copy-Item target/release/nuphus.exe release/
+          Copy-Item target/release/clawsnext.exe release/
           Copy-Item -Recurse plugin release/
           Copy-Item README.md, LICENSE, PRIVACY.md, config.example.toml release/
           Copy-Item -Recurse src-tauri/desktop release/desktop
           Copy-Item src-tauri/desktop/sherpa/sherpa-onnx-c-api.dll, src-tauri/desktop/sherpa/onnxruntime.dll, src-tauri/desktop/sherpa/onnxruntime_providers_shared.dll release/ -ErrorAction SilentlyContinue
-          Compress-Archive -Path release/* -DestinationPath nuphus-win32-x64-${{ env.VER }}.zip
+          Compress-Archive -Path release/* -DestinationPath clawsnext-win32-x64-${{ env.VER }}.zip
 
-      - name: Package portable (macOS)
+      - name: Package portable application (macOS)
         if: runner.os == 'macOS'
         run: |
-          # .app 应用包 zip —— macOS 分发主产物（dmg 在 CI 无头环境待攻关）。
-          # zip -y 保留符号链接（框架内 dylib 的 symlink 结构）
           cd target/release/bundle/macos
-          zip -r -y ../../../../nuphus-osx-arm64-${{ env.VER }}.zip Nuphus.app
+          zip -r -y ../../../../clawsnext-osx-arm64-${{ env.VER }}.zip ClawsNext.app
 
-      - name: Collect NSIS installer (per-user)
+      - name: Collect NSIS installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Get-ChildItem "target/release/bundle/nsis/*.exe" | ForEach-Object {
-            $newName = "nuphus-win32-x64-$($env:VER)-setup.exe"
-            Rename-Item $_.FullName -NewName $newName
-            Write-Output "NSIS installer: $newName ($([math]::Round($_.Length/1MB,1)) MB)"
-          }
+          $installer = Get-ChildItem 'target/release/bundle/nsis/*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'NSIS installer was not produced.' }
+          $newName = "clawsnext-win32-x64-$($env:VER)-setup.exe"
+          Rename-Item $installer.FullName -NewName $newName
+          Write-Output "NSIS installer: $newName ($([math]::Round($installer.Length/1MB,1)) MB)"
 
-      # 发布说明取自 CHANGELOG 当前版本段落（2026-09-09 修正）。
-      # generate_release_notes 对直接推送的提交只产出 "Full Changelog" 链接，
-      # 实测 v0.2.9 的 Release 页面无任何改动说明，用户看不到实际内容。
-      - name: Extract release notes from CHANGELOG
+      - name: Rename Linux bundles
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          deb=$(find target/release/bundle/deb -maxdepth 1 -name '*.deb' -print -quit)
+          appimage=$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' -print -quit)
+          test -n "$deb"
+          test -n "$appimage"
+          mv "$deb" "clawsnext-linux-amd64-${{ env.VER }}.deb"
+          mv "$appimage" "clawsnext-linux-x64-${{ env.VER }}.AppImage"
+
+      - name: Extract release notes
         shell: bash
         run: |
           VER="${GITHUB_REF_NAME#v}"
@@ -190,207 +153,23 @@ jobs:
             flag { print }
           ' CHANGELOG.md > release-notes.md
           if [ ! -s release-notes.md ]; then
-            echo "CHANGELOG.md 缺少 $VER 段落，发布说明为空——请补全后重跑发布。" > release-notes.md
+            echo "CHANGELOG.md is missing the $VER section." >&2
+            exit 1
           fi
-          echo "--- release-notes.md ---"
           cat release-notes.md
 
-      - name: Upload to Release
+      - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
           overwrite: true
+          prerelease: false
+          make_latest: true
           body_path: release-notes.md
           files: |
-            target/release/bundle/nsis/nuphus-win32-x64-*-setup.exe
-            target/release/bundle/nsis/*.exe.sig
-            target/release/bundle/deb/*.deb
-            target/release/bundle/deb/*.deb.sig
-            target/release/bundle/appimage/*.AppImage
-            target/release/bundle/appimage/*.AppImage.sig
-            target/release/bundle/macos/Nuphus.app.tar.gz
-            target/release/bundle/macos/Nuphus.app.tar.gz.sig
-            nuphus-osx-arm64-*.dmg
-            nuphus-linux-x64-*.tar.gz
-            nuphus-win32-x64-*.zip
-            nuphus-osx-arm64-*.zip
-  metadata:
-    name: Generate updater metadata (latest.json)
-    needs: [release]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: List release assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VER="${GITHUB_REF_NAME#v}"
-          echo "VER=$VER"
-          gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name' || true
-      - name: Generate latest.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          VER="${GITHUB_REF_NAME#v}"
-          BASE="https://github.com/mrpulor-gh/nuphus/releases/download/${GITHUB_REF_NAME}"
-          # 资产下载域名单独拆出 ASSET_BASE：国内用户直连 GitHub 资产实测不通（TLS 被重置）
-          # 或仅 ~19 KB/s，走 gh-proxy 镜像 ~6.4 MB/s（2026-09-28 实测，镜像清单 gh-proxy.com
-          # 可用、ghproxy.com/gh.llkk.cc/ghproxy.net/hub.gitmirror.com 均失败勿用）。上面的 BASE 只用于取 .sig 权威签名，
-          # minisign 按内容验签，镜像改了文件也过不了——换的是传输通道，不是可信根。
-          ASSET_BASE="https://gh-proxy.com/${BASE}"
-          PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-
-          # 每个平台的签名：download URL 必须指向「签名对象」——即 updater 下载后会被
-          # latest.json signature 校验的同一文件。Windows 用 setup.exe（.sig 按内容校验，
-          # 文件名不参与验签，重命名安全）；macOS 用 Nuphus.app.tar.gz；Linux 用 AppImage。
-          fetch_sig() { curl -fsSL "$BASE/$1" | tr -d '\n\r'; }
-
-          WIN_SIG=$(fetch_sig "Nuphus_${VER}_x64-setup.exe.sig")
-          MAC_SIG=$(fetch_sig "Nuphus.app.tar.gz.sig")
-          LIN_SIG=$(fetch_sig "Nuphus_${VER}_amd64.AppImage.sig")
-
-          cat > latest.json <<EOF
-          {
-            "version": "$VER",
-            "notes": "Nuphus $VER",
-            "pub_date": "$PUB_DATE",
-            "platforms": {
-              "windows-x86_64": {
-                "signature": "$WIN_SIG",
-                "url": "$ASSET_BASE/nuphus-win32-x64-$VER-setup.exe"
-              },
-              "darwin-aarch64": {
-                "signature": "$MAC_SIG",
-                "url": "$ASSET_BASE/Nuphus.app.tar.gz"
-              },
-              "linux-x86_64": {
-                "signature": "$LIN_SIG",
-                "url": "$ASSET_BASE/Nuphus_${VER}_amd64.AppImage"
-              }
-            }
-          }
-          EOF
-          # notes = 该版本 CHANGELOG 段落（客户端「更新内容」预览正文；含标题行供分段解析）。
-          # 段落缺失/为空 → 回退「Nuphus $VER」，与旧行为一致。
-          awk -v ver="$VER" '
-            index($0, "## [" ver "]") == 1 { flag=1; next }
-            flag && index($0, "## [") == 1 { exit }
-            flag { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ -s release-notes.md ]; then
-            sed -i "1i ## [$VER]" release-notes.md
-          else
-            echo "Nuphus $VER" > release-notes.md
-          fi
-          jq --rawfile notes release-notes.md '.notes = $notes' latest.json > latest.json.tmp && mv latest.json.tmp latest.json
-          echo "latest.json generated ($(wc -c < latest.json) bytes)"
-      - name: Upload latest.json to Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "$GITHUB_REF_NAME" latest.json --clobber
-          echo "latest.json uploaded to $GITHUB_REF_NAME"
-
-
-  sync-server:
-    name: Sync artifacts to nuphus.com server
-    needs: [metadata]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up SSH key
-        env:
-          SSH_KEY: ${{ secrets.SERVER_DEPLOY_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H 43.161.235.81 >> ~/.ssh/known_hosts 2>/dev/null
-
-      - name: Upload updater artifacts (5 files)
-        env:
-          VER: ${{ github.ref_name }}
-        run: |
-          VER="${VER#v}"
-          BASE="https://github.com/mrpulor-gh/nuphus/releases/download/v${VER}"
-          ssh -i ~/.ssh/deploy_key ubuntu@43.161.235.81 "sudo mkdir -p /opt/downloads/${VER}"
-          # updater 专属产物（macOS/Linux 与手动下载文件名不同：手动安装包 + 签名）
-          for f in \
-            "nuphus-win32-x64-${VER}-setup.exe" \
-            "nuphus-osx-arm64-${VER}.zip" \
-            "nuphus-linux-x64-${VER}.tar.gz" \
-            "Nuphus.app.tar.gz" \
-            "Nuphus.app.tar.gz.sig" \
-            "Nuphus_${VER}_amd64.AppImage" \
-            "Nuphus_${VER}_amd64.AppImage.sig"; do
-            echo "fetching ${f}"
-            curl -fsSL -o "/tmp/${f}" "${BASE}/${f}"
-            scp -i ~/.ssh/deploy_key "/tmp/${f}" "ubuntu@43.161.235.81:/tmp/${f}"
-            ssh -i ~/.ssh/deploy_key ubuntu@43.161.235.81 "sudo mv /tmp/${f} /opt/downloads/${VER}/${f}"
-          done
-
-      - name: Generate and upload latest.json (dl.nuphus.com URLs)
-        env:
-          VER: ${{ github.ref_name }}
-        run: |
-          VER="${VER#v}"
-          # authoritative .sig from GitHub Release (content-verified by minisign; transport channel is swappable)
-          BASE="https://github.com/mrpulor-gh/nuphus/releases/download/v${VER}"
-          fetch_sig() { curl -fsSL "${BASE}/$1" | tr -d '\n\r'; }
-          WIN_SIG=$(fetch_sig "Nuphus_${VER}_x64-setup.exe.sig")
-          MAC_SIG=$(fetch_sig "Nuphus.app.tar.gz.sig")
-          LIN_SIG=$(fetch_sig "Nuphus_${VER}_amd64.AppImage.sig")
-          PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          # all updater URLs point to dl.nuphus.com (self-hosted line, reachable from CN and global)
-          cat > /tmp/latest.json <<JSONEOF
-          {
-            "version": "${VER}",
-            "notes": "Nuphus ${VER}",
-            "pub_date": "${PUB_DATE}",
-            "platforms": {
-              "windows-x86_64": {
-                "signature": "${WIN_SIG}",
-                "url": "https://dl.nuphus.com/${VER}/nuphus-win32-x64-${VER}-setup.exe"
-              },
-              "darwin-aarch64": {
-                "signature": "${MAC_SIG}",
-                "url": "https://dl.nuphus.com/${VER}/Nuphus.app.tar.gz"
-              },
-              "linux-x86_64": {
-                "signature": "${LIN_SIG}",
-                "url": "https://dl.nuphus.com/${VER}/Nuphus_${VER}_amd64.AppImage"
-              }
-            }
-          }
-          JSONEOF
-          # notes = 该版本 CHANGELOG 段落（与主 latest.json 同源同格式；含标题行供分段解析）。
-          # 段落缺失/为空 → 回退「Nuphus $VER」，与旧行为一致。
-          awk -v ver="$VER" '
-            index($0, "## [" ver "]") == 1 { flag=1; next }
-            flag && index($0, "## [") == 1 { exit }
-            flag { print }
-          ' CHANGELOG.md > /tmp/release-notes.md
-          if [ -s /tmp/release-notes.md ]; then
-            sed -i "1i ## [$VER]" /tmp/release-notes.md
-          else
-            echo "Nuphus $VER" > /tmp/release-notes.md
-          fi
-          jq --rawfile notes /tmp/release-notes.md '.notes = $notes' /tmp/latest.json > /tmp/latest.json.tmp && mv /tmp/latest.json.tmp /tmp/latest.json
-          scp -i ~/.ssh/deploy_key /tmp/latest.json ubuntu@43.161.235.81:/tmp/latest.json
-          ssh -i ~/.ssh/deploy_key ubuntu@43.161.235.81 "sudo mv /tmp/latest.json /opt/downloads/latest.json"
-
-      - name: Verify deployment
-        run: |
-          VER="${GITHUB_REF_NAME#v}"
-          sleep 3
-          echo "latest.json:"
-          curl -fsSL "https://dl.nuphus.com/latest.json" | head -8
-          for f in "nuphus-win32-x64-${VER}-setup.exe" "Nuphus.app.tar.gz" "Nuphus_${VER}_amd64.AppImage"; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -I "https://dl.nuphus.com/${VER}/${f}")
-            echo "${f}: HTTP ${code}"
-            test "${code}" = "200"
-          done
-          echo "SYNC OK"
+            target/release/bundle/nsis/clawsnext-win32-x64-*-setup.exe
+            clawsnext-linux-amd64-${{ env.VER }}.deb
+            clawsnext-linux-x64-${{ env.VER }}.AppImage
+            clawsnext-osx-arm64-*.dmg
+            clawsnext-linux-x64-*.tar.gz
+            clawsnext-win32-x64-*.zip
+            clawsnext-osx-arm64-*.zip

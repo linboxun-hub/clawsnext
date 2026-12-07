@@ -552,7 +552,7 @@ const MAX_TERM_WEIGHT: f64 = 2.0;
 /// 里完全没出现时，它不可能被任何结果命中，若给它高权重只会稀释
 /// weight_sum 分母、把能命中的词压成低命中率（实测踩过：长查询里
 /// "assistant"/"tauri" 这种 OOV 词各占 2.0 权重，使唯一相关的
-/// "mrpulor-gh/nuphus" best_ratio 仅 0.15，惨遭过滤）。
+/// "example-org/agent" best_ratio 仅 0.15，惨遭过滤）。
 /// df=0 的正确含义是「这个词对本次排序没有任何贡献」，归零即可。
 fn term_idf_weights(
     query: &str,
@@ -604,7 +604,7 @@ struct Relevance {
     /// ② 改用归一化命中率（标题/摘要命中权重过半）：2 词查询好使，但
     ///    4-6 词查询命中 1 个主题词就只有 25%，数学上不可能过半 ——
     ///    "Nuphus AI desktop assistant Tauri Rust" 会让唯一相关的
-    ///    "mrpulor-gh/nuphus" 以 0.25 被过滤掉。
+    ///    "example-org/agent" 以 0.25 被过滤掉。
     ///
     /// 锚点命中等价于「结果有没有谈到查询的核心主题」，
     /// 与查询有几个词、词权重如何分布都无关。
@@ -2994,7 +2994,7 @@ mod tests {
     #[test]
     fn test_threshold_is_query_length_invariant() {
         let pool = vec![
-            cand("mrpulor-gh/nuphus", "https://a/1", "本地优先 AI Agent"),
+            cand("example-org/agent", "https://a/1", "本地优先 AI Agent"),
             cand(
                 "Desktop mouse and keyboard controls",
                 "https://mozilla/1",

@@ -1,0 +1,32 @@
+{
+  "name": "@clawsnext/clawsnext-desktop",
+  "version": "0.1.1",
+  "description": "ClawsNext - local-first AI desktop companion. npm installer with automatic platform binary selection.",
+  "license": "Apache-2.0",
+  "bin": {
+    "clawsnext": "bin/clawsnext.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/linboxun-hub/clawsnext.git"
+  },
+  "optionalDependencies": {
+    "@clawsnext/clawsnext-desktop-win32-x64": "0.1.1",
+    "@clawsnext/clawsnext-desktop-osx-arm64": "0.1.1",
+    "@clawsnext/clawsnext-desktop-linux-x64": "0.1.1"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "keywords": [
+    "clawsnext",
+    "desktop",
+    "assistant",
+    "automation",
+    "ai"
+  ],
+  "files": [
+    "bin/",
+    "README.md"
+  ]
+}

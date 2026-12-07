@@ -1,6 +1,6 @@
-# Nuphus Tauri 桌面壳（`nuphus-desktop` crate）
+# ClawsNext Tauri 桌面壳（`clawsnext-desktop` crate）
 
-> **路径**: `src-tauri/` | **入口**: `src/main.rs` | **Crate**: `nuphus-desktop`
+> **路径**: `src-tauri/` | **入口**: `src/main.rs` | **Crate**: `clawsnext-desktop`
 
 Tauri v2 桌面应用壳，桥接 Rust 核心引擎（`nuphus` crate）与 React 前端。
 
@@ -32,7 +32,7 @@ Tauri v2 桌面应用壳，桥接 Rust 核心引擎（`nuphus` crate）与 React
 ## 入口流程（`src/main.rs`）
 
 1. **浏览器 CDP 环境注入** — 从 `UserPreferences` 读取持久化的外部浏览器 CDP 端点与身份，注入进程环境变量（供 BrowserClient 直连与自愈）
-2. **panic hook** — 将 panic 信息持久化到 `~/.nuphus/panic.log`
+2. **panic hook** — 将 panic 信息持久化到 `~/.clawsnext/panic.log`
 3. **日志初始化** — 调用 `nuphus::utils::init_logging()`
 4. **Tauri 构建** — 注册 2 个插件：
    - `tauri-plugin-dialog`（原生对话框）

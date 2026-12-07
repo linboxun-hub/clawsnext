@@ -60,7 +60,7 @@ const props = {
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  localStorage.setItem('nuphus_language', 'en')
+  localStorage.setItem('clawsnext_language', 'en')
   mocks.invoke.mockResolvedValue({ run_id: 'debug-run' })
   mocks.runs.mockResolvedValue([])
   mocks.read.mockResolvedValue({ output: 'slept 1s', error: null })

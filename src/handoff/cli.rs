@@ -8,7 +8,7 @@
 //! 退出码终态进程——单个桌面可执行文件即唯一上报入口，契约命令用 current_exe() 自身
 //! 拼装，与 PATH / 平台文件名 / 安装形态彻底解耦。
 //!
-//! 用法（「桌面主程序」即 Nuphus 桌面壳可执行文件，Windows 为 nuphus.exe）：
+//! 用法（「桌面主程序」即 ClawsNext 桌面壳可执行文件，Windows 为 nuphus.exe）：
 //!   桌面主程序 task ready    --id <agent::task_id> --token <T> [--endpoint <url>]
 //!   桌面主程序 task progress --id <...> --token <T> --summary "..." [--endpoint <url>]
 //!   桌面主程序 task done     --id <...> --token <T> --summary "..." [--report <绝对路径>] [--endpoint <url>]
@@ -153,7 +153,7 @@ pub fn run_task_cli(args: &[String]) -> ExitCode {
 
     match run {
         Ok(_) => {
-            println!("[ok] 已通知 Nuphus");
+            println!("[ok] 已通知 ClawsNext");
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -177,7 +177,9 @@ fn post_doorbell(endpoint: &str, token: &str, payload: &serde_json::Value) -> Re
         .header("Content-Type", "application/json")
         .body(payload.to_string())
         .send()
-        .map_err(|_| "门铃不可达（Nuphus 是否在运行？请确认门铃端口 18771 已监听）".to_string())?;
+        .map_err(|_| {
+            "门铃不可达（ClawsNext 是否在运行？请确认门铃端口 18771 已监听）".to_string()
+        })?;
 
     match resp.status().as_u16() {
         200 => Ok(()),

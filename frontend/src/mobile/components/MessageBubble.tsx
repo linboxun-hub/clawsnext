@@ -29,7 +29,7 @@ import { TurnMetaBar } from '../../ui/TurnMetaBar'
 
 interface Props {
   message: ChatMessage
-  /** 当前生效 agent 显示名（后端 identity 下发；缺省 Nuphus） */
+  /** 当前生效 agent 显示名（后端 identity 下发；缺省 ClawsNext） */
   assistantName?: string
   /** 会话累计上下文用量（token_usage 事件，传给执行弹窗统计展示） */
   tokenUsage?: { inputTokens: number; outputTokens?: number; cacheHitTokens?: number }
@@ -85,7 +85,7 @@ function execCommandCopy(text: string): boolean {
 function senderName(message: ChatMessage, assistantName?: string): string {
   if (message.role === 'user')
     return message.source === 'desktop' ? t('mobile.desktop') : t('mobile.me')
-  if (message.role === 'assistant') return assistantName || 'Nuphus'
+  if (message.role === 'assistant') return assistantName || 'ClawsNext'
   return t('mobile.system')
 }
 

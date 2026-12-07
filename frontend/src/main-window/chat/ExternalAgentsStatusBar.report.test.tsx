@@ -36,7 +36,7 @@ function status(lastEvent?: ExternalAgentStatus['last_event']): ExternalAgentSta
 
 async function openAgent(lastEvent?: ExternalAgentStatus['last_event'], lang = 'zh') {
   vi.mocked(api.listAgentStatuses).mockResolvedValue([status(lastEvent)])
-  localStorage.setItem('nuphus_language', lang)
+  localStorage.setItem('clawsnext_language', lang)
   await act(async () => {
     render(
       <LangProvider>

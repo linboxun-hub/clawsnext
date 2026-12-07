@@ -28,15 +28,15 @@ import { useLanguage } from '../../locales'
    定义在 themes.css（与主题面板同一份样式文件的头像小节） */
 import '../../styles/themes.css'
 
-const LS_SHOW_AVATAR = 'nuphus_show_avatar'
-const LS_USER_AVATAR = 'nuphus_user_avatar'
-const LS_NUPHUS_AVATAR = 'nuphus_nuphus_avatar'
+const LS_SHOW_AVATAR = 'clawsnext_show_avatar'
+const LS_USER_AVATAR = 'clawsnext_user_avatar'
+const LS_NUPHUS_AVATAR = 'clawsnext_avatar'
 
 /** 两条身份行同构（头像位 + 称呼字段成对），仅数据不同 —— 配置化避免照搬。
     侧别不配可见文字（大王定稿）：由头像本身（U / A 字母或上传图）与固定次序区分 */
 const IDENTITY_SIDES = [
   { side: 'user', nameKey: 'userLabel', placeholder: 'USER' },
-  { side: 'nuphus', nameKey: 'assistantName', placeholder: 'Nuphus' },
+  { side: 'nuphus', nameKey: 'assistantName', placeholder: 'ClawsNext' },
 ] as const satisfies readonly {
   side: 'user' | 'nuphus'
   nameKey: keyof RelationConfig

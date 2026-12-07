@@ -77,26 +77,21 @@ describe('后台任务面板样式契约（不透明度体系 + 无新 token）'
     expect(ruleBody('.bgt-panel')).toMatch(/z-index:\s*1\b/)
   })
 
-  it('面板向左展开、右缘对齐胶囊左缘（避开桌面工具条命中区，用户钦定契约）', () => {
-    // 锚点是唯一 fixed 元素（含工具条重叠事故背景的定位职责移交）
+  it('入口挂在输入 dock 内，浮在输入框左上方（不再 fixed 钉窗口右下角）', () => {
     const anchor = ruleBody('.bgt-anchor')
-    expect(anchor).toMatch(/position:\s*fixed/)
+    expect(anchor).toMatch(/position:\s*absolute/)
+    expect(anchor).toMatch(/left:\s*16px/)
+    expect(anchor).toMatch(/bottom:\s*calc\(100%\s*\+\s*10px\)/)
     expect(anchor).toMatch(/width:\s*fit-content/)
-    // 面板 absolute 于锚点内：右缘 = 胶囊左缘 - 10px 间距
-    const panel = ruleBody('.bgt-panel')
-    expect(panel).toMatch(/position:\s*absolute/)
-    expect(panel).toMatch(/right:\s*calc\(100%\s*\+\s*10px\)/)
+    expect(anchor).not.toMatch(/position:\s*fixed/)
   })
 
-  it('锚点 right=20px：入口胶囊不位移（大王钦定）；位移真源唯一', () => {
-    // 2026-10-11 大王钦定：入口胶囊保持 right:20px 不动。面板向左展开、
-    // 右缘 = 胶囊左缘 - 10px，整块天然避开 .desktop-toolbar-dock 命中列
-    //（fixed right:20px / 30px 宽）的关闭按钮区域。锚点 right 是这块定位的
-    // **唯一真源**（面板 absolute 于锚点内、随锚点移动），故禁止面板自己写 fixed。
-    const anchor = ruleBody('.bgt-anchor')
-    expect(anchor).toMatch(/right:\s*20px/)
-    // 位移真源唯一：面板不得脱离锚点改写自己的 fixed/right
+  it('面板在入口上方展开，左缘对齐入口；窄屏不溢出视口', () => {
     const panel = ruleBody('.bgt-panel')
+    expect(panel).toMatch(/position:\s*absolute/)
+    expect(panel).toMatch(/left:\s*0/)
+    expect(panel).toMatch(/bottom:\s*calc\(100%\s*\+\s*8px\)/)
+    expect(panel).toMatch(/max-width:\s*calc\(100vw\s*-\s*32px\)/)
     expect(panel).not.toMatch(/position:\s*fixed/)
   })
 

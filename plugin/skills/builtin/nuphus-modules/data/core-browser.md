@@ -30,3 +30,10 @@
 - 底层依赖经仓库内 `[patch.crates-io]` 指向 `third_party/chromiumoxide`（chromiumoxide 0.9.1 本地修订版），目的是关掉 `Runtime.enable` 的 CDP 可检测性。
 - overlay 脚本真源在前端，Rust 常量是生成物——有防漂移校验脚本（sync-overlay-script.mjs 双重比对）。
 - 跨 crate 单一真源：原 `src/browser` 内联模块整体抽离为独立 crate，供 nuphus 主 crate 与 nuphus-mcp 共用。
+
+## 验证码自动化
+
+- `src/browser_captcha/`：跨 frame 检测图片/滑块验证码，图片走元素截图 + PaddleOCR/视觉模型 + 可选 ttshitu 兜底，滑块走图片配对或视觉测距 + CDP 拖拽。
+- 全局开关默认关闭，保存在 `UserPreferences.captcha`；第三方凭据只读环境变量，不落盘。
+- `browser_handle_captcha` 是显式入口；开启后 `browser_navigate` / `browser_back` / `browser_forward` / `browser_click` / `browser_type` / `browser_press` / `browser_exec` / `browser_wait_for` 成功返回前自动检测处理。
+- 不支持或两次验证失败的挑战保留页面并返回状态，不无限重试。

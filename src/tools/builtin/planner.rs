@@ -349,7 +349,7 @@ fn planner_create(params: &serde_json::Value, _ctx: &ToolCtx) -> Result<ToolResu
     let project = params
         .get("project")
         .and_then(|v| v.as_str())
-        .unwrap_or("nuphus");
+        .unwrap_or("clawsnext");
     let topic = params
         .get("topic")
         .and_then(|v| v.as_str())
@@ -576,7 +576,7 @@ fn planner_list(params: &serde_json::Value, _ctx: &ToolCtx) -> Result<ToolResult
     let project = params
         .get("project")
         .and_then(|v| v.as_str())
-        .unwrap_or("nuphus");
+        .unwrap_or("clawsnext");
     let status_filter = params.get("status").and_then(|v| v.as_str());
 
     let root = resolve_project_root();
@@ -664,7 +664,7 @@ impl ToolRegistry {
             parameters: serde_json::json!({
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "default": "nuphus", "description": "Project name" },
+                    "project": { "type": "string", "default": "clawsnext", "description": "Project name" },
                     "topic": { "type": "string", "description": "Plan topic" },
                     "requirement": { "type": "string", "description": "Original requirement / success criteria" },
                     "goal_type": { "type": "string", "enum": ["project_analysis", "code_generation", "debug_diagnose", "file_operation", "research_query", "scripting_exec"], "default": "file_operation", "description": "Goal type for dispatch" },
@@ -731,7 +731,7 @@ impl ToolRegistry {
             parameters: serde_json::json!({
                 "type": "object",
                 "properties": {
-                    "project": { "type": "string", "default": "nuphus", "description": "Project name" },
+                    "project": { "type": "string", "default": "clawsnext", "description": "Project name" },
                     "status": { "type": "string", "enum": ["active", "archived", "unknown"], "description": "Filter by status" }
                 }
             }),

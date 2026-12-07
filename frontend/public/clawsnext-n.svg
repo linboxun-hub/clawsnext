@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <!-- 狐首剪影（与应用图标同形）：实心头 + 镂空眼。
+       fill=currentColor：颜色由引用处 CSS color 控制（双主题跟随）；
+       evenodd 让眼睛成为真镂空，不依赖背景色，深/浅主题都不会穿帮。 -->
+  <path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor" d="M128 32 L157.9 86.4 L214.4 66.1 L191 131.2 L220.8 195.2 L156.8 178.1 L128 227.2 L99.2 178.1 L35.2 195.2 L65.1 131.2 L41.6 66.1 L98.1 86.4 Z M117.3 123.7 L93.9 139.7 L112 160 Z M138.7 123.7 L162.1 139.7 L144 160 Z"/>
+</svg>

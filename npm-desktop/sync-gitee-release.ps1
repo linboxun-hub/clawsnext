@@ -1,7 +1,7 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Sync a Nuphus release to Gitee so domestic users can download from gitee.com directly.
+    Sync a ClawsNext release to Gitee so domestic users can download from gitee.com directly.
 
 .DESCRIPTION
     Gitee only had a stale v0.2.0 source-code release, so domestic users had no local
@@ -44,25 +44,25 @@ $Downloads  = Join-Path $NpmDesktop 'downloads'
 $StageDir   = Join-Path $NpmDesktop 'gitee-stage'
 
 # ── GitHub 权威源（digest 与签名的可信来源）─────────────────────────────────
-$ReleaseUrl = 'https://github.com/mrpulor-gh/nuphus/releases/download'
-$ReleaseApi = 'https://api.github.com/repos/mrpulor-gh/nuphus'
-# 访问 GitHub API 需经代理的机器设 NUPHUS_GITHUB_PROXY，如 http://127.0.0.1:2081
-$ApiProxy   = $(if ($env:NUPHUS_GITHUB_PROXY) { $env:NUPHUS_GITHUB_PROXY } else { '' })
+$ReleaseUrl = 'https://github.com/linboxun-hub/clawsnext/releases/download'
+$ReleaseApi = 'https://api.github.com/repos/linboxun-hub/clawsnext'
+# 访问 GitHub API 需经代理的机器设 CLAWSNEXT_GITHUB_PROXY，如 http://127.0.0.1:2081
+$ApiProxy   = $(if ($env:CLAWSNEXT_GITHUB_PROXY) { $env:CLAWSNEXT_GITHUB_PROXY } else { '' })
 # 传输镜像（只加速、不承担可信度）：每个字节都要与 Release API 的 digest 对账
 $MirrorUrls = @('https://gh-proxy.com', 'https://cors.isteed.cc')
 # 共享下载内核：curl --resolve 锁快节点直连（IWR 走域名会落慢节点、大文件停滞，见其头注）
 . (Join-Path $PSScriptRoot 'lib\mirror-download.ps1')
 
 # ── Gitee 镜像仓（国内直连下载点）───────────────────────────────────────────
-$GiteeOwner    = 'nuphus'
-$GiteeRepo     = 'nuphus'
+$GiteeOwner    = 'clawsnext'
+$GiteeRepo     = 'clawsnext'
 $GiteeApi      = "https://gitee.com/api/v5/repos/$GiteeOwner/$GiteeRepo"
 $GiteeAssetUrl = "https://gitee.com/$GiteeOwner/$GiteeRepo/releases/download"
 # latest.json 的国内入口。Gitee 没有 GitHub 那种「releases/latest/download/」形式
 # （实测会 302 到 repository/archive/latest 再 404），资产下载 URL 又必然带版本号——
 # 而旧客户端不可能知道新版本号。因此国内入口用 raw 文件：URL 稳定、每次发版由本脚本
 # 刷新内容，旧客户端读到的永远是最新清单。
-$GiteeManifestUrl = 'https://gitee.com/nuphus/nuphus/raw/main/latest.json'
+$GiteeManifestUrl = 'https://gitee.com/clawsnext/clawsnext/raw/main/latest.json'
 # 仓库内该清单的路径（随发版提交，走 origin + gitee 双推）
 $RepoManifest    = Join-Path $RepoRoot 'latest.json'
 
@@ -74,7 +74,7 @@ $RepoManifest    = Join-Path $RepoRoot 'latest.json'
 #   - updater 的 windows-x86_64 恰好就用这个文件，一份资产同时服务手动安装与自动更新；
 #   - Gitee 仓库容量是共享配额，把全部平台（含 124MB AppImage）都放进去不可持续。
 $PlatformRoute = [ordered]@{
-    'windows-x86_64' = [ordered]@{ Source = 'gitee';  Asset = 'nuphus-win32-x64-{0}-setup.exe' }
+    'windows-x86_64' = [ordered]@{ Source = 'gitee';  Asset = 'clawsnext-win32-x64-{0}-setup.exe' }
     'darwin-aarch64' = [ordered]@{ Source = 'github'; Asset = $null }
     'linux-x86_64'   = [ordered]@{ Source = 'github'; Asset = $null }
 }
@@ -106,7 +106,7 @@ function Get-GiteeToken {
     return ($line -replace '^password=', '')
 }
 
-# GitHub API token（私有仓必需；nuphus 是公开仓，匿名也能读 release 元数据）。
+# GitHub API token（私有仓必需；clawsnext 是公开仓，匿名也能读 release 元数据）。
 # 同样只在内存里，不落盘不打印。取不到就返回空串——公开仓下 Release API 匿名可用。
 function Get-GitHubApiToken {
     $in = "protocol=https`nhost=github.com`n`n"
@@ -248,7 +248,7 @@ $Ver = Resolve-Version
 $Tag = "v$Ver"
 $RelApiToken = Get-GitHubApiToken
 
-Write-Step "sync Nuphus $Tag to Gitee (dry-run: $DryRun)"
+Write-Step "sync ClawsNext $Tag to Gitee (dry-run: $DryRun)"
 $planned = @($GiteeAssets | ForEach-Object { $_ -f $Ver })
 Write-Ok   "assets to mirror: $($planned -join ', ')"
 $routeText = @($PlatformRoute.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value.Source)" }) -join '  '
@@ -345,6 +345,18 @@ if (-not $DryRun) {
             } catch { Write-WarnMsg "diag: could not read error body ($($_.Exception.Message))" }
         }
         Remove-Item "$RepoManifest.tmp" -Force -ErrorAction SilentlyContinue
+        # 离线回退：本机 GitHub 直连不可用、只有 SOCKS 跳板时（.NET WebRequest 不支持
+        # socks5），允许使用预先用 curl 取到的权威 latest.json 放在 downloads/<ver>/。
+        # 可信保证不变：signature 仍来自 GitHub 发布版，客户端 minisign 验签照旧。
+        $cachedManifest = Join-Path $Downloads "$Ver\latest.json"
+        if (Test-Path $cachedManifest) {
+            $probe = Get-Content $cachedManifest -Raw | ConvertFrom-Json
+            if ($probe.platforms.'windows-x86_64'.signature) {
+                $authority = $probe
+                $gotManifest = $true
+                Write-Ok "authoritative latest.json v$($authority.version) loaded from local cache"
+            }
+        }
     }
     if (-not $gotManifest) { throw 'could not fetch the authoritative latest.json from the Release API' }
 
@@ -395,7 +407,7 @@ try {
 }
 
 $body = @"
-Nuphus $Ver 桌面版（Gitee 国内下载点）
+ClawsNext $Ver 桌面版（Gitee 国内下载点）
 
 完整更新记录见仓库 CHANGELOG.md。
 Windows 安装包亦可被内置更新器直接使用（签名与 GitHub 发布版一致）。

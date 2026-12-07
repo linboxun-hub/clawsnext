@@ -434,7 +434,7 @@ pub async fn overlay_capture_done(
 /// 语义（2026-10-11 用户定案）：「✓ 确认」= 截图进对话（引用栏）；「保存」= 留一份
 /// 在**桌面**方便用户其它用途（分享 / 拖进别的应用）。PNG 原件在
 /// overlay_capture_confirm 时已落盘截图目录，这里只是**复制**一份到
-/// `Desktop/Nuphus截图_<时间戳>.png`——原件不动，确认 / 重新选择链路不受影响。
+/// `Desktop/ClawsNext截图_<时间戳>.png`——原件不动，确认 / 重新选择链路不受影响。
 /// 不写 CAPTURE_RESULT（与 done / save_only 的收尾一样清现场 + 恢复主窗）。
 #[tauri::command]
 pub async fn overlay_capture_save_only(app: AppHandle, path: String) -> Result<String, String> {
@@ -450,7 +450,7 @@ pub async fn overlay_capture_save_only(app: AppHandle, path: String) -> Result<S
         .ok_or_else(|| "无法定位桌面目录".to_string())?;
     std::fs::create_dir_all(&desktop).map_err(|e| format!("创建桌面目录失败: {e}"))?;
     let ts = chrono::Utc::now().format("%Y%m%d_%H%M%S_%3f");
-    let dest = desktop.join(format!("Nuphus截图_{ts}.png"));
+    let dest = desktop.join(format!("ClawsNext截图_{ts}.png"));
 
     std::fs::copy(&src, &dest).map_err(|e| format!("保存到桌面失败: {e}"))?;
     let dest_str = dest.display().to_string();

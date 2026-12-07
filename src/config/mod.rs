@@ -1,6 +1,7 @@
 //! 配置模块 — 模型配置加载与管理
 
 pub mod auth_state;
+pub mod captcha;
 pub mod chatgpt;
 pub mod credentials;
 pub mod last_model;
@@ -109,7 +110,12 @@ pub fn config_search_paths() -> Vec<PathBuf> {
         "{}/.config/nuphus/config.toml",
         home
     )));
-    paths.push(PathBuf::from(format!("{}/.nuphus/config.toml", home)));
+    // 历史位置 ~/.nuphus/config.toml —— 沙箱变体必须跳过：
+    // 那是正式安装版的配置（providers / 密钥），读进来等于把正式版配置带进 Dev。
+    // 正式版（非沙箱）保留原只读搜索路径，逐字节不变。
+    if !crate::utils::sandbox_active() {
+        paths.push(PathBuf::from(format!("{}/.nuphus/config.toml", home)));
+    }
 
     // 4. AppData Roaming (Windows desktop)
     // providers.toml first — the canonical TOML config; config.toml is the JSON key file (plaintext).

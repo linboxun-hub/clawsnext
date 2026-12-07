@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ALargeSmall as ALargeSmallIcon, Moon as MoonIcon, Sun as SunIcon } from 'lucide'
 import {
   Check,
@@ -28,10 +29,12 @@ import { getFontSize, setFontSize, type MobileFontSize } from '../fontsize'
 import {
   fetchCustomAgents,
   fetchModelConfig,
+  setMobileReasoningEffort,
   switchMobileMode,
   switchMobileModel,
   type CustomAgentBrief,
   type ModelConfig,
+  type ModelInfo,
   type ShelfSessions,
 } from '../api'
 import type { ActivityState } from '../store'
@@ -47,9 +50,16 @@ import {
 import { t } from '../i18n'
 import ServerAddressControl from './ServerAddressControl'
 
+/** 移动端主导航页（底部 Tab 投影，页面本体由本组件渲染） */
+export type MobilePage = 'chat' | 'sessions' | 'settings'
+
 interface Props {
   wsStatus: WsStatus
   activity: ActivityState
+  /** 当前主导航页 */
+  page: MobilePage
+  /** 切换主导航页（TabBar / 页内跳转共用） */
+  onPageChange: (page: MobilePage) => void
   /** 鉴权 token（拉取模型配置 / 切换模式模型） */
   token: string
   /** 当前执行模型（store.model，session_info 事件下发，只读展示） */
@@ -101,13 +111,34 @@ function formatElapsed(ms: number): string {
   return `${mm}:${ss}`
 }
 
-/** Nuphus 眨眼 logo（与桌面端 NuphusAvatar 同款 SVG 结构）：
- *  框 = 颅，双竖 = 目（眨眼动画），右下开口 = 嘴。
- *  stroke=currentColor 跟随主题（.mobile-nav-logo color）
+/** updated_at（Unix 毫秒）→ 行尾相对时间；与桌面 SessionRail.relativeTime 同文案同阈值 */
+function relativeTime(ms?: number): string {
+  if (!ms) return ''
+  const minutes = Math.floor((Date.now() - ms) / 60_000)
+  if (minutes < 1) return t('sessionRail.timeJustNow')
+  if (minutes < 60) return t('sessionRail.timeMinutes', String(minutes))
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return t('sessionRail.timeHours', String(hours))
+  return t('sessionRail.timeDays', String(Math.floor(hours / 24)))
+}
+
+/** mode → 单字母标识（与桌面 modeToLetter 同一语义：L / W / C） */
+function modeToLetter(mode: string): string {
+  if (mode === 'workflow') return 'W'
+  if (mode === 'leader') return 'L'
+  if (mode === 'custom') return 'C'
+  return '·'
+}
+
+/** 狐首眨眼 logo（与应用图标同形）：
+ *  头 = 实心剪影（fill=currentColor 跟随主题 .mobile-nav-logo color），
+ *  两只斜眼独立成 path 做 scaleY 眨眼动画。
+ *  镂空靠 <mask>（黑 = 挖空），不依赖背景色，深/浅主题都不穿帮。
  *
  *  ⚠ 品牌图形，非语义图标 → 保留手写 SVG，不迁 lucide（lucide 无此形状）。 */
-const SHELL_1 = 'M64 20 H192 A44 44 0 0 1 236 64 V156'
-const SHELL_2 = 'M200 236 H64 A44 44 0 0 1 20 192 V64 A44 44 0 0 1 64 20'
+const FOX_HEAD = 'M128 32 L157.9 86.4 L214.4 66.1 L191 131.2 L220.8 195.2 L156.8 178.1 L128 227.2 L99.2 178.1 L35.2 195.2 L65.1 131.2 L41.6 66.1 L98.1 86.4 Z'
+const FOX_EYE_L = 'M117.3 123.7 L93.9 139.7 L112 160 Z'
+const FOX_EYE_R = 'M138.7 123.7 L162.1 139.7 L144 160 Z'
 
 function BlinkLogo() {
   return (
@@ -116,40 +147,16 @@ function BlinkLogo() {
       viewBox="0 0 256 256"
       fill="none"
       role="img"
-      aria-label="Nuphus"
+      aria-label="ClawsNext"
     >
-      <g>
-        <path
-          d={SHELL_1}
-          stroke="currentColor"
-          strokeWidth={24}
-          strokeLinecap="round"
-          fill="none"
-        />
-        <path
-          d={SHELL_2}
-          stroke="currentColor"
-          strokeWidth={24}
-          strokeLinecap="round"
-          fill="none"
-        />
-        <path
-          className="nv-eye l"
-          d="M80 180 L80 76"
-          stroke="currentColor"
-          strokeWidth={24}
-          strokeLinecap="round"
-          fill="none"
-        />
-        <path
-          className="nv-eye r"
-          d="M176 180 L176 76"
-          stroke="currentColor"
-          strokeWidth={24}
-          strokeLinecap="round"
-          fill="none"
-        />
-      </g>
+      <defs>
+        <mask id="foxBlinkMask">
+          <path d={FOX_HEAD} fill="#fff" />
+          <path className="nv-eye l" d={FOX_EYE_L} fill="#000" />
+          <path className="nv-eye r" d={FOX_EYE_R} fill="#000" />
+        </mask>
+      </defs>
+      <path d={FOX_HEAD} fill="currentColor" mask="url(#foxBlinkMask)" />
     </svg>
   )
 }
@@ -157,6 +164,8 @@ function BlinkLogo() {
 export default function NavBar({
   wsStatus,
   activity,
+  page,
+  onPageChange,
   token,
   model,
   tokenUsage,
@@ -251,88 +260,121 @@ export default function NavBar({
    *  并初始化暂存为当前生效模型（先选后确定），手风琴默认展开当前模型所在提供商组 */
   const openModelView = () => {
     setSettingsView('model')
-    const cur = modelConfig?.models?.find(m => m.id === modelConfig.current)
+    setModelSearch('')
+    setModelError(null)
+    setEffortTouched(false)
+    modelDirtyRef.current = false
+    const cur = findCurrentModel(modelConfig)
     setPendingModel(cur ? { id: cur.id, provider: cur.provider } : null)
+    setPendingEffort(
+      cur
+        ? (modelConfig?.providerEfforts?.[cur.provider] ?? modelConfig?.reasoningEffort ?? null)
+        : null,
+    )
     setExpandedProvider(cur?.provider ?? null)
-    if (!modelConfig) {
-      setModelLoading(true)
-      fetchModelConfig(token, currentMode)
-        .then(cfg => {
-          setModelConfig(cfg)
-          const c = cfg.models?.find(m => m.id === cfg.current)
-          setExpandedProvider(prev => prev ?? c?.provider ?? null)
-        })
-        .catch(() => setModelConfig(null))
-        .finally(() => setModelLoading(false))
-    }
+    // 每次进入都重新拉取（桌面端可能刚改过配置/模型列表）；旧数据先展示，
+    // 返回后无用户操作才用最新配置覆盖暂存。
+    if (!modelConfig) setModelLoading(true)
+    const seq = ++modelFetchSeqRef.current
+    fetchModelConfig(token, currentMode)
+      .then(cfg => {
+        if (seq !== modelFetchSeqRef.current) return
+        setModelConfig(cfg)
+        if (modelDirtyRef.current) return
+        const c = findCurrentModel(cfg)
+        setExpandedProvider(c?.provider ?? null)
+        setPendingModel(c ? { id: c.id, provider: c.provider } : null)
+        setPendingEffort(
+          c ? (cfg.providerEfforts?.[c.provider] ?? cfg.reasoningEffort ?? null) : null,
+        )
+      })
+      .catch(() => {
+        if (seq !== modelFetchSeqRef.current) return
+        if (!modelConfig) setModelConfig(null)
+        setModelError('模型配置读取失败，请重试')
+      })
+      .finally(() => setModelLoading(false))
   }
 
-  /** 模型切换：provider-driven（后端读 config.toml），成功后回主列表并刷新配置 */
-  const switchToModel = async (id: string, provider: string) => {
+  /** 当前生效模型匹配：同名模型可能跨 provider，优先用 currentProvider 精确匹配 */
+  function findCurrentModel(cfg: ModelConfig | null): ModelInfo | undefined {
+    if (!cfg) return undefined
+    return cfg.models?.find(
+      m => m.id === cfg.current && (!cfg.currentProvider || m.provider === cfg.currentProvider),
+    )
+  }
+
+  /** 选择暂存模型：跨 provider 时同步该 provider 的已持久化强度（未修改则不覆盖） */
+  const choosePendingModel = (m: ModelInfo) => {
+    setModelError(null)
+    modelDirtyRef.current = true
+    if (pendingModel?.provider !== m.provider) {
+      setPendingEffort(modelConfig?.providerEfforts?.[m.provider] ?? null)
+      setEffortTouched(false)
+    }
+    setPendingModel({ id: m.id, provider: m.provider })
+  }
+
+  /** 模型切换：provider-driven（后端读 config.toml），成功后回主列表并刷新配置。
+   *  先切模型再写 effort：模型切换失败时不会留下半套 effort 状态。 */
+  const switchToModel = async (
+    id: string,
+    provider: string,
+    effort: string | null,
+    saveEffort: boolean,
+  ) => {
+    if (modelSaving) return
+    const seq = ++modelFetchSeqRef.current
+    setModelSaving(true)
+    setModelError(null)
+    let switched = false
     try {
-      await switchMobileModel(token, id, provider, currentMode)
+      const sameModel =
+        modelConfig?.current === id &&
+        (!modelConfig?.currentProvider || modelConfig.currentProvider === provider)
+      if (!sameModel) {
+        await switchMobileModel(token, id, provider, currentMode)
+        switched = true
+      }
+      if (saveEffort) {
+        await setMobileReasoningEffort(token, provider, effort)
+      }
       const cfg = await fetchModelConfig(token, currentMode)
+      if (seq !== modelFetchSeqRef.current) return
       setModelConfig(cfg)
       setSettingsView('main')
-    } catch {
-      /* toast 由上层反馈（模型行点击后可见状态） */
+      setPendingModel(null)
+      setEffortTouched(false)
+      setModelSearch('')
+      modelDirtyRef.current = false
+    } catch (e) {
+      if (seq !== modelFetchSeqRef.current) return
+      // 模型切换已成功、仅 effort 写入失败：仍刷新配置让卡片反映真实模型，
+      // 错误留在 sheet 内供重试（不把「切了但强度没保存」伪装成完全失败）。
+      if (switched) {
+        try {
+          const cfg = await fetchModelConfig(token, currentMode)
+          if (seq === modelFetchSeqRef.current) setModelConfig(cfg)
+        } catch {
+          /* 保留原配置，错误提示已足够 */
+        }
+      }
+      setModelError(e instanceof Error ? e.message : '切换失败，请重试')
+    } finally {
+      setModelSaving(false)
     }
   }
-  // 设置抽屉（点击 logo 直接侧滑）——单面板 + 视图切换：
-  // main（mode 手风琴卡 + 模型卡 + 会话列表）/ model（子视图）/ network（header 弹窗）
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  // 主导航页由 props.page 驱动（底部 Tab）；设置页内部保留子视图切换：
+  // main（模式卡 + 模型卡 + 网络与关于）/ model（模型选择子页）
+  const settingsOpen = page === 'settings'
   const [settingsView, setSettingsView] = useState<SettingsView>('main')
   /** 会话分组：组头折叠态（默认全展开，运行时状态不持久化） */
   const [sessCollapsed, setSessCollapsed] = useState<Record<string, boolean>>({})
   /** 会话分组：组内「展开其余 N 个」态 */
   const [sessExpanded, setSessExpanded] = useState<Record<string, boolean>>({})
-  const logoWrapRef = useRef<HTMLDivElement>(null)
-  const settingsSheetRef = useRef<HTMLDivElement>(null)
 
-  // 右滑关闭手势（跟随手指 + 阈值触发）：抽屉随手指右移，松手时
-  // 位移 > 抽屉宽度 60% → 滑出关闭；未达 → 弹回。原实现 touchEnd 直接关（无跟随、
-  // 无动画，突兀）。拖拽中禁用 transition（跟手），松手/关闭启用（平滑）。
-  const [sheetDragX, setSheetDragX] = useState(0)
-  const [sheetClosing, setSheetClosing] = useState(false)
-  const dragRef = useRef(false)
-
-  const swipeStartXRef = useRef<number | null>(null)
-  const swipeStartYRef = useRef<number | null>(null)
-  const onSheetTouchStart = (e: React.TouchEvent) => {
-    swipeStartXRef.current = e.touches[0].clientX
-    swipeStartYRef.current = e.touches[0].clientY
-    dragRef.current = false
-    setSheetClosing(false)
-    setSheetDragX(0)
-  }
-  const onSheetTouchMove = (e: React.TouchEvent) => {
-    if (swipeStartXRef.current == null || swipeStartYRef.current == null) return
-    const dx = e.touches[0].clientX - swipeStartXRef.current
-    const dy = e.touches[0].clientY - swipeStartYRef.current
-    // 仅横向手势跟随（防纵向滚动误触发）；右滑才动（dx>0），左滑/无位移保持
-    if (Math.abs(dx) > Math.abs(dy) && dx > 0) {
-      dragRef.current = true
-      setSheetDragX(dx)
-    }
-  }
-  const onSheetTouchEnd = (e: React.TouchEvent) => {
-    if (swipeStartXRef.current == null || swipeStartYRef.current == null) return
-    const dx = e.changedTouches[0].clientX - swipeStartXRef.current
-    const dy = e.changedTouches[0].clientY - swipeStartYRef.current
-    swipeStartXRef.current = null
-    swipeStartYRef.current = null
-    dragRef.current = false // 先解除跟手态，让弹回/滑出启用 transition
-    if (dx > 0 && Math.abs(dy) < 40) {
-      // 阈值：抽屉宽度 60%（下限 60px）→ 滑出关闭；未达 → 弹回
-      const width = settingsSheetRef.current?.offsetWidth ?? 0
-      if (dx > Math.max(width * 0.6, 60)) {
-        setSheetClosing(true)
-        window.setTimeout(() => closeSettings(), 240)
-        return
-      }
-    }
-    setSheetDragX(0)
-  }
+  // 页面切换没有横向拖拽手势：底部 Tab 是显式导航，返回由「Tab 点击 / 系统返回键」承担，
+  // 不再有抽屉式跟手滑出（旧实现右滑 60% 关闭，方向与 iOS 返回手势相反且只支持关闭）。
 
   // mode 手风琴（主视图直接切换，不再子视图）：展开显示 Leader/Workflow/Custom
   const [modeOpen, setModeOpen] = useState(false)
@@ -364,24 +406,49 @@ export default function NavBar({
   // 模型子视图：当前展开的提供商组（手风琴——同一时刻只展开一组；null=全部收起）
   const [expandedProvider, setExpandedProvider] = useState<string | null>(null)
 
-  /** 关闭抽屉：统一重置回主列表（避免下次打开停留在子视图） */
+  // 模型搜索：非空时平铺展示匹配结果（分组在搜索态下不再有意义）
+  const [modelSearch, setModelSearch] = useState('')
+
+  // 推理强度暂存：pendingEffort=null 表示 provider 默认；effortTouched 区分
+  // 「用户主动改过」与「仅切换 provider」——后者不覆盖目标 provider 的已有配置。
+  const [pendingEffort, setPendingEffort] = useState<string | null>(null)
+  const [effortTouched, setEffortTouched] = useState(false)
+  const [modelSaving, setModelSaving] = useState(false)
+  const [modelError, setModelError] = useState<string | null>(null)
+  /** 用户在模型视图内是否已操作过（拉取返回后不覆盖其选择） */
+  const modelDirtyRef = useRef(false)
+  /** 模型配置请求序号：慢链路下先发后至的响应不得覆盖新选择/新配置 */
+  const modelFetchSeqRef = useRef(0)
+
+  /** 回聊天页：设置页统一重置回主视图（避免下次进入停留在子页） */
   const closeSettings = () => {
     setSettingsView('main')
-    setSheetClosing(false)
-    setSheetDragX(0)
-    setSettingsOpen(false)
+    setModelSearch('')
+    setModelError(null)
+    setEffortTouched(false)
+    modelDirtyRef.current = false
+    onPageChange('chat')
   }
+
+  // 离开设置页即重置子视图：避免下次回来停在模型选择页（暂存选择一并丢弃）
+  useEffect(() => {
+    if (page !== 'settings') setSettingsView('main')
+  }, [page])
 
   /** 返回主视图（header ← / 底部「返回」共用）：放弃子视图未确认的暂存选择 */
   const backToMain = () => {
     setPendingModel(null)
+    setModelSearch('')
+    setModelError(null)
+    setEffortTouched(false)
+    modelDirtyRef.current = false
     setSettingsView('main')
   }
 
   /** 子视图底部「确定」：按视图提交暂存选择（模型走后端权威入口） */
   const confirmView = () => {
     if (settingsView === 'model' && pendingModel) {
-      void switchToModel(pendingModel.id, pendingModel.provider)
+      void switchToModel(pendingModel.id, pendingModel.provider, pendingEffort, effortTouched)
     }
   }
 
@@ -409,46 +476,20 @@ export default function NavBar({
     }
   }, [fsOpen])
 
-  // 设置抽屉：点击外部关闭（轻量 popover，不叠加遮罩）
-  useEffect(() => {
-    if (!settingsOpen) return
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      const t = e.target as Node
-      // logo 区域排除：抽屉开着时点 logo 走 toggle 关闭（不先触发外部关闭）
-      if (logoWrapRef.current?.contains(t)) return
-      if (settingsSheetRef.current?.contains(t)) return
-      closeSettings()
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('touchstart', onDown)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('touchstart', onDown)
-    }
-  }, [settingsOpen])
+  // 页面是常驻导航目标，没有「点击外部关闭」：切页只由底部 Tab 或页内动作触发。
 
   const pickFontSize = (size: MobileFontSize) => {
     setFs(setFontSize(size))
     setFsOpen(false)
   }
 
-  /** 品牌区：点击 logo 直接侧滑设置抽屉（不再弹中间菜单——大王裁定多余步骤） */
+  /** 品牌区：纯展示——导航入口收敛到底部 Tab，品牌不再承担菜单职责 */
   const renderBrand = () => (
-    <div className="mobile-nav-brand-wrap" ref={logoWrapRef}>
-      <button
-        type="button"
-        className="mobile-nav-brand"
-        onClick={() => {
-          if (settingsOpen) setSettingsView('main')
-          setSettingsOpen(o => !o)
-        }}
-        aria-label="菜单"
-        aria-haspopup="dialog"
-        aria-expanded={settingsOpen}
-      >
+    <div className="mobile-nav-brand-wrap">
+      <div className="mobile-nav-brand is-static">
         <BlinkLogo />
-        <span className="mobile-nav-title">Nuphus</span>
-      </button>
+        <span className="mobile-nav-title">ClawsNext</span>
+      </div>
     </div>
   )
 
@@ -472,6 +513,8 @@ export default function NavBar({
       ? (tokenUsage.cacheHitTokens / cacheTotal) * 100
       : -1
   const cacheColor = cacheRate > 60 ? '#22c55e' : cacheRate > 30 ? '#f59e0b' : '#ef4444'
+  // 当前生效模型元数据（用于只在支持 reasoning effort 时展示强度）
+  const currentModelInfo = findCurrentModel(modelConfig)
   // step（工具调用步数）= 当前执行累计工具调用（tool_call_start 事件累积）；
   // time（执行用时）= 优先后端权威起点 metaStartedAtMs（刷新/重连不归零），
   // 旧后端缺省时退化为前端 startedAt；暂停冻结在 pausedAt。
@@ -496,32 +539,112 @@ export default function NavBar({
   )
   const sessLimit = normalizeGroupLimit(sessions?.collapsed_limit ?? DEFAULT_GROUP_LIMIT)
 
-  const renderSettings = () =>
-    settingsOpen ? (
-      <div
-        className="mobile-settings-sheet"
-        role="dialog"
-        aria-label="设置"
-        ref={settingsSheetRef}
-        onTouchStart={onSheetTouchStart}
-        onTouchMove={onSheetTouchMove}
-        onTouchEnd={onSheetTouchEnd}
-        style={{
-          transform: sheetClosing ? 'translateX(100%)' : `translateX(${sheetDragX}px)`,
-          // 拖拽中跟手（禁 transition），松手弹回/滑出启用过渡
-          transition: dragRef.current ? 'none' : 'transform 240ms cubic-bezier(0.2, 0.8, 0.3, 1)',
-        }}
+  // ── 模型子视图：搜索 / 元数据 / 推理强度（与桌面 list_models 同一投影）──
+  const modelSearchTerm = modelSearch.trim().toLowerCase()
+  const modelSearchResults = modelSearchTerm
+    ? (modelConfig?.models ?? []).filter(m =>
+        [m.id, m.provider, ...(m.alias ?? [])].some(v => v.toLowerCase().includes(modelSearchTerm)),
+      )
+    : []
+  const pendingModelInfo = pendingModel
+    ? modelConfig?.models.find(
+        m => m.id === pendingModel.id && m.provider === pendingModel.provider,
+      )
+    : undefined
+  // 已持久化值可能不在模型声明列表里（配置被手改/模型元数据变更）——并入选项，
+  // 保证当前值可见、可切回默认，而不是出现「没有任何选中项」。
+  const pendingEfforts = pendingModelInfo
+    ? Array.from(
+        new Set([
+          ...(pendingModelInfo.reasoning_efforts ?? []),
+          ...(pendingEffort ? [pendingEffort] : []),
+        ]),
+      )
+    : []
+
+  const modelMeta = (m: ModelInfo) => {
+    const meta: React.ReactNode[] = []
+    if (m.context_window && m.context_window > 0) {
+      meta.push(
+        <span key="ctx" className="mobile-model-ctx">
+          {formatTokens(m.context_window)} ctx
+        </span>,
+      )
+    }
+    if (m.supports_vision) {
+      meta.push(
+        <span key="vision" className="mobile-model-tag">
+          vision
+        </span>,
+      )
+    }
+    if (m.supports_audio) {
+      meta.push(
+        <span key="audio" className="mobile-model-tag">
+          audio
+        </span>,
+      )
+    }
+    if (m.supports_image_generation) {
+      meta.push(
+        <span key="image" className="mobile-model-tag">
+          image
+        </span>,
+      )
+    }
+    if ((m.reasoning_efforts?.length ?? 0) > 0) {
+      meta.push(
+        <span key="effort" className="mobile-model-tag">
+          effort
+        </span>,
+      )
+    }
+    return meta
+  }
+
+  const renderModelRow = (m: ModelInfo) => {
+    const selected = pendingModel?.id === m.id && pendingModel?.provider === m.provider
+    const meta = modelMeta(m)
+    return (
+      <button
+        key={`${m.provider}:${m.id}`}
+        type="button"
+        className={`mobile-settings-sub-item mobile-model-item${selected ? ' is-active' : ''}`}
+        onClick={() => choosePendingModel(m)}
       >
-        {/* 头部：主列表=logo 信息（品牌）| 子视图=返回 + 标题；右侧统一关闭 */}
+        <span className="mobile-model-item-main">
+          <span className="mobile-model-item-name">{m.alias?.[0] || m.id}</span>
+          {m.alias?.[0] && m.alias[0] !== m.id && (
+            <span className="mobile-model-item-id">{m.id}</span>
+          )}
+          {meta.length > 0 && <span className="mobile-model-item-meta">{meta}</span>}
+        </span>
+        {selected && <Check size={15} aria-hidden="true" />}
+      </button>
+    )
+  }
+
+  /** 主导航页内容：会话页 / 设置页（聊天页由 ChatScreen 渲染，不在此处） */
+  const renderPage = () => {
+    if (page === 'chat') return null
+    // 设置页子视图（模型选择）只在设置页生效；切走再回来会重置（见下方 effect）
+    const subView = page === 'settings' && settingsView !== 'main'
+    return (
+      <div className="mobile-page" role="dialog" aria-label={page === 'sessions' ? '会话' : '设置'}>
+        {/* 头部：主视图=页面标题（设置页带连接状态）| 子视图=返回 + 标题 */}
         <div className="mobile-mode-head">
-          {settingsView === 'main' ? (
+          {!subView ? (
             <span className="mobile-settings-brand">
-              <BlinkLogo />
-              <span className="mobile-settings-brand-name">Nuphus</span>
-              <span className={`mobile-settings-badge is-${wsStatus}`} role="status">
-                <span className="mobile-settings-badge-dot" aria-hidden="true" />
-                {STATUS_LABEL[wsStatus]()}
+              {page === 'settings' && <BlinkLogo />}
+              <span className="mobile-settings-brand-name">
+                {page === 'sessions' ? '会话' : '设置'}
               </span>
+              {page === 'settings' && (
+                <span className={`mobile-settings-badge is-${wsStatus}`} role="status">
+                  <span className="mobile-settings-badge-dot" aria-hidden="true" />
+                  {STATUS_LABEL[wsStatus]()}
+                </span>
+              )}
             </span>
           ) : (
             <button
@@ -535,18 +658,21 @@ export default function NavBar({
             </button>
           )}
           <div className="mobile-mode-head-actions">
-            <button
-              type="button"
-              className="mobile-settings-newchat"
-              onClick={openNewChatModal}
-              disabled={activity.running}
-              aria-label={t('mobile.newChat')}
-            >
-              <Plus size={15} aria-hidden="true" />
-              <span>{t('mobile.newChat')}</span>
-            </button>
-            {/* 主视图无 X 关闭（右滑关闭 + 外部点击关闭）；子视图保留 X */}
-            {settingsView !== 'main' && (
+            {/* 新会话入口只属于会话页（高频动作放在列表页顶部） */}
+            {page === 'sessions' && (
+              <button
+                type="button"
+                className="mobile-settings-newchat"
+                onClick={openNewChatModal}
+                disabled={activity.running}
+                aria-label={t('mobile.newChat')}
+              >
+                <Plus size={15} aria-hidden="true" />
+                <span>{t('mobile.newChat')}</span>
+              </button>
+            )}
+            {/* 子视图保留 X：一步回聊天页（主视图靠底部 Tab 切走） */}
+            {subView && (
               <button
                 type="button"
                 className="mobile-model-card-x"
@@ -560,336 +686,510 @@ export default function NavBar({
         </div>
         {/* 内容区：唯一可滚动区域（header/footer 固定不跳动） */}
         <div className="mobile-settings-body">
-          {settingsView === 'main' ? (
+          {!subView ? (
             <>
-              {/* 实时模型信息卡（反色舒展）：header 下方第一块。数据源=桌面输入框模型
+              {page === 'settings' && (
+                <>
+                  {/* 实时模型信息卡（反色舒展）：header 下方第一块。数据源=桌面输入框模型
                 + ctx hover 同源同字段：模型名=effective_model 单点；ctx 进度条=桌面
                 5 格 gauge 同款，已用/容量=token_usage WS 实时累计 input + model-config
                 contextWindow（0=未知显示--）；cache/step/time=命中率/工具步数/执行用时。
                 WS 事件驱动实时同步。 */}
-              {/* 运行模式卡（模型卡上方；样式仿模型信息卡）：手风琴直接切换——
+                  {/* 运行模式卡（模型卡上方；样式仿模型信息卡）：手风琴直接切换——
                 头部点开/收起模式列表（Leader/Workflow/Custom 点击即切，与桌面 mode
                 铭牌同源）；「当前模式」徽章放在介绍前做引导，箭头下标即展开入口 */}
-              <div className="mobile-mode-info">
-                <button
-                  type="button"
-                  className="mobile-mode-info-head"
-                  onClick={() => setModeOpen(o => !o)}
-                  aria-expanded={modeOpen}
-                >
-                  <span className="mobile-mode-info-name">{modeLabel}</span>
-                  <ChevronDown
-                    size={16}
-                    className={['mobile-mode-info-arrow', modeOpen ? 'is-open' : '']
-                      .filter(Boolean)
-                      .join(' ')}
-                    aria-hidden="true"
-                  />
-                </button>
-                {modeOpen && (
-                  <div className="mobile-mode-info-list" role="radiogroup" aria-label="模式">
-                    {/* 执行中锁定模式切换（与桌面 mode chip 一致，同一后端执行态投影）：
+                  <div className="mobile-mode-info">
+                    <button
+                      type="button"
+                      className="mobile-mode-info-head"
+                      onClick={() => setModeOpen(o => !o)}
+                      aria-expanded={modeOpen}
+                    >
+                      <span className="mobile-mode-info-name">{modeLabel}</span>
+                      <ChevronDown
+                        size={16}
+                        className={['mobile-mode-info-arrow', modeOpen ? 'is-open' : '']
+                          .filter(Boolean)
+                          .join(' ')}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {modeOpen && (
+                      <div className="mobile-mode-info-list" role="radiogroup" aria-label="模式">
+                        {/* 执行中锁定模式切换（与桌面 mode chip 一致，同一后端执行态投影）：
                         主指令受理时已按发送 mode 绑定当前会话，执行中改写会让后端
                         set_mode 拒绝（set_mode_impl 执行态判定），这里同步禁用并说明，
                         避免「点了没反应」。 */}
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={currentMode === 'leader'}
-                      disabled={sessLocked}
-                      className={[
-                        'mobile-mode-info-opt',
-                        currentMode === 'leader' ? 'is-active' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onClick={() => selectMode('leader')}
-                    >
-                      <span className="mobile-mode-info-opt-name">Leader</span>
-                      <span className="mobile-mode-info-opt-desc">自主判断路径</span>
-                      {currentMode === 'leader' && <Check size={15} aria-hidden="true" />}
-                    </button>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={currentMode === 'workflow'}
-                      disabled={sessLocked}
-                      className={[
-                        'mobile-mode-info-opt',
-                        currentMode === 'workflow' ? 'is-active' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onClick={() => selectMode('workflow')}
-                    >
-                      <span className="mobile-mode-info-opt-name">Workflow</span>
-                      <span className="mobile-mode-info-opt-desc">解析模板生成可执行工作流</span>
-                      {currentMode === 'workflow' && <Check size={15} aria-hidden="true" />}
-                    </button>
-                    {activeCustomName ? (
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={currentMode === 'custom'}
-                        disabled={sessLocked}
-                        className={[
-                          'mobile-mode-info-opt',
-                          currentMode === 'custom' ? 'is-active' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        onClick={() => selectMode('custom')}
-                      >
-                        <span className="mobile-mode-info-opt-name">{activeCustomName}</span>
-                        <span className="mobile-mode-info-opt-desc">我的专属 Agent</span>
-                        {currentMode === 'custom' && <Check size={15} aria-hidden="true" />}
-                      </button>
-                    ) : (
-                      <div className="mobile-mode-info-note">自定义 Agent 请在桌面端创建</div>
-                    )}
-                    {sessLocked && (
-                      <div className="mobile-mode-info-note">执行中不可切换模式，结束后可切换</div>
-                    )}
-                  </div>
-                )}
-                <div className="mobile-mode-info-desc-row">
-                  <span className="mobile-mode-info-badge">{t('mobile.currentMode')}</span>
-                  <span className="mobile-mode-info-desc">{modeDesc}</span>
-                </div>
-              </div>
-              <div className="mobile-model-info">
-                <div className="mobile-model-info-head">
-                  <span className="mobile-model-info-name">
-                    {model || modelConfig?.current || '—'}
-                  </span>
-                  {ctxCap > 0 && (
-                    <span className="mobile-model-info-cap">{formatTokens(ctxCap)}</span>
-                  )}
-                </div>
-                <div className="mobile-model-info-ctx">
-                  <span className="mobile-model-info-ctx-label">ctx</span>
-                  <span className="mobile-model-info-ctx-gauge" aria-hidden>
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <span
-                        key={i}
-                        className="mobile-model-info-ctx-cell"
-                        style={i < Math.round(ctxPct * 5) ? { background: ctxColor } : undefined}
-                      />
-                    ))}
-                  </span>
-                  <span className="mobile-model-info-ctx-usage">
-                    {ctxCap > 0
-                      ? `${formatTokens(ctxUsed)}/${formatTokens(ctxCap)}`
-                      : `${formatTokens(ctxUsed)}/--`}
-                  </span>
-                  <span className="mobile-model-info-pct" style={{ color: ctxColor }}>
-                    {ctxCap > 0 ? `${Math.round(ctxPct * 100)}%` : '--'}
-                  </span>
-                </div>
-                <div className="mobile-model-info-foot">
-                  <div className="mobile-model-info-meta">
-                    {cacheRate >= 0 && (
-                      <span style={{ color: cacheColor }}>cache {cacheRate.toFixed(0)}%</span>
-                    )}
-                    <span>step {execSteps}</span>
-                    <span>time {formatElapsed(execDuration)}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="mobile-model-info-switch"
-                    onClick={openModelView}
-                  >
-                    {t('mobile.switchModel')}
-                  </button>
-                </div>
-              </div>
-              {/* 会话列表：主视图直接展示（不再子视图）——**按项目文件夹分组**渲染，
-                与桌面 rail 同一返回体 + 同一分组纯函数；点选即切换电脑端视图。
-                执行中/后端守卫锁定时禁用。 */}
-              <div className="mobile-sess-section">
-                <div className="mobile-settings-group">{t('sessionRail.projectsTitle')}</div>
-                {sessGroups.length > 0 ? (
-                  sessGroups.map(group => {
-                    const collapsed = !!sessCollapsed[group.key]
-                    const slice = visibleGroupSessions(group, sessLimit, !!sessExpanded[group.key])
-                    return (
-                      <div className="mobile-sess-group" key={group.key || '__ungrouped__'}>
-                        {/* 组头：文件夹名 + 会话数；点击收起/展开整组 */}
                         <button
                           type="button"
-                          className="mobile-sess-group-head"
-                          onClick={() =>
-                            setSessCollapsed(m => ({ ...m, [group.key]: !m[group.key] }))
-                          }
-                          aria-expanded={!collapsed}
+                          role="radio"
+                          aria-checked={currentMode === 'leader'}
+                          disabled={sessLocked}
+                          className={[
+                            'mobile-mode-info-opt',
+                            currentMode === 'leader' ? 'is-active' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          onClick={() => selectMode('leader')}
                         >
-                          <span
-                            className={`mobile-sess-group-name${
-                              group.path === null ? ' is-ungrouped' : ''
-                            }`}
-                          >
-                            {group.name || t('sessionRail.ungrouped')}
-                          </span>
-                          <span className="mobile-sess-group-count">{group.sessions.length}</span>
-                          {collapsed ? (
-                            <ChevronRight size={14} aria-hidden="true" />
-                          ) : (
-                            <ChevronDown size={14} aria-hidden="true" />
-                          )}
+                          <span className="mobile-mode-info-opt-name">Leader</span>
+                          <span className="mobile-mode-info-opt-desc">自主判断路径</span>
+                          {currentMode === 'leader' && <Check size={15} aria-hidden="true" />}
                         </button>
-                        {!collapsed &&
-                          (group.sessions.length > 0 ? (
-                            <>
-                              <div className="mobile-sess-list">
-                                {slice.sessions.map(item => (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    className={[
-                                      'mobile-sess-item',
-                                      item.is_active ? 'is-active' : '',
-                                    ]
-                                      .filter(Boolean)
-                                      .join(' ')}
-                                    disabled={sessLocked}
-                                    onClick={() => onSwitchSession?.(item.id, item.mode)}
-                                  >
-                                    <span className="mobile-sess-title">
-                                      {item.mode && (
-                                        <span
-                                          className={`mobile-sess-mode mode-${item.mode}`}
-                                          aria-hidden="true"
-                                        >
-                                          {item.mode.toUpperCase()}
-                                        </span>
-                                      )}
-                                      {item.title || item.id}
-                                    </span>
-                                    <span className="mobile-sess-meta">
-                                      {item.is_active ? '当前 · ' : ''}
-                                      {activity.running && !item.is_active ? '执行中锁定 · ' : ''}
-                                      {item.message_count} 条
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                              {/* 折叠行：与桌面同一上限语义（全局 collapsed_limit） */}
-                              {slice.hiddenCount > 0 && (
-                                <button
-                                  type="button"
-                                  className="mobile-sess-more"
-                                  onClick={() =>
-                                    setSessExpanded(m => ({ ...m, [group.key]: true }))
-                                  }
-                                >
-                                  {t('sessionRail.expandMore', String(slice.hiddenCount))}
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            // 空文件夹（书签存在但无会话）：弱提示，组仍显示
-                            <div className="mobile-sess-empty">{t('sessionRail.groupEmpty')}</div>
-                          ))}
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={currentMode === 'workflow'}
+                          disabled={sessLocked}
+                          className={[
+                            'mobile-mode-info-opt',
+                            currentMode === 'workflow' ? 'is-active' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          onClick={() => selectMode('workflow')}
+                        >
+                          <span className="mobile-mode-info-opt-name">Workflow</span>
+                          <span className="mobile-mode-info-opt-desc">
+                            解析模板生成可执行工作流
+                          </span>
+                          {currentMode === 'workflow' && <Check size={15} aria-hidden="true" />}
+                        </button>
+                        {activeCustomName ? (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={currentMode === 'custom'}
+                            disabled={sessLocked}
+                            className={[
+                              'mobile-mode-info-opt',
+                              currentMode === 'custom' ? 'is-active' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            onClick={() => selectMode('custom')}
+                          >
+                            <span className="mobile-mode-info-opt-name">{activeCustomName}</span>
+                            <span className="mobile-mode-info-opt-desc">我的专属 Agent</span>
+                            {currentMode === 'custom' && <Check size={15} aria-hidden="true" />}
+                          </button>
+                        ) : (
+                          <div className="mobile-mode-info-note">自定义 Agent 请在桌面端创建</div>
+                        )}
+                        {sessLocked && (
+                          <div className="mobile-mode-info-note">
+                            执行中不可切换模式，结束后可切换
+                          </div>
+                        )}
                       </div>
-                    )
-                  })
-                ) : (
-                  <div className="mobile-sess-empty">{t('sessionRail.emptySessions')}</div>
-                )}
-                <div className="mobile-settings-reset-hint">
-                  切换的是电脑端正在显示的对话，两端同步
-                </div>
-              </div>
+                    )}
+                    <div className="mobile-mode-info-desc-row">
+                      <span className="mobile-mode-info-badge">{t('mobile.currentMode')}</span>
+                      <span className="mobile-mode-info-desc">{modeDesc}</span>
+                    </div>
+                  </div>
+                  <div className="mobile-model-info">
+                    <div className="mobile-model-info-head">
+                      <span className="mobile-model-info-name">
+                        {model || modelConfig?.current || '—'}
+                      </span>
+                      {ctxCap > 0 && (
+                        <span className="mobile-model-info-cap">{formatTokens(ctxCap)}</span>
+                      )}
+                    </div>
+                    <div className="mobile-model-info-ctx">
+                      <span className="mobile-model-info-ctx-label">ctx</span>
+                      <span className="mobile-model-info-ctx-gauge" aria-hidden>
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <span
+                            key={i}
+                            className="mobile-model-info-ctx-cell"
+                            style={
+                              i < Math.round(ctxPct * 5) ? { background: ctxColor } : undefined
+                            }
+                          />
+                        ))}
+                      </span>
+                      <span className="mobile-model-info-ctx-usage">
+                        {ctxCap > 0
+                          ? `${formatTokens(ctxUsed)}/${formatTokens(ctxCap)}`
+                          : `${formatTokens(ctxUsed)}/--`}
+                      </span>
+                      <span className="mobile-model-info-pct" style={{ color: ctxColor }}>
+                        {ctxCap > 0 ? `${Math.round(ctxPct * 100)}%` : '--'}
+                      </span>
+                    </div>
+                    <div className="mobile-model-info-foot">
+                      <div className="mobile-model-info-meta">
+                        {cacheRate >= 0 && (
+                          <span style={{ color: cacheColor }}>cache {cacheRate.toFixed(0)}%</span>
+                        )}
+                        <span>step {execSteps}</span>
+                        <span>time {formatElapsed(execDuration)}</span>
+                        {currentModelInfo && currentModelInfo.reasoning_efforts.length > 0 && (
+                          <span>effort {modelConfig?.reasoningEffort || 'default'}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="mobile-model-info-switch"
+                        onClick={openModelView}
+                      >
+                        {t('mobile.switchModel')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 常规设置项：此前散落在 header 图标与网络弹窗，收进设置页给它们归属 */}
+                  <div className="mobile-settings-group">连接</div>
+                  <div className="mobile-settings-card">
+                    <button
+                      type="button"
+                      className="mobile-settings-card-row"
+                      onClick={() => setNetworkOpen(true)}
+                    >
+                      <Wifi size={16} className="mobile-settings-card-icon" aria-hidden="true" />
+                      <span className="mobile-settings-card-title">网络与连接</span>
+                      <span className="mobile-settings-card-value">
+                        {connMode === 'lan'
+                          ? t('mobile.connLan')
+                          : connMode === 'wan'
+                            ? t('mobile.connRelay')
+                            : ''}
+                      </span>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <div className="mobile-settings-group">外观</div>
+                  <div className="mobile-settings-card">
+                    <button
+                      type="button"
+                      className="mobile-settings-card-row"
+                      onClick={() => setTheme(toggleTheme())}
+                    >
+                      <span className="mobile-settings-card-title">主题</span>
+                      <span className="mobile-settings-card-value">
+                        {theme === 'dark' ? '深色' : '浅色'}
+                      </span>
+                    </button>
+                    <div className="mobile-settings-card-row">
+                      <span className="mobile-settings-card-title">字号</span>
+                      <span
+                        className="mobile-model-effort-options"
+                        role="radiogroup"
+                        aria-label="字号"
+                      >
+                        {FONT_SIZE_OPTIONS.map(opt => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={fontSize === opt.value}
+                            className={`mobile-model-effort-option${fontSize === opt.value ? ' is-active' : ''}`}
+                            onClick={() => pickFontSize(opt.value)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mobile-settings-group">关于</div>
+                  <div className="mobile-settings-card">
+                    <button
+                      type="button"
+                      className="mobile-settings-reset-btn"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            '确定重置客户端配对？将清除本地配对并断开连接，需重新扫码关联设备',
+                          )
+                        )
+                          return
+                        onDisconnect?.()
+                      }}
+                    >
+                      重置客户端配对
+                    </button>
+                  </div>
+                </>
+              )}
+              {page === 'sessions' && (
+                <>
+                  {/* 会话列表：主视图直接展示（不再子视图）——**按项目文件夹分组**渲染，
+                与桌面 rail 同一返回体 + 同一分组纯函数；点选即切换电脑端视图。
+                执行中/后端守卫锁定时禁用。 */}
+                  <div className="mobile-sess-section">
+                    <div className="mobile-settings-group">{t('sessionRail.projectsTitle')}</div>
+                    {/* 执行中锁定：整表提示一次（旧实现每行重复「执行中锁定」，扫读噪声大） */}
+                    {sessLocked && (
+                      <div className="mobile-sess-locked" role="status">
+                        执行中，暂不可切换会话
+                      </div>
+                    )}
+                    {sessGroups.length > 0 ? (
+                      sessGroups.map(group => {
+                        const collapsed = !!sessCollapsed[group.key]
+                        const slice = visibleGroupSessions(
+                          group,
+                          sessLimit,
+                          !!sessExpanded[group.key],
+                        )
+                        return (
+                          <div className="mobile-sess-group" key={group.key || '__ungrouped__'}>
+                            {/* 组头：chevron + 文件夹名（flex）+ 会话数；点击收起/展开整组。
+                                chevron 放左侧，与桌面会话工作台组头同序（先箭头后名称） */}
+                            <button
+                              type="button"
+                              className="mobile-sess-group-head"
+                              onClick={() =>
+                                setSessCollapsed(m => ({ ...m, [group.key]: !m[group.key] }))
+                              }
+                              aria-expanded={!collapsed}
+                            >
+                              <span className="mobile-sess-group-chevron" aria-hidden="true">
+                                {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                              </span>
+                              <span
+                                className={`mobile-sess-group-name${
+                                  group.path === null ? ' is-ungrouped' : ''
+                                }`}
+                              >
+                                {group.name || t('sessionRail.ungrouped')}
+                              </span>
+                              <span className="mobile-sess-group-count">
+                                {group.sessions.length}
+                              </span>
+                            </button>
+                            {!collapsed &&
+                              (group.sessions.length > 0 ? (
+                                <>
+                                  <div className="mobile-sess-list">
+                                    {slice.sessions.map(item => (
+                                      <button
+                                        key={item.id}
+                                        type="button"
+                                        className={[
+                                          'mobile-sess-item',
+                                          item.is_active ? 'is-active' : '',
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' ')}
+                                        disabled={sessLocked}
+                                        onClick={() => {
+                                          onSwitchSession?.(item.id, item.mode)
+                                          // 切会话的意图是「去看这段对话」：切完直接回聊天页
+                                          onPageChange('chat')
+                                        }}
+                                      >
+                                        {item.mode && (
+                                          <span
+                                            className={`mobile-sess-mode mode-${item.mode}`}
+                                            aria-hidden="true"
+                                          >
+                                            {modeToLetter(item.mode)}
+                                          </span>
+                                        )}
+                                        <span className="mobile-sess-title">
+                                          {item.title || t('sessionRail.untitled')}
+                                        </span>
+                                        {item.is_active && (
+                                          <span className="mobile-sess-current">
+                                            {t('sessionRail.current')}
+                                          </span>
+                                        )}
+                                        <span className="mobile-sess-time">
+                                          {relativeTime(item.updated_at)}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                  {/* 折叠行：与桌面同一上限语义（全局 collapsed_limit） */}
+                                  {slice.hiddenCount > 0 && (
+                                    <button
+                                      type="button"
+                                      className="mobile-sess-more"
+                                      onClick={() =>
+                                        setSessExpanded(m => ({ ...m, [group.key]: true }))
+                                      }
+                                    >
+                                      {t('sessionRail.expandMore', String(slice.hiddenCount))}
+                                    </button>
+                                  )}
+                                </>
+                              ) : (
+                                // 空文件夹（书签存在但无会话）：弱提示，组仍显示
+                                <div className="mobile-sess-empty">
+                                  {t('sessionRail.groupEmpty')}
+                                </div>
+                              ))}
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <div className="mobile-sess-empty">{t('sessionRail.emptySessions')}</div>
+                    )}
+                    <div className="mobile-settings-reset-hint">
+                      切换的是电脑端正在显示的对话，两端同步
+                    </div>
+                  </div>
+                </>
+              )}
             </>
           ) : (
             <>
               <div className="mobile-settings-sub-note">
                 模型与桌面端同源配置；选择后点「确定」生效
               </div>
+              {modelError && (
+                <div className="mobile-model-error" role="alert">
+                  {modelError}
+                </div>
+              )}
               {modelLoading && <div className="mobile-settings-sub-note">加载中…</div>}
               {!modelLoading && (!modelConfig?.models || modelConfig.models.length === 0) && (
                 <div className="mobile-settings-sub-note">暂无模型，请先在桌面端配置</div>
               )}
-              {!modelLoading &&
-                modelConfig &&
-                modelConfig.models.length > 0 &&
-                // 按 provider 分组（保持首次出现顺序）；手风琴——同一时刻只展开一组
-                [...new Map(modelConfig.models.map(m => [m.provider, m.provider])).keys()].map(
-                  provider => {
-                    const models = modelConfig.models.filter(m => m.provider === provider)
-                    const open = expandedProvider === provider
-                    return (
-                      <div key={provider} className="mobile-model-group">
+              {!modelLoading && modelConfig && modelConfig.models.length > 0 && (
+                <>
+                  <input
+                    className="mobile-model-search"
+                    type="search"
+                    value={modelSearch}
+                    onChange={e => setModelSearch(e.target.value)}
+                    placeholder="搜索模型 / 提供商"
+                    aria-label="搜索模型"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  {modelSearchTerm ? (
+                    modelSearchResults.length > 0 ? (
+                      <div className="mobile-model-group-body" role="group" aria-label="搜索结果">
+                        {modelSearchResults.map(m => renderModelRow(m))}
+                      </div>
+                    ) : (
+                      <div className="mobile-model-search-empty">没有匹配的模型</div>
+                    )
+                  ) : (
+                    // 按 provider 分组（保持首次出现顺序）；手风琴——同一时刻只展开一组
+                    [...new Map(modelConfig.models.map(m => [m.provider, m.provider])).keys()].map(
+                      provider => {
+                        const models = modelConfig.models.filter(m => m.provider === provider)
+                        const open = expandedProvider === provider
+                        return (
+                          <div key={provider} className="mobile-model-group">
+                            <button
+                              type="button"
+                              className={['mobile-model-group-head', open ? 'is-open' : '']
+                                .filter(Boolean)
+                                .join(' ')}
+                              onClick={() => setExpandedProvider(open ? null : provider)}
+                              aria-expanded={open}
+                            >
+                              <span className="mobile-model-group-name">
+                                {provider || '未分类'}
+                              </span>
+                              <span className="mobile-model-group-count">{models.length}</span>
+                              <ChevronDown
+                                size={15}
+                                className={['mobile-model-group-arrow', open ? 'is-open' : '']
+                                  .filter(Boolean)
+                                  .join(' ')}
+                                aria-hidden="true"
+                              />
+                            </button>
+                            {open && (
+                              <div
+                                className="mobile-model-group-body"
+                                role="group"
+                                aria-label={provider}
+                              >
+                                {models.map(m => renderModelRow(m))}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      },
+                    )
+                  )}
+                  {pendingModelInfo && pendingModelInfo.reasoning_efforts.length > 0 && (
+                    <div className="mobile-model-effort">
+                      <div className="mobile-model-effort-head">
+                        <span className="mobile-model-effort-title">推理强度</span>
+                        <span className="mobile-model-effort-sub">
+                          {pendingModelInfo.alias?.[0] || pendingModelInfo.id}
+                        </span>
+                      </div>
+                      <div
+                        className="mobile-model-effort-options"
+                        role="radiogroup"
+                        aria-label="推理强度"
+                      >
                         <button
                           type="button"
-                          className={['mobile-model-group-head', open ? 'is-open' : '']
-                            .filter(Boolean)
-                            .join(' ')}
-                          onClick={() => setExpandedProvider(open ? null : provider)}
-                          aria-expanded={open}
+                          role="radio"
+                          aria-checked={pendingEffort == null}
+                          className={`mobile-model-effort-option${pendingEffort == null ? ' is-active' : ''}`}
+                          onClick={() => {
+                            setPendingEffort(null)
+                            setEffortTouched(true)
+                            modelDirtyRef.current = true
+                          }}
                         >
-                          <span className="mobile-model-group-name">{provider || '未分类'}</span>
-                          <span className="mobile-model-group-count">{models.length}</span>
-                          <ChevronDown
-                            size={15}
-                            className={['mobile-model-group-arrow', open ? 'is-open' : '']
-                              .filter(Boolean)
-                              .join(' ')}
-                            aria-hidden="true"
-                          />
+                          默认
                         </button>
-                        {open && (
-                          <div
-                            className="mobile-model-group-body"
-                            role="group"
-                            aria-label={provider}
+                        {pendingEfforts.map(e => (
+                          <button
+                            key={e}
+                            type="button"
+                            role="radio"
+                            aria-checked={pendingEffort === e}
+                            className={`mobile-model-effort-option${pendingEffort === e ? ' is-active' : ''}`}
+                            onClick={() => {
+                              setPendingEffort(e)
+                              setEffortTouched(true)
+                              modelDirtyRef.current = true
+                            }}
                           >
-                            {models.map(m => (
-                              <button
-                                key={m.id}
-                                type="button"
-                                className={`mobile-settings-sub-item${(pendingModel?.id ?? modelConfig.current) === m.id ? ' is-active' : ''}`}
-                                onClick={() => setPendingModel({ id: m.id, provider: m.provider })}
-                              >
-                                <span className="mobile-settings-sub-name">
-                                  {m.alias?.[0] || m.id}
-                                </span>
-                                {(pendingModel?.id ?? modelConfig.current) === m.id && (
-                                  <Check size={15} aria-hidden="true" />
-                                )}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                            {e}
+                          </button>
+                        ))}
                       </div>
-                    )
-                  },
-                )}
+                      <div className="mobile-model-effort-note">
+                        按服务商保存，影响之后发送的消息
+                      </div>
+                    </div>
+                  )}
+                  {pendingModelInfo && pendingModelInfo.reasoning_efforts.length === 0 && (
+                    <div className="mobile-settings-sub-note">
+                      该模型未声明推理强度，使用服务商默认。
+                    </div>
+                  )}
+                </>
+              )}
             </>
           )}
         </div>
-        {/* 子视图底部操作栏：返回（回主视图，放弃未确认选择）+ 确定（提交暂存选择） */}
-        {settingsView !== 'main' && (
+        {/* 子视图底部操作栏：只保留「确定」（提交暂存选择）。
+            返回已由 header 左上箭头 + 系统返回键承担，底部不再重复一个返回入口。 */}
+        {subView && (
           <div className="mobile-settings-footer">
             <button
               type="button"
-              className="mobile-settings-footer-btn is-back"
-              onClick={backToMain}
-            >
-              <ChevronLeft size={16} aria-hidden="true" /> 返回
-            </button>
-            <button
-              type="button"
               className="mobile-settings-footer-btn is-confirm"
-              disabled={settingsView === 'model' && !pendingModel}
+              disabled={(settingsView === 'model' && !pendingModel) || modelSaving}
               onClick={confirmView}
             >
-              确定
+              {modelSaving ? '保存中…' : '确定'}
             </button>
           </div>
         )}
       </div>
-    ) : null
+    )
+  }
 
   /** 新会话弹窗：屏幕中心 modal——选 mode（先选后确定）→「开始」= 切 mode（set_mode 权威源）
    *  + 遥控 /new-chat 广播（桌面 handleNewChat 跟随回 welcome）。与桌面 Ctrl+N 统一语义：
@@ -1172,7 +1472,7 @@ export default function NavBar({
           </div>
           {renderActions()}
         </header>
-        {renderSettings()}
+        {page !== 'chat' && createPortal(renderPage(), document.body)}
       </>
     )
   }
@@ -1201,7 +1501,7 @@ export default function NavBar({
         </div>
         {renderActions()}
       </header>
-      {renderSettings()}
+      {page !== 'chat' && createPortal(renderPage(), document.body)}
       {newChatOpen && renderNewChatModal()}
       {networkOpen && renderNetworkModal()}
     </>

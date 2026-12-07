@@ -90,10 +90,10 @@ function makeHandlers(pendingRefine?: unknown) {
   return { handlers, setPendingRefine }
 }
 
-/** 经 listen mock 拿到 nuphus-event handler，按后端帧格式（{ seq, event }）驱动 */
+/** 经 listen mock 拿到 clawsnext-event handler，按后端帧格式（{ seq, event }）驱动 */
 function driveEvent(event: NuphusEvent, seq = 1): void {
-  const call = listenMock.mock.calls.find(c => c[0] === 'nuphus-event')
-  if (!call) throw new Error('nuphus-event listener 未注册')
+  const call = listenMock.mock.calls.find(c => c[0] === 'clawsnext-event')
+  if (!call) throw new Error('clawsnext-event listener 未注册')
   act(() => {
     ;(call[1] as (payload: unknown) => void)({ seq, event })
   })

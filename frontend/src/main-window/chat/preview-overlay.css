@@ -182,8 +182,411 @@
   font-size: var(--fz-lg);
 }
 
-/* ── 占位 / 错误 ── */
-.pv-placeholder,
+/* ── DOCX 预览（mammoth 转 HTML）：白纸文档 ──
+   文档内容固有形态是「白纸黑字 + 真表格线」，跟随应用主题会读起来像聊天文本、
+   回归表直接糊掉。固定纸面（暗色主题下也如此——预览浮层本身是深色舞台，
+   白纸即「这是一份文档」的空间信号），靠 1px 边 + 阴影在任何主题下都浮得起。 */
+.pv-docx-wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding-bottom: var(--space-6);
+}
+.pv-docx-warn {
+  margin: 0 0 var(--space-2);
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-2);
+  background: var(--surface-2);
+  color: var(--fg-3);
+  font-size: var(--fz-sm);
+  width: fit-content;
+}
+.pv-docx {
+  background: #ffffff;
+  color: #1a1a1a;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-1);
+  padding: 40px 48px;
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+/* 纸面内的链接/强调色用文档语义色，不继承应用 accent（纸上要读作普通超链接） */
+.pv-docx a {
+  color: #0563c1;
+}
+.pv-docx h1,
+.pv-docx h2,
+.pv-docx h3,
+.pv-docx h4,
+.pv-docx h5,
+.pv-docx h6 {
+  margin: 1.4em 0 0.5em;
+  line-height: 1.4;
+  color: #111;
+}
+.pv-docx h1:first-child,
+.pv-docx h2:first-child,
+.pv-docx h3:first-child {
+  margin-top: 0;
+}
+.pv-docx h1 {
+  font-size: 1.6em;
+}
+.pv-docx h2 {
+  font-size: 1.35em;
+}
+.pv-docx h3 {
+  font-size: 1.15em;
+}
+.pv-docx h4,
+.pv-docx h5,
+.pv-docx h6 {
+  font-size: 1em;
+}
+.pv-docx p {
+  margin: 0 0 0.85em;
+}
+.pv-docx ul,
+.pv-docx ol {
+  margin: 0 0 0.85em;
+  padding-left: 1.6em;
+}
+.pv-docx li {
+  margin: 0.2em 0;
+}
+/* 表格：回归表是核心消费场景——满边框、紧凑行高、表头浅灰底。
+   ⚠️ table-layout: fixed 是 2026-11-29 修「列宽塌成一字宽」的关键：
+   mammoth 转换时**丢弃 Word 的 tblGrid 列宽**，HTML 里只剩裸 <table>；
+   浏览器 auto 布局在总宽超出容器时会把 CJK 列一路缩到 min-content（一个字符），
+   于是每个单元格一字一行（实测：相关系数矩阵 13 列全崩，回归表 11 列全崩）。
+   fixed 按列数等分容器宽，与 Stata 导出表的等宽网格一致，且绝不收缩到一字宽。 */
+.pv-docx table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.6em 0 1em;
+  font-size: 0.95em;
+}
+.pv-docx th,
+.pv-docx td {
+  border: 1px solid #c8c8c8;
+  /* 横向内距压到 6px：fixed 布局下内距直接吃列宽——13 列表在 860px 容器里
+     每列仅 66px，9px×2 会让 "0.528" 这类内容贴边甚至折行 */
+  padding: 5px 6px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.pv-docx th {
+  background: #f2f2f2;
+  font-weight: 600;
+}
+.pv-docx img {
+  max-width: 100%;
+  height: auto;
+}
+.pv-docx blockquote {
+  margin: 0 0 0.85em;
+  padding: 0.2em 0 0.2em 1em;
+  border-left: 3px solid #d0d0d0;
+  color: #444;
+}
+.pv-docx pre {
+  background: #f6f6f6;
+  border: 1px solid #e2e2e2;
+  border-radius: 4px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  font-size: 0.9em;
+}
+.pv-docx hr {
+  border: none;
+  border-top: 1px solid #d8d8d8;
+  margin: 1.2em 0;
+}
+
+/* ── Stata .dta 预览：数据表格 ──
+   回归面板动辄 9000+ 行 × 20+ 变量，设计要点：
+   - 表头吸顶（sticky）+ 斑马纹，横向滚动时变量名不丢；
+   - 数字列等宽右对齐感由 tabular-nums 给（不用真右对齐——混合 str 列对齐更乱）；
+   - 缺测值（"."）弱化，一眼区分「没有」和「是 0」。 */
+.pv-dta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  min-height: 0;
+}
+.pv-dta-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.pv-dta-count {
+  font-size: var(--fz-sm);
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.pv-dta-label {
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-dta-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-2);
+}
+.pv-dta-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pv-dta-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-2);
+  border-right: 1px solid var(--line-1);
+  padding: 6px 10px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--fg-1);
+}
+.pv-dta-table thead th:last-child {
+  border-right: none;
+}
+.pv-dta-varname {
+  display: block;
+}
+.pv-dta-vartype {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--fg-3);
+  letter-spacing: 0.02em;
+}
+.pv-dta-table tbody td {
+  border-bottom: 1px solid var(--line-1);
+  border-right: 1px solid var(--line-1);
+  padding: 4px 10px;
+  color: var(--fg-2);
+}
+.pv-dta-table tbody td:last-child {
+  border-right: none;
+}
+.pv-dta-table tbody tr:nth-child(even) td {
+  background: var(--surface-inset);
+}
+.pv-dta-rownum {
+  color: var(--fg-3) !important;
+  text-align: right;
+  min-width: 3.5em;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface-2);
+}
+.pv-dta-table thead .pv-dta-rownum {
+  z-index: 3;
+}
+.pv-dta-missing {
+  color: var(--fg-3);
+  opacity: 0.6;
+}
+.pv-dta-more {
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+}
+
+/* ── 文件信息卡（通用类型与 Office 错误态复用同一套动作/标题样式） ──
+   回答三个问题：「这是什么文件」（徽标 + 文件名）/「在哪里、多大」（元信息）/
+   「我现在能做什么」（定位 / 外部打开 / 复制路径）。 */
+.pv-external {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: var(--space-3);
+  text-align: center;
+  color: var(--fg-3);
+  padding: var(--space-6) var(--space-4);
+}
+.pv-external-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fz-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-1);
+}
+.pv-external-status svg {
+  color: var(--success);
+  flex: none;
+}
+.pv-external-name {
+  font-size: var(--fz-md);
+  font-weight: var(--fw-medium);
+  color: var(--fg-2);
+  max-width: 80%;
+  word-break: break-all;
+}
+.pv-external-lead,
+.pv-external-hint {
+  font-size: var(--fz-md);
+  line-height: 1.6;
+  margin: 0;
+  max-width: 46ch;
+}
+.pv-external-hint {
+  color: var(--fg-3);
+  font-size: var(--fz-sm);
+}
+.pv-external-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+/* 主行动（再次打开）实底，与工具栏的幽灵钮分层——用户目光先落在
+   「再试一次」上，而不是「关闭」旁边的工具栏小字。 */
+.pv-btn--primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.pv-btn--primary:hover {
+  background: var(--accent-hover);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+/* ── 通用文件信息卡：所有类型都能在 Agent 内打开，不自动唤出外部程序 ── */
+.pv-file-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  gap: var(--space-3);
+  text-align: center;
+  color: var(--fg-3);
+  padding: var(--space-6) var(--space-4);
+}
+.pv-file-info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  width: min(680px, 100%);
+  margin-top: var(--space-1);
+  text-align: left;
+}
+.pv-file-info-grid > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-2);
+  background: var(--surface-1);
+}
+.pv-file-info-grid span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--fg-3);
+  font-size: var(--fz-sm);
+}
+.pv-file-info-grid strong {
+  display: block;
+  overflow: hidden;
+  color: var(--fg-1);
+  font-size: var(--fz-md);
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-file-info-grid .pv-file-info-path {
+  grid-column: 1 / -1;
+}
+.pv-file-info-path code {
+  display: block;
+  overflow: hidden;
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: var(--fz-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-file-info-error {
+  max-width: 68ch;
+  color: var(--error);
+  font-size: var(--fz-sm);
+  line-height: 1.5;
+  word-break: break-word;
+}
+.pv-office {
+  padding-bottom: var(--space-6);
+}
+
+/* 文件类型徽标：12% 底 + 40% 边 + 实色字。深色浮层上重色块抢内容，
+   走「淡底亮字」的轻量路线；尺寸固定一档，长扩展名（docx/xlsx）刚好。 */
+.pv-file-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-3);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--fg-2);
+  font-size: var(--fz-md);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--ls-tight);
+  flex: none;
+}
+.pv-file-badge--word {
+  color: #6ba4e8;
+  border-color: color-mix(in srgb, #6ba4e8 40%, transparent);
+  background: color-mix(in srgb, #6ba4e8 12%, transparent);
+}
+.pv-file-badge--excel {
+  color: #5cc88a;
+  border-color: color-mix(in srgb, #5cc88a 40%, transparent);
+  background: color-mix(in srgb, #5cc88a 12%, transparent);
+}
+.pv-file-badge--ppt {
+  color: #e8945c;
+  border-color: color-mix(in srgb, #e8945c 40%, transparent);
+  background: color-mix(in srgb, #e8945c 12%, transparent);
+}
+.pv-file-badge--pdf {
+  color: #e87070;
+  border-color: color-mix(in srgb, #e87070 40%, transparent);
+  background: color-mix(in srgb, #e87070 12%, transparent);
+}
+.pv-file-badge--archive {
+  color: #d8b04a;
+  border-color: color-mix(in srgb, #d8b04a 40%, transparent);
+  background: color-mix(in srgb, #d8b04a 12%, transparent);
+}
+
+/* ── 错误态（读取失败 / 打开失败）── */
 .pv-error {
   display: flex;
   flex-direction: column;
@@ -194,22 +597,6 @@
   text-align: center;
   color: var(--fg-3);
 }
-.pv-placeholder-title {
-  font-size: var(--fz-lg);
-  color: var(--fg-2);
-  font-weight: var(--fw-semibold);
-}
-.pv-placeholder-path {
-  font-family: var(--font-mono);
-  font-size: var(--fz-sm);
-  color: var(--fg-2);
-  word-break: break-all;
-  max-width: 80%;
-}
-.pv-placeholder-hint {
-  font-size: var(--fz-md);
-}
-
 .pv-error-title {
   font-size: var(--fz-lg);
   color: var(--error);

@@ -14,9 +14,9 @@ chromiumoxide = { path = "third_party/chromiumoxide" }
 
 [workspace.package]
 license = "Apache-2.0"
-repository = "https://github.com/mrpulor-gh/nuphus"
-homepage = "https://github.com/mrpulor-gh/nuphus"
-documentation = "https://github.com/mrpulor-gh/nuphus"
+repository = "https://github.com/linboxun-hub/clawsnext"
+homepage = "https://github.com/linboxun-hub/clawsnext"
+documentation = "https://github.com/linboxun-hub/clawsnext"
 
 # 跨 crate 依赖统一：新 crate 一律引用 `workspace = true`，
 # 升级版本只改此处一处（审计 P2-7）。

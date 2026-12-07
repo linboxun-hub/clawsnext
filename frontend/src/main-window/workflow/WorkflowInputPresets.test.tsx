@@ -196,7 +196,7 @@ describe('workflow input presets shared by the list and canvas run dialogs', () 
   })
 
   it('handles corrupt stored data without breaking the run dialog', () => {
-    localStorage.setItem('nuphus:workflow-input-presets:v1:wf-中文', '{invalid')
+    localStorage.setItem('clawsnext:workflow-input-presets:v1:wf-中文', '{invalid')
     render(modal([{ name: 'topic', default: 'manual' }]))
     expect(screen.getByRole('alert')).toHaveTextContent('无法读取已保存的参数方案')
     expect(screen.getByRole('button', { name: '启动' })).toBeEnabled()

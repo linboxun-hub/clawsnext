@@ -181,7 +181,7 @@ export const OPACITY_INTENT_KEY_ORDER: readonly OpacityChannel[] = [
  * 用户设定的透明度丢失，而滑块读数仍显示旧值（读数来自 overrides），
  * 画面与滑块彻底脱钩。这正是「输入框背景不跟透明度变化」的确定性成因。
  */
-const LS_OPACITY_INTENT = 'nuphus_opacity_intent'
+const LS_OPACITY_INTENT = 'clawsnext_opacity_intent'
 
 const EMPTY_INTENT: Record<OpacityChannel, boolean> = {
   bubbles: false,

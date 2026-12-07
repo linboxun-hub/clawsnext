@@ -12,6 +12,12 @@ export default defineConfig({
     port: 5174,
     strictPort: false,
     host: '0.0.0.0',
+    // 开发期一律 no-store：vite dev 的模块 URL 不带 hash，浏览器可能命中
+    // 磁盘缓存，导致「代码改了但页面还是旧的」——图标改了好几轮看不出来，
+    // 根因就是这个。强制每次都回源。
+    headers: {
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+    },
     proxy: {
       '/api': 'http://127.0.0.1:9090',
       // 移动端开发期代理 → mobile_server（P1，默认端口 18772）

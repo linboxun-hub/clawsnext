@@ -91,12 +91,12 @@ describe('GeneralPage 通用设置', () => {
     fireEvent.change(langSelect(), { target: { value: 'en' } })
 
     expect(langSelect()).toHaveValue('en')
-    expect(localStorage.getItem('nuphus_language')).toBe('en')
+    expect(localStorage.getItem('clawsnext_language')).toBe('en')
     expect(setLanguageMock).toHaveBeenCalledWith('en-US')
   })
 
   it('后端读取失败：回落 localStorage 里已存的语言', async () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     backendLang = Promise.reject(new Error('backend down'))
     renderPage()
 

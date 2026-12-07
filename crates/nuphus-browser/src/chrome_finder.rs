@@ -175,10 +175,17 @@ fn expand_env_vars(path: &str) -> String {
     path.to_string()
 }
 
+/// 编译期沙箱后缀（与 core `utils::sandbox_suffix` 同义；本 crate 不依赖 core）。
+fn sandbox_suffix() -> Option<&'static str> {
+    option_env!("NUPHUS_SANDBOX_SUFFIX").filter(|s| !s.trim().is_empty())
+}
+
 /// Get the Nuphus browser Profile directory
 ///
-/// dev 沙箱：`NUPHUS_APP_DATA_DIR` 非空时取 `<...>/browser_profile_v2`；
-/// 未设置时保持原 `dirs::data_dir()/Nuphus/browser_profile_v2`（缺省行为不变）。
+/// 沙箱（运行时 `NUPHUS_APP_DATA_DIR` 或编译期 `NUPHUS_SANDBOX_SUFFIX`）
+/// 取 `<沙箱根>/browser_profile_v2`；否则保持原 `dirs::data_dir()/Nuphus/browser_profile_v2`。
+/// 缺了 suffix 分支，双击启动的沙箱包会与正式版**共用同一个 Chrome user-data-dir**，
+/// 两个 Chrome 进程抢同一 profile 会互相锁死甚至损坏登录态。
 /// 本 crate 不依赖 nuphus core（core 反向依赖本 crate），故在此本地复刻解析逻辑。
 pub fn get_profile_dir() -> PathBuf {
     let base = std::env::var("NUPHUS_APP_DATA_DIR")
@@ -186,9 +193,12 @@ pub fn get_profile_dir() -> PathBuf {
         .filter(|d| !d.trim().is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            dirs::data_dir()
-                .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
-                .join("Nuphus")
+            let data =
+                dirs::data_dir().unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+            match sandbox_suffix() {
+                Some(s) => data.join(format!("Nuphus{s}")),
+                None => data.join("Nuphus"),
+            }
         });
     base.join("browser_profile_v2")
 }

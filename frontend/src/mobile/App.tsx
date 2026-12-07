@@ -26,6 +26,7 @@ import {
   getApiBase,
   AuthError,
   type HistoryMessage,
+  type LiveTurnSnapshot,
   type ShelfSessions,
 } from './api'
 import { MobileWsClient, type WsStatus } from './ws'
@@ -35,6 +36,7 @@ import {
   makeOptimisticMessage,
   rid,
   type ChatMessage,
+  type TraceItem,
 } from './store'
 import ChatScreen from './components/ChatScreen'
 import { StopChoiceDialog } from '../ui/StopChoiceDialog'
@@ -70,7 +72,7 @@ function notifyExecutionDone(result?: string): void {
   const body = (result || '任务已完成').slice(0, 120)
   try {
     // tag 去重：同一任务只留最新通知
-    new Notification('Nuphus 执行完成', { body, tag: 'nuphus-exec-done' })
+    new Notification('ClawsNext 执行完成', { body, tag: 'clawsnext-exec-done' })
   } catch {
     /* 部分 WebView 不支持构造通知，静默降级 */
   }
@@ -422,11 +424,32 @@ export default function App() {
   }
 
   /** 与桌面端一致保留面向用户的过程说明；旧 assistant 轮次兼容折叠。
-   *  手机历史仍不加载工具/思考详情，避免重连时重复挂载大型执行面板。 */
+   *  执行过程（traceItems）随历史保留：后端 Session 完整存储并在 /history 下发，
+   *  MessageBubble 以「摘要行 + TraceModal」呈现，不会一次性铺开成大型面板。
+   *  旧实现此处做过 `traceItems: []` 清空（早于后端下发能力），导致重开/重连后
+   *  只剩最终回复、执行过程全部丢失。 */
   function foldHistoryAssistants(msgs: HistoryMessage[]): HistoryMessage[] {
-    const out = foldAssistantHistory(msgs)
-    // 只拉取最终回复：历史 assistant 不带执行过程（traceItems 清空）
-    return out.map(m => (m.role === 'assistant' ? { ...m, traceItems: [] } : m))
+    return foldAssistantHistory(msgs)
+  }
+
+  /** /agent-status 的 liveTurn.trace → 前端 TraceItem（执行中重连恢复）。
+   *  后端条目是通用 HistoryTraceItem：tool 带 callId/name/status/params，
+   *  thinking/text 只带 text；这里按 kind 收窄成 store 的联合类型。 */
+  function liveTraceToItems(trace: LiveTurnSnapshot['trace']): TraceItem[] {
+    return trace.flatMap((it): TraceItem[] => {
+      if (it.kind === 'tool') {
+        return [
+          {
+            kind: 'tool',
+            callId: it.callId ?? '',
+            name: it.name ?? '',
+            status: it.status === 'ok' ? 'ok' : it.status === 'fail' ? 'fail' : 'running',
+            params: it.params,
+          },
+        ]
+      }
+      return [{ kind: it.kind === 'thinking' ? 'thinking' : 'text', text: it.text ?? '' }]
+    })
   }
 
   // ── 历史拉取（首载与每次 WS 就绪后，补齐断线间隙）──
@@ -676,7 +699,7 @@ export default function App() {
     // 历史首拉：WS 建立前直接拉一次（v0.1.5 对齐）——onReady 每次重连也会重拉；
     // 首拉在此保证界面立即有内容，不依赖 WS 握手成功。
     void loadHistory(token)
-    // 拉取身份显示名（桌面端 soul 配置经后端下发）；失败静默（默认 Nuphus）
+    // 拉取身份显示名（桌面端 soul 配置经后端下发）；失败静默（默认 ClawsNext）
     void fetchIdentity(token)
       .then(id => dispatch({ type: 'identity', identity: id }))
       .catch(() => {})
@@ -745,6 +768,19 @@ export default function App() {
           void fetchAgentStatus(token)
             .then(s => {
               dispatch({ type: 'sync_running', running: s.running })
+              // 执行中重连：history 只能给「执行前历史 + 当前轮 user」，
+              // 本轮已产生的思考/文本/工具调用从 liveTurn 快照补回，
+              // 补成 streaming 气泡后，后续 delta 会直接续写同一条。
+              if (s.running && s.liveTurn) {
+                dispatch({
+                  type: 'live_turn_restore',
+                  snapshot: {
+                    text: s.liveTurn.text,
+                    thinking: s.liveTurn.thinking,
+                    trace: liveTraceToItems(s.liveTurn.trace),
+                  },
+                })
+              }
               dispatch({ type: 'refine_state', refining: s.refine_active === true })
               void loadHistory(token)
             })

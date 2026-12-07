@@ -137,7 +137,7 @@ describe('SettingsCenter 设置中心外壳', () => {
     expect(navItem('会话')).toHaveAttribute('aria-current', 'page')
   })
 
-  it('五组组内顺序逐字钉住（含帮助在语言之后、GitHub 居系统组末位）', async () => {
+  it('五组组内顺序逐字钉住（含帮助在语言之后、品牌与链接居系统组末位）', async () => {
     const props = renderCenter()
 
     expect(navGroupLabels('快捷入口')).toEqual(['模型', '画布'])
@@ -152,14 +152,14 @@ describe('SettingsCenter 设置中心外壳', () => {
       '权限与安全',
       '数据目录',
     ])
-    // 系统组：通用（原语言页改造）→ 帮助 → 版本与更新 → 官网与 GitHub
-    expect(navGroupLabels('系统')).toEqual(['通用', '帮助', '版本与更新', '官网与 GitHub'])
+    // 系统组：通用（原语言页改造）→ 帮助 → 版本与更新 → 品牌与链接
+    expect(navGroupLabels('系统')).toEqual(['通用', '帮助', '版本与更新', '品牌与链接'])
 
-    // 旧名「插件」不再出现在导航里；点击 官网与 GitHub 仍落在原 'plugins' 分区（渲染新页面）
+    // 旧名「插件」不再出现在导航里；点击 品牌与链接 仍落在原 'plugins' 分区（渲染新页面）
     expect(within(nav()).queryByRole('button', { name: '插件' })).toBeNull()
-    fireEvent.click(navItem('官网与 GitHub'))
+    fireEvent.click(navItem('品牌与链接'))
     expect(await screen.findByTestId('page-github')).toBeInTheDocument()
-    expect(navItem('官网与 GitHub')).toHaveAttribute('aria-current', 'page')
+    expect(navItem('品牌与链接')).toHaveAttribute('aria-current', 'page')
     expect(props.onClose).not.toHaveBeenCalled()
   })
 

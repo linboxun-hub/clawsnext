@@ -31,6 +31,47 @@ use std::time::{Duration, Instant};
 // 工具调用生命周期守卫（ToolEndGuard）：实现见 runtime/tool_lifecycle.rs，
 // 与 workflow_agent 共用。早退路径的 Start/End 配对由它的 Drop 兜底。
 
+/// 单轮软收敛提示阈值：任务轮运行超过该时长，注入一次「规划收敛」提示
+/// （不拦截，给模型自己收尾的机会；exec 流同步一行可见提示）。
+const TURN_SOFT_BUDGET_SECS: u64 = 300;
+/// 单轮无正文压力阈值：连续这么多迭代只调工具、不产出可见正文 → 注入
+/// 「停止探索、立即输出」提示。只换参数不重复的漫游式调用（死循环保护
+/// 只认连续同参）在问答类任务上的典型形态就是正文迟迟不出现。
+const NO_TEXT_PRESSURE_ITERS: u32 = 15;
+/// 单轮硬上限：任务轮运行超过该时长走优雅收尾——注入整理指令 +
+/// `leader_should_stop`，下一迭代产出总结后走正常完成三连，不报错、
+/// 不丢已流出的内容。20 分钟远超正常问答/编码单轮（LLM 单次调用本身
+/// 就有 300s 超时），又能在「单轮 101 步 / 20 分钟还在转」这类失控
+/// 现场及时刹车。 refined 轮（RunKind::Refine）不参与——它有独立超时。
+const TURN_HARD_BUDGET_SECS: u64 = 1200;
+
+/// 本迭代到点的预算触发器（纯判定，IO 在调用方）。三个相互独立——同一迭代
+/// 可以同时到点多个（如硬时钟到点时软提示尚未发过），调用方按位各自处理。
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct BudgetTriggers {
+    /// 软时钟到点且未提示过：注入一次收敛提示
+    soft: bool,
+    /// 无正文压力到点且未提示过：注入一次停止探索提示
+    no_text: bool,
+    /// 硬时钟到点：注入整理指令 + `leader_should_stop`（不到终点不罢休，
+    /// 不用一次性闸门——万一模型无视整理指令，下一迭代继续要求收尾）
+    hard: bool,
+}
+
+fn budget_triggers(
+    elapsed: Duration,
+    soft_warned: bool,
+    no_text_iters: u32,
+    no_text_warned: bool,
+) -> BudgetTriggers {
+    let secs = elapsed.as_secs();
+    BudgetTriggers {
+        hard: secs >= TURN_HARD_BUDGET_SECS,
+        soft: !soft_warned && secs >= TURN_SOFT_BUDGET_SECS,
+        no_text: !no_text_warned && no_text_iters >= NO_TEXT_PRESSURE_ITERS,
+    }
+}
+
 /// 轮中快照落盘判定（纯函数）：迭代数达 10 的倍数，或距上次落盘 ≥ 30 秒。
 ///
 /// 与 IO 分离便于单测——测试不需要真跑满 30 秒。
@@ -278,8 +319,8 @@ impl super::Runtime {
                 .unwrap_or("用户");
             let assistant_name = self.agent.leader_ctx.relation.as_ref()
                 .and_then(|r| if r.assistant_name.is_empty() { None } else { Some(r.assistant_name.as_str()) })
-                .unwrap_or("Nuphus");
-            let resolved_l0 = if user_label != "用户" || assistant_name != "Nuphus" {
+                .unwrap_or("ClawsNext");
+            let resolved_l0 = if user_label != "用户" || assistant_name != "ClawsNext" {
                 prompt::resolve_placeholders(&l0_raw, user_label, assistant_name)
             } else {
                 l0_raw
@@ -356,6 +397,18 @@ l1_buf.push(prompt::env_info_section(&self.agent.config.model, Some(self.agent.c
         // 5. ReAct main loop
         let mut protection = ProtectionGuard::new();
         let mut leader_should_stop = false;
+        // ── 单轮执行预算状态（2026-11-28，防「漫游式」失控）────────────────
+        // 防死循环保护只识别「连续 5 次同参重复」；模型换着参数调工具时任何
+        // 保护都不触发，而主循环此前只有 max_iterations=1000 一根保险丝、
+        // 没有时钟预算——实测单轮 101 步 / 20 分钟不收敛，前端只能一直转
+        // Thinking…。三级递进（阈值见文件头常量）：
+        //   1) 软时钟：一次收敛提示，不拦截
+        //   2) 无正文压力：连续 N 次只调工具不出正文 → 一次停止探索提示
+        //   3) 硬时钟：leader_should_stop + 整理指令 → 下一迭代正常收尾
+        // 均只对任务轮生效（RunKind::Refine 是内部提炼，有独立超时）。
+        let mut budget_soft_warned = false;
+        let mut no_text_warned = false;
+        let mut no_text_iters: u32 = 0;
         let mut has_used_write_file = false;
         let user_wants_file = crate::agent::common::wants_file_output(input);
 
@@ -632,6 +685,67 @@ l1_buf.push(prompt::env_info_section(&self.agent.config.model, Some(self.agent.c
                             cw
                         ));
                     }
+                }
+            }
+
+            // ── 单轮执行预算：软提示 / 无正文压力 / 硬停止（见上方声明处注释）──
+            // 只对任务轮生效：提炼轮（RunKind::Refine）复用本循环做摘要产出，
+            // 参与预算会被「整理收尾」指令打断，且它有 180s 独立超时兜底。
+            if kind == RunKind::Task {
+                let turn_elapsed = loop_start.elapsed();
+                let triggers = budget_triggers(
+                    turn_elapsed,
+                    budget_soft_warned,
+                    no_text_iters,
+                    no_text_warned,
+                );
+                // 1) 软时钟：一次收敛提示（不拦截）。与上下文 force 线同语义——
+                //    给模型自己收敛的机会，收敛后轮次自然结束。
+                if triggers.soft {
+                    budget_soft_warned = true;
+                    tracing::info!(
+                        "[BUDGET] soft: turn running {}s — injecting convergence hint",
+                        turn_elapsed.as_secs()
+                    );
+                    self.agent.emit_exec(&format!(
+                        "// 单轮已运行 {} 秒，提醒模型收敛",
+                        turn_elapsed.as_secs()
+                    ));
+                    self.agent.session.push_user_internal(format!(
+                        "[系统] 本轮已执行 {} 秒。请停止非关键的继续探索，基于已获得的信息输出结论，尽快结束任务。",
+                        turn_elapsed.as_secs()
+                    ));
+                }
+                // 2) 无正文压力：连续 N 次只调工具不出正文 → 一次停止探索提示。
+                //    计数器在下方 LLM 响应处理后更新（有正文归零，无正文累加）。
+                if triggers.no_text {
+                    no_text_warned = true;
+                    tracing::info!(
+                        "[BUDGET] no-text pressure: {} iterations without visible text",
+                        no_text_iters
+                    );
+                    self.agent
+                        .emit_exec("// 连续多轮只有工具调用没有正文，提醒模型停止探索");
+                    self.agent.session.push_user_internal(
+                        "[系统] 你已经连续多轮只调用工具、没有输出任何正文。请立即停止发起新的工具调用，基于当前已获得的信息输出最终回复。".to_string(),
+                    );
+                }
+                // 3) 硬时钟：优雅收尾。注入整理指令 + leader_should_stop——
+                //    本迭代的 LLM 调用照常发出（带指令），响应后走下方
+                //    `if leader_should_stop` 分支：产出总结 → 正常完成三连
+                //    （DirectResponse / ExecutionCompleted / LeaderDone），
+                //    工具不再执行。刻意不走 execution_error：已有成果不是
+                //    失败，报错打断会把「部分完成」误示为「执行失败」。
+                if triggers.hard {
+                    tracing::warn!(
+                        "[BUDGET] hard stop: turn running {}s — graceful wrap-up",
+                        turn_elapsed.as_secs()
+                    );
+                    self.agent.emit_exec("// 单轮执行超时，正在整理已有结果");
+                    self.agent.session.push_user_internal(
+                        "⚠ 单轮执行时间已达上限。请立即整理已有成果，输出已完成内容和当前状态，不要继续执行任何工具调用。".to_string(),
+                    );
+                    leader_should_stop = true;
                 }
             }
 
@@ -1106,6 +1220,18 @@ l1_buf.push(prompt::env_info_section(&self.agent.config.model, Some(self.agent.c
                     text_count,
                     tool_count
                 );
+            }
+
+            // 无正文压力计数（预算第 2 级）：本迭代产出可见正文 → 归零；
+            // 否则累加。text_count 含空 Text 块，这里按 trim 后非空判定——
+            // 空壳 Text 块不构成「模型开口了」。
+            if assistant_blocks
+                .iter()
+                .any(|b| matches!(b, ContentBlock::Text { text, .. } if !text.trim().is_empty()))
+            {
+                no_text_iters = 0;
+            } else {
+                no_text_iters += 1;
             }
 
             if assistant_blocks.is_empty() {
@@ -2050,6 +2176,34 @@ mod tests {
         assert!(!should_flush(1, Duration::ZERO));
         assert!(!should_flush(5, Duration::from_secs(29)));
         assert!(!should_flush(9, Duration::from_secs(29)));
+    }
+
+    /// 单轮预算触发边界（纯函数）：软 / 无正文 / 硬三级各自的到点线与一次性闸门。
+    #[test]
+    fn budget_triggers_boundaries() {
+        // 全未到点：无任何触发
+        assert_eq!(
+            budget_triggers(Duration::from_secs(10), false, 0, false),
+            BudgetTriggers::default()
+        );
+        // 软时钟临界（含 300s）：到点即触发；已提示过 → 不再触发
+        assert!(budget_triggers(Duration::from_secs(300), false, 0, false).soft);
+        assert!(!budget_triggers(Duration::from_secs(300), true, 0, false).soft);
+        assert!(!budget_triggers(Duration::from_secs(299), false, 0, false).soft);
+        // 无正文压力临界（含 15 次）：到点即触发；已提示过 / 差一次 → 不触发
+        assert!(budget_triggers(Duration::ZERO, false, 15, false).no_text);
+        assert!(!budget_triggers(Duration::ZERO, false, 15, true).no_text);
+        assert!(!budget_triggers(Duration::ZERO, false, 14, false).no_text);
+        // 硬时钟临界（含 1200s）：触发且**不受一次性闸门约束**——不到终点
+        // 不罢休，模型无视整理指令时下一迭代继续要求收尾
+        let hard = budget_triggers(Duration::from_secs(1200), true, 0, true);
+        assert!(hard.hard);
+        assert!(!hard.soft);
+        assert!(!hard.no_text);
+        assert!(!budget_triggers(Duration::from_secs(1199), true, 0, true).hard);
+        // 多触发器可同时到点（硬时钟到点时软提示恰好也没发过）：互不遮挡
+        let both = budget_triggers(Duration::from_secs(1200), false, 0, false);
+        assert!(both.hard && both.soft);
     }
 
     /// 序列化失败路径：只 warn 不 panic（best-effort 语义）。

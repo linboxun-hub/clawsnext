@@ -23,10 +23,10 @@ const readSkinOpacity = () => document.documentElement.style.getPropertyValue(SK
 /** 预置一个自定义主题并按 useTheme 的存储契约激活它 */
 function seedActiveTheme(overrides: Record<string, string>, skin?: string) {
   localStorage.setItem(
-    'nuphus_custom_themes',
+    'clawsnext_custom_themes',
     JSON.stringify([{ id: 'ct-1', name: 'T', base: 'dark', overrides, ...(skin ? { skin } : {}) }]),
   )
-  localStorage.setItem('nuphus_custom_active', 'ct-1')
+  localStorage.setItem('clawsnext_custom_active', 'ct-1')
 }
 
 describe('useTheme —— 皮肤背景不透明度默认值（#117）', () => {

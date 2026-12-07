@@ -21,7 +21,7 @@ interface ReferenceBarProps {
   onRemoveReference: (index: number) => void
   onRemoveImage: (index: number) => void
   onRemoveFile: (index: number) => void
-  /** 点击文档 chip 请求预览（父级接 PreviewOverlay，path = 本地文件路径） */
+  /** 点击文档 chip 请求预览（父级接右侧 files 面板，path = 本地文件路径） */
   onPreviewFile?: (path: string) => void
 }
 

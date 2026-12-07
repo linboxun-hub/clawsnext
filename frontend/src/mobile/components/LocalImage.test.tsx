@@ -45,7 +45,7 @@ let revokeObjectURL: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   fetchMock.mockReset()
-  localStorage.removeItem('nuphus_language')
+  localStorage.removeItem('clawsnext_language')
   FakeIntersectionObserver.instances = []
   createObjectURL = vi.fn(() => 'blob:nuphus-image')
   revokeObjectURL = vi.fn()
@@ -243,7 +243,7 @@ describe('LocalImage', () => {
   })
 
   it('重试再次失败时保留路径并允许再试，英文界面显示英文状态', async () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     fetchMock.mockRejectedValue(new Error('network unavailable'))
     render(<LocalImage path={WINDOWS_PATH} />)
 

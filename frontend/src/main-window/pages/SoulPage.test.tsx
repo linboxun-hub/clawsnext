@@ -15,9 +15,9 @@ import { setRelation } from '../lib/api'
 import { pickAndImportImage } from '../lib/localImage'
 import { __setSkinImageProbe } from '../../ui/assetUrl'
 
-const LS_SHOW_AVATAR = 'nuphus_show_avatar'
-const LS_USER_AVATAR = 'nuphus_user_avatar'
-const LS_NUPHUS_AVATAR = 'nuphus_nuphus_avatar'
+const LS_SHOW_AVATAR = 'clawsnext_show_avatar'
+const LS_USER_AVATAR = 'clawsnext_user_avatar'
+const LS_NUPHUS_AVATAR = 'clawsnext_avatar'
 
 // 后端 relation 同步（invoke set_relation）：不在本测试范围，桩掉
 vi.mock('../lib/api', () => ({ setRelation: vi.fn(async () => undefined) }))
@@ -83,7 +83,7 @@ describe('SoulPage 灵魂（单模块：开关 + 两侧身份行）', () => {
     expect(nameInputs).toHaveLength(2)
     // 默认值来自 relation 默认配置（USER / Nuphus）
     expect(nameInputs[0]).toHaveValue('USER')
-    expect(nameInputs[1]).toHaveValue('Nuphus')
+    expect(nameInputs[1]).toHaveValue('ClawsNext')
   })
 
   it('点头像即上传：走 pickAndImportImage 入库、写 LS_USER_AVATAR、渲染 asset:// 并给出「清除」', async () => {
@@ -164,8 +164,8 @@ describe('SoulPage 灵魂（单模块：开关 + 两侧身份行）', () => {
     fireEvent.change(nameInputs[1], { target: { value: '小助手' } })
     fireEvent.click(screen.getByRole('button', { name: '保存' }))
 
-    expect(localStorage.getItem('nuphus_rel_user_label')).toBe('大王')
-    expect(localStorage.getItem('nuphus_rel_assistant')).toBe('小助手')
+    expect(localStorage.getItem('clawsnext_rel_user_label')).toBe('大王')
+    expect(localStorage.getItem('clawsnext_rel_assistant')).toBe('小助手')
     expect(vi.mocked(setRelation)).toHaveBeenCalledWith({
       assistantName: '小助手',
       userLabel: '大王',

@@ -1,0 +1,228 @@
+/*
+ * plan-inline.css —— 计划内联卡片（PlanInlineCard）
+ *
+ * 家住对话流：挂在最后一条 assistant 气泡里、过程流（turn segments）之下。
+ * 视觉对齐过程流的行式口径（rt-seg / rt-line）：细边框卡片 + 弱化文本，
+ * 不用 planner.css 的弹窗重样式——那里是模态，这里是消息流的一部分。
+ */
+
+.pic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-3);
+  background: var(--surface-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ── 头部：徽标 + 主题 + 状态 + 按需展开 ── */
+.pic-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pic-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-dim);
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+}
+
+.pic-topic {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pic-status {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.pic-status.is-active {
+  color: var(--ok);
+}
+.pic-status.is-archived {
+  color: var(--fg-4);
+}
+
+.pic-expand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-4);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.pic-expand:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fg-2);
+}
+
+/* ── 元信息行：项目 · 目标类型 ── */
+.pic-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-4);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.pic-meta-sep {
+  color: var(--fg-5);
+}
+
+/* ── 目标（requirement）：计划存在的理由，常驻 ── */
+.pic-req {
+  color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ── 进度行：任务总数 + 各状态计数 ── */
+.pic-progress {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line-1);
+  color: var(--fg-4);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.pic-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pic-stat-done {
+  color: var(--ok);
+}
+.pic-stat-running {
+  color: var(--status-running);
+}
+.pic-stat-failed {
+  color: var(--error);
+}
+.pic-stat-interrupted {
+  color: var(--warning);
+}
+
+/* ── 任务行：状态符 + 名称 + 重试 + 耗时 ── */
+.pic-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pic-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  padding: 1px 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.pic-dot {
+  flex: none;
+  width: 12px;
+  text-align: center;
+  font-size: 11px;
+}
+.pic-row.is-pending .pic-dot {
+  color: var(--fg-4);
+}
+.pic-row.is-in_progress .pic-dot {
+  color: var(--status-running);
+  animation: pic-pulse 1.2s var(--ease-out) infinite;
+}
+.pic-row.is-completed .pic-dot {
+  color: var(--ok);
+}
+.pic-row.is-failed .pic-dot {
+  color: var(--error);
+}
+.pic-row.is-cancelled .pic-dot {
+  color: var(--warning);
+}
+
+@keyframes pic-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.pic-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pic-row.is-completed .pic-name {
+  color: var(--fg-3);
+}
+
+.pic-attempt,
+.pic-duration {
+  flex: none;
+  color: var(--fg-4);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 无归属派发（台账里有、但没挂到计划任务上的执行）── */
+.pic-other-label {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--line-1);
+  color: var(--fg-5);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.6;
+}

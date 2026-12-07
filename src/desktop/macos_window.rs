@@ -140,7 +140,7 @@ fn check(code: i32, operation: &str) -> NativeResult<()> {
 }
 fn permission() -> NativeResult<()> {
     if unsafe { AXIsProcessTrusted() } == 0 {
-        Err("请在系统设置→隐私与安全性→辅助功能中授权 Nuphus 后重试".into())
+        Err("请在系统设置→隐私与安全性→辅助功能中授权 ClawsNext 后重试".into())
     } else {
         Ok(())
     }

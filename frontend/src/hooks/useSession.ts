@@ -443,7 +443,7 @@ export function useSession(): SessionAPI {
   const stickyFollowResetRef = useRef<(() => void) | null>(null)
 
   // ── 执行态（唯一来源）──
-  // 后端 `SignalState::execution_stage` 为权威（拉：get_execution_state；推：nuphus-event），
+  // 后端 `SignalState::execution_stage` 为权威（拉：get_execution_state；推：clawsnext-event），
   // 本 hook 是全前端唯一持有执行态的地方；下面两个是同一值的派生视图，供既有消费者使用：
   //   isProcessing = stage === 'running'（主循环在迭代中：气泡光标 / 思考条 / 追加提示）
   //   busy         = stage !== 'idle'  （后端仍占用：会话锁 / mode 锁 / 终止按钮）
@@ -673,6 +673,14 @@ export function useSession(): SessionAPI {
       setCurrentQuery('')
       // 乐观置位：后端受理后会发 execution_started 再确认一次；真值最终由轮询收敛
       setExecutionStage('running')
+      // ── 本地回合态同步建立（2026-11-21）──
+      // 原来只有 executionStage 被乐观置位，turnMeta 仍要等 execution_started 才落地。
+      // 那段 IPC 往返里 turnMeta 是 null → 思考行 / 状态球的门槛不满足 → 球「按键不现」，
+      // 要等后端事件回来才出现（StatG2 是本地先建、后调后端，按键即现）。
+      // 这里按同一口径补一份本地起点：execution_started 到达时用后端权威
+      // started_at_ms 覆盖（差几十毫秒，肉眼不可见），刷新后可恢复的收益不变。
+      const localTurnStart = Date.now()
+      execUI.setTurnMeta({ startedAtMs: localTurnStart })
       // Workflow 模式下发送消息 = WorkflowAgent 将执行内容，标记活动
       if ((forceMode || mode) === 'workflow') {
         execUI.setHasWorkflowActivity(true)
@@ -693,6 +701,19 @@ export function useSession(): SessionAPI {
       // agent 最终回复会凭空消失（气泡被"划开"）。仅新执行才重置。
       if (!isAppendAttempt) {
         streamingMsgId.current = effectiveSendId
+        // 乐观建一条流式气泡，并把本地回合起点写进它的 meta。
+        // 没有这一步，本地回合建立后仍没有可匹配的 assistant（思考行的归属判据是
+        // msg.meta.startedAtMs === turnMeta.startedAtMs）——球照样要等后端事件。
+        // execution_started 到达时会收养这条气泡并写入后端权威起点（见 useEvents），
+        // 不再另建一条，避免连续 assistant 合并后 live owner id 错位。
+        addMessage({
+          id: effectiveSendId,
+          role: 'assistant',
+          content: '',
+          runtime: 'live',
+          timestamp: Date.now(),
+          meta: { startedAtMs: localTurnStart },
+        })
       }
       let isAppend = false
       /** 收尾期拒收：后端未受理（仍在收尾），本轮不发起的执行不得被本端收敛掉 */
@@ -794,7 +815,13 @@ export function useSession(): SessionAPI {
         // 追加受理 / 收尾期拒收都不改变执行态：前者的执行仍在进行（流式目标必须保留），
         // 后者由后端收尾占用（真正收敛为 idle 由执行态轮询给出）。
         // 只有本端真正发起的新执行才在此收敛——输出已发出 → Finalizing。
-        if (!isAppend && !rejectedFinalizing) {
+        //
+        // `executionActiveRef` 门槛（2026-11-21）：invoke 的 promise 解析与
+        // `execution_started` 走两条通道，无顺序保证。事件先到（stage=running、
+        // 思考球已出现）而 invoke 后返回时，旧代码无条件写 finalizing 把 running
+        // 覆盖掉 → 球闪一下就没了，要等执行态轮询写回 running 才恢复。
+        // 事件通道已置位即说明「本端确认执行在进行中」，此时不收敛。
+        if (!isAppend && !rejectedFinalizing && !executionActiveRef.current) {
           setExecutionStage('finalizing')
           streamingMsgId.current = null
           executionActiveRef.current = false
@@ -960,14 +987,15 @@ export function useSession(): SessionAPI {
     try {
       const [cfg, limit] = await Promise.all([getCurrentConfig(), getContextLimit()])
       if (cfg?.model) setModelName(cfg.model)
-      if (limit !== null) execUI.setContextLimit(limit)
+      if (limit != null && limit > 0) execUI.setContextLimit(limit)
     } catch {}
   }, [])
 
-  // ── Fetch context limit on mount ──
+  // 启动配置由 useInit 的 is_llm_configured 装载；过早读取只会拿到 0，
+  // 之后没有事件补读，输入栏分母就会一直停在「--」。等初始化完成后读权威值。
   useEffect(() => {
-    refreshModelInfoFinal()
-  }, [refreshModelInfoFinal])
+    if (appState === 'ready') void refreshModelInfoFinal()
+  }, [appState, refreshModelInfoFinal])
 
   // ── Command palette items ──
   // 注：命令面板不再提供「新建会话」——入口已收敛到 Ctrl+N / TitleBar / 会话栏 + /

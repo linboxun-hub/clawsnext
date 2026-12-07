@@ -108,7 +108,7 @@ const en: Record<string, string> = {
   'workflowCanvas.lane.loop': 'Loop body',
   'workflowCanvas.lane.auto': 'Automated steps',
 
-  'app.name': 'Nuphus',
+  'app.name': 'ClawsNext',
   'app.subtitle': 'Smart Partner → Always Ready',
 
   // ── Background task ledger + interrupt reporting ──
@@ -155,7 +155,7 @@ const en: Record<string, string> = {
   'common.noData': 'No data',
   'common.copy': 'Copy',
   'common.copied': 'Copied',
-  'common.askNuphus': 'Ask Nuphus',
+  'common.askClawsNext': 'Ask ClawsNext',
 
   // ── HTML preview annotation (P4: iframe hosts zero UI; parent window owns entry + list) ──
   'preview.annotate': 'Annotate',
@@ -211,6 +211,28 @@ const en: Record<string, string> = {
   'preview.outerHtmlSummary': 'outerHTML summary (≤300 chars)',
   'preview.locateTitle': 'Locate this annotation on the page',
   'preview.removeTitle': 'Remove this annotation',
+  'preview.externalReopen': 'Open again',
+  'preview.externalOpen': 'Open externally',
+  'preview.externalReveal': 'Show in folder',
+  'preview.externalCopyPath': 'Copy path',
+  'preview.externalCopied': 'Copied',
+  'preview.externalPathCopied': 'File path copied to clipboard',
+  'preview.fileInfoTitle': 'File information',
+  'preview.fileInfoLead': 'Inline content preview is unavailable for this type. View its details or locate it from Agent.',
+  'preview.fileInfoType': 'Type',
+  'preview.fileInfoSize': 'Size',
+  'preview.fileInfoModified': 'Modified',
+  'preview.fileInfoPath': 'Location',
+  'preview.fileInfoUnknownType': 'Unknown type',
+  'preview.fileInfoHint': 'No external app was opened automatically.',
+  'preview.officeLoading': 'Parsing document…',
+  'preview.officeError': 'Could not parse this document',
+  'preview.officeEmptyTitle': 'No extractable document content',
+  'preview.officeTruncated': 'Long document — showing the first 200,000 characters only.',
+  'preview.csvMeta': '{0} rows × {1} columns',
+  'preview.csvTruncated': 'Showing the first {0} rows and {1} columns only.',
+  'preview.csvEmpty': 'This file has no displayable data',
+  'preview.csvRegion': 'CSV table preview',
   'common.retry': 'Retry',
   'common.confirm': 'Confirm',
   'common.back': 'Back',
@@ -245,7 +267,7 @@ const en: Record<string, string> = {
   'welcome.shortcut.wfPause': 'Pause/Resume',
   'welcome.shortcut.wfStop': 'Stop Workflow',
 
-  'input.placeholder': 'Type a message → Press / for commands',
+  'input.placeholder': 'Send a message...',
   'input.hint.shortcuts': 'Enter send → Shift+Enter / Ctrl+Enter newline',
   'input.hint.commandsQueue':
     'Press / for commands; while running → send directly to append to the message queue',
@@ -297,6 +319,14 @@ const en: Record<string, string> = {
   'input.mode.custom.desc': 'My own agent',
   'input.mode.custom.manage': 'Manage agents...',
   'input.mode.custom.create': 'Create my own agent',
+  'mode.switch': 'Switch mode',
+  'mode.heading': 'Choose a workspace mode',
+  'mode.locked': 'Mode switching is locked while running',
+  'mode.leader.desc': 'Everyday chat and coding collaboration',
+  'mode.research.desc': 'Social-science multi-agent research workspace',
+  'mode.research.open': 'Open standalone workspace',
+  'mode.workflow.desc': 'Build and run automated workflows',
+  'mode.custom.desc': 'Use my own agent',
 
   // ── Input bar ctx detail popup labels ──
   'input.ctx.cache': 'cache',
@@ -309,6 +339,9 @@ const en: Record<string, string> = {
 
   // ── Sidekick (ephemeral panel) ──
   'sideChat.title': 'Sidekick',
+  'sideChat.railName': 'Side Chat',
+  'sideChat.railEmptyHint': 'A second thread beside the main one: no persistence, no memory, not in Leader context.',
+  'sideChat.railStart': 'Start',
   'sideChat.close': 'Close sidekick',
   // Tool row status: text instead of ✓/✗, paired with ms duration
   'sideChat.toolOk': 'OK',
@@ -472,6 +505,16 @@ const en: Record<string, string> = {
   'extAgents.deliver.deleteFail': 'Delete failed',
 
   // ── Session Rail (session workbench: edge chip + slide-out drawer) ──
+  // ── v4 sidebar shell ──
+  'sidebar.collapse': 'Collapse sidebar',
+  'sidebar.expand': 'Expand sidebar',
+  'sidebar.search': 'Search sessions',
+  'sidebar.newChat': 'New session',
+  'sidebar.more': 'More',
+  'sidebar.workspace': 'Workspace',
+  'chat.more': 'More actions',
+  'sidebar.update': 'Update',
+  'sidebar.proSoon': 'Pro (coming soon)',
   'sessionRail.title': 'Session workbench',
   'sessionRail.newChat': 'New chat',
   'sessionRail.projectDir': 'Project dir',
@@ -660,7 +703,7 @@ const en: Record<string, string> = {
   'custom.page.knowledge': 'Knowledge paths',
   'custom.page.knowledgeHint':
     'Knowledge directories/files bound to this agent, one per line or comma-separated',
-  'custom.page.knowledgePlaceholder': 'e.g. C:/Users/You/Nuphus/plugin/knowledge',
+  'custom.page.knowledgePlaceholder': 'e.g. C:/Users/You/ClawsNext/plugin/knowledge',
   'custom.page.tools': 'Tool allowlist',
   'custom.page.toolsHint': 'Checked tools are available to this agent; all checked = unrestricted',
   'custom.page.selectAll': 'Select all',
@@ -681,6 +724,14 @@ const en: Record<string, string> = {
   'cmd.checkUpdateDesc': 'Check and download official releases',
   'app.update': 'Version & Updates',
   'update.current': 'Current version',
+  'update.unconfigured': 'No update source configured',
+  'update.unconfiguredHint': 'ClawsNext ships no update server, so it never checks for updates on its own. Enter your own update manifest URL to enable it.',
+  'update.sourceTitle': 'Update source',
+  'update.endpointLabel': 'Update manifest URL',
+  'update.endpointPlaceholder': 'https://example.com/latest.json',
+  'update.pubkeyLabel': 'Signing public key (optional)',
+  'update.pubkeyPlaceholder': 'base64 minisign public key',
+  'update.sourceSave': 'Save update source',
   'update.hint': 'Check the latest official release',
   'update.check': 'Check for updates',
   'update.checking': 'Checking official releases...',
@@ -696,7 +747,7 @@ const en: Record<string, string> = {
     'Wait for tasks and saving to finish before installing to avoid interrupting your work.',
   'update.stateUnavailable':
     'Unable to verify task status. Installation is paused; click install again later.',
-  'update.noticeHint': 'Nuphus will restart after installation. You can update later.',
+  'update.noticeHint': 'ClawsNext will restart after installation. You can update later.',
   'update.noticeFailed': 'The update did not complete. View details to retry.',
   'update.viewDetails': 'View details',
   'update.later': 'Later',
@@ -713,7 +764,7 @@ const en: Record<string, string> = {
     'No write permission, so the install could not finish. Check the install directory permissions and retry.',
   'update.errUnknown': 'The update did not finish. Please send us the error below.',
   'update.stallHint':
-    'Download is slow or stalled. A common cause: your proxy routes the update server abroad (servers are in China). Try adding nuphus.com and gitee.com as DIRECT rules in your proxy app, or install manually from the Gitee mirror on the download page.',
+    'Download is slow or stalled. A common cause: your proxy routes your update source abroad, or the update source itself is unreachable. Try adding your update source domain as a DIRECT rule in your proxy app, then retry.',
   'update.changesTitle': 'Changes in this version',
   'update.changesEmpty': 'No changelog entries for this version',
   'update.changesUnavailable': 'Changelog unavailable',
@@ -975,22 +1026,24 @@ const en: Record<string, string> = {
   'mcp.loadToolsError': 'Failed to query tools',
   'mcp.retry': 'Retry',
 
-  // ── GitHub contributors page (Settings · Management group; data in pages/githubContributors.ts) ──
-  'github.title': 'Contributors',
-  'github.subtitle':
-    'Community pull requests merged into this repository, grouped by release round',
+  // ── Brand & links panel (Settings · Management group) ──
+  'github.title': 'Brand & Links',
+  'github.subtitle': 'Official site and source repository for ClawsNext',
   'github.intro':
-    'Issues and pull requests based on real-world use are welcome — we encourage the step from user to co-developer',
-  'github.roundInProgress': 'In progress',
-  'github.contributionCount': '{0} contributions',
-  'github.websiteEntry': 'Official website www.nuphus.com',
-  'github.repoEntry': 'Open the repository mrpulor-gh/nuphus',
+    "Configure ClawsNext's website and GitHub repository here; unset entries stay hidden so nothing points at unrelated sites.",
+  'github.websiteEntry': 'Official website {0}',
+  'github.repoEntry': 'Open the repository {0}',
+    'github.linksConfigure': 'Configure website & repository',
+    'github.linksCancel': 'Collapse',
+    'github.websiteLabel': 'Website',
+    'github.repoLabel': 'GitHub repository',
+    'github.websitePlaceholder': 'https://clawsnext.dev',
+    'github.repoPlaceholder': 'owner/repo',
+    'github.linksSave': 'Save',
   'github.authorWechat': 'Author WeChat: {0}',
-  'github.dataNote':
-    'Data comes from this repository CHANGELOG and merged PR / commit records; only publicly verifiable GitHub accounts are listed.',
 
   'plugins.listTitle': 'Plugin Marketplace',
-  'plugins.listDesc': 'Plugins are apps: discover, install and manage your Nuphus mini-apps',
+  'plugins.listDesc': 'Plugins are apps: discover, install and manage your ClawsNext mini-apps',
   'plugins.install': 'Install',
   'plugins.selectPackage': 'Select plugin package (.nuph)',
   'plugins.installSuccess': 'Plugin installed',
@@ -1046,7 +1099,7 @@ const en: Record<string, string> = {
   'plugins.detailAbout': 'About',
   'plugins.detailPerms': 'Permissions',
   'plugins.permAgentChatWarning':
-    '"agent.chat" lets the plugin call Nuphus AI on your behalf, using all tools you have granted globally (including files / commands / desktop actions). Only install plugins from trusted sources.',
+    '"agent.chat" lets the plugin call ClawsNext AI on your behalf, using all tools you have granted globally (including files / commands / desktop actions). Only install plugins from trusted sources.',
   'plugins.detailDeveloper': 'Developer',
   'plugins.detailInstalled': 'Installed',
   'plugins.badge.sample': 'Sample',
@@ -1077,7 +1130,7 @@ const en: Record<string, string> = {
   'plugins.devApiThemeGet': 'Read current theme (read-only, no permission)',
   'plugins.devApiThemeChanged': 'Theme-change event (one-way push)',
   'plugins.devApiAgentChat':
-    'Call Nuphus AI and get the final reply. Note: agent.chat may use every tool you have granted globally (files / commands / desktop actions) ...the plugin can act on your behalf (requires agent.chat)',
+    'Call ClawsNext AI and get the final reply. Note: agent.chat may use every tool you have granted globally (files / commands / desktop actions) ...the plugin can act on your behalf (requires agent.chat)',
   'plugins.devApiWorkflowList': 'List user workflows (requires workflow.run)',
   'plugins.devApiWorkflowRun':
     'Run a workflow and wait for the terminal state (requires workflow.run; execution events still go to the main window)',
@@ -1088,12 +1141,12 @@ const en: Record<string, string> = {
   'plugins.devContractHandshakeDesc':
     'Including bridge.js completes the ready → init handshake automatically; the bridge checks permissions per call.',
   'plugins.devSamplesTitle': 'Export a sample project',
-  'plugins.devSampleHelloName': 'Hello Nuphus',
+  'plugins.devSampleHelloName': 'Hello ClawsNext',
   'plugins.devSampleHelloDesc':
     'Theme swatches / KV storage / toast / theme events ...the four most common plugin capabilities',
   'plugins.devSampleAgentName': 'Agent Chat',
   'plugins.devSampleAgentDesc':
-    'Plugin-powered Agent chat ...how to call Nuphus AI through the Bridge',
+    'Plugin-powered Agent chat ...how to call ClawsNext AI through the Bridge',
   'plugins.devSampleExport': 'Export to...',
   'plugins.devSampleSuccess': 'Sample project exported to',
   'plugins.devSampleFail': 'Failed to export sample project',
@@ -1110,7 +1163,7 @@ const en: Record<string, string> = {
   'plugins.devNext': 'Next',
   'plugins.devIntroWhatTitle': 'What is a plugin?',
   'plugins.devIntroWhatDesc':
-    'A plugin is a small app with its own UI that runs inside Nuphus. It can call Nuphus AI chat, automation workflows and system notifications ...you bring the expertise, Nuphus brings the AI.',
+    'A plugin is a small app with its own UI that runs inside ClawsNext. It can call ClawsNext AI chat, automation workflows and system notifications ...you bring the expertise, ClawsNext brings the AI.',
   'plugins.devIntroExamplesTitle': 'What can you build?',
   'plugins.devIntroEx1Name': 'Industry Q&A assistant',
   'plugins.devIntroEx1Desc':
@@ -1119,19 +1172,19 @@ const en: Record<string, string> = {
   'plugins.devIntroEx2Desc': 'Turn the repetitive chores in your work into a one-click tool',
   'plugins.devIntroEx3Name': 'Content generator',
   'plugins.devIntroEx3Desc':
-    'Hook into Nuphus AI to batch-generate copy, reports or plans in your domain',
+    'Hook into ClawsNext AI to batch-generate copy, reports or plans in your domain',
   'plugins.devIntroVisionTitle': 'Our vision',
   'plugins.devIntroVisionDesc':
     'We want to build a high-quality, sustainable paid-plugin community together with developers ...not chasing quantity, but rewarding well-crafted work. Package your plugin into a single .nuph file to send to clients, or list it on the marketplace when it launches (covered in the last step).',
   'plugins.devExportLead':
     'The two official samples below are complete plugins. Export one and change it ...that IS making your own plugin.',
   'plugins.devAiLead':
-    'Hand the whole exported folder to any AI coding assistant ...Cursor, Claude Code, or the Agent right inside Nuphus. You describe what you want; the AI writes the code.',
+    'Hand the whole exported folder to any AI coding assistant ...Cursor, Claude Code, or the Agent right inside ClawsNext. You describe what you want; the AI writes the code.',
   'plugins.devAiPromptsTitle': 'Copy a prompt and send it to your AI',
   'plugins.devAiPrompt1':
-    'Read manifest.json and index.html in this folder to understand the structure of this Nuphus plugin. Then turn the UI into a tool for your industry that does what you want, keeping the manifest permissions and Bridge calls unchanged.',
+    'Read manifest.json and index.html in this folder to understand the structure of this ClawsNext plugin. Then turn the UI into a tool for your industry that does what you want, keeping the manifest permissions and Bridge calls unchanged.',
   'plugins.devAiPrompt2':
-    'Add a feature to this Nuphus plugin: (describe the feature in one sentence). Use the Bridge agent.chat for AI calls and kv storage for persistence. Tell me how to test it when done.',
+    'Add a feature to this ClawsNext plugin: (describe the feature in one sentence). Use the Bridge agent.chat for AI calls and kv storage for persistence. Tell me how to test it when done.',
   'plugins.devAiPrompt3':
     'Keep the features unchanged, but rewrite the UI of this plugin to be more polished and professional. Use the design variables from /plugins-shared/tokens.css ...restrained and modern.',
   'plugins.devAiCopy': 'Copy',
@@ -1140,7 +1193,7 @@ const en: Record<string, string> = {
   'plugins.devAiTip':
     'Tip: after every AI revision, reinstall it in step 4 to see the result; not happy? Describe the problem to the AI and iterate.',
   'plugins.devInstallLead':
-    'Done editing? Install it back into Nuphus right here ...no need to leave this page.',
+    'Done editing? Install it back into ClawsNext right here ...no need to leave this page.',
   'plugins.devInstallStep1':
     'Zip the CONTENTS of the plugin folder (compress the files directly ...no wrapping folder)',
   'plugins.devInstallStep2':
@@ -1152,16 +1205,16 @@ const en: Record<string, string> = {
     'For development debugging only ...for distribution, publish to the marketplace in the next step',
   'plugins.devInstallOpen': 'Open Plugins page',
   'plugins.devPubLead':
-    'Happy with it? Publish it to the marketplace so every Nuphus user can discover it.',
+    'Happy with it? Publish it to the marketplace so every ClawsNext user can discover it.',
   'plugins.devPubStep1':
     'Open the Plugins page, click your plugin to enter its detail page, and click "Pack & Export" to produce a .nuph file',
   'plugins.devPubStep2':
-    'Open a PR against the nuphus-market repo with the .nuph and its manifest ...picking one category is required (Agents/Tools/Productivity/Integrations/Games/Other)',
+    'Open a PR against the clawsnext-market repo with the .nuph and its manifest ...picking one category is required (Agents/Tools/Productivity/Integrations/Games/Other)',
   'plugins.devPubStep3':
     'Once reviewed and merged into the marketplace index.json, every user can discover and one-click install it',
   'plugins.devPubIconNote':
     'Icon requirement: every app must ship an SVG icon (e.g. icon.svg). Apps without an SVG icon cannot be installed or listed ...a baseline marketplace requirement.',
-  'plugins.devMarketTitle': 'Publish to nuphus-market',
+  'plugins.devMarketTitle': 'Publish to clawsnext-market',
   'plugins.devMarketDesc':
     'Open-source and closed-source submission tracks (design doc §8). Build now and claim your niche ...ship on day one when the marketplace goes live.',
   'plugins.devRefLead':
@@ -1653,7 +1706,7 @@ const en: Record<string, string> = {
   'models.localCtxPlaceholder': 'Leave empty to skip (set context per model below)',
   'models.visionModel': 'Vision Model',
   'models.visionModelDesc':
-    'OCR uses Nuphus built-in models by default. External vision models are only used for semantic image understanding and complex chart analysis.',
+    'OCR uses ClawsNext built-in models by default. External vision models are only used for semantic image understanding and complex chart analysis.',
   'models.visionModelLabel': 'Vision Model',
   'models.visionModelPlaceholder': 'Model name',
   'models.visionSaved': 'Saved',
@@ -1666,12 +1719,12 @@ const en: Record<string, string> = {
   // Generation capability bindings (image_generate / video_generate read these)
   'models.imageGenSection': 'Image Generation',
   'models.imageGenSectionDesc':
-    'Model and credentials used when the AI calls the image generation tool: only models that declare "Image generation" are listed — enable that declaration on the model row when the list is empty. Unbound fails loudly with a candidate list instead of silently picking a provider. Output is saved to ~/.nuphus/generated/.',
+    'Model and credentials used when the AI calls the image generation tool: only models that declare "Image generation" are listed — enable that declaration on the model row when the list is empty. Unbound fails loudly with a candidate list instead of silently picking a provider. Output is saved to ~/.clawsnext/generated/.',
   'models.imageGenNone': 'Unbound (generation tools fail when unbound)',
   'models.imageGenSaved': 'Image generation model saved',
   'models.videoGenSection': 'Video Generation',
   'models.videoGenSectionDesc':
-    'Model and credentials used when the AI calls the video generation tool: the registry has a single generation declaration field, so video generation reuses the same "Image generation" filter. Unbound fails loudly with a candidate list instead of silently picking a provider. Output is saved to ~/.nuphus/generated/.',
+    'Model and credentials used when the AI calls the video generation tool: the registry has a single generation declaration field, so video generation reuses the same "Image generation" filter. Unbound fails loudly with a candidate list instead of silently picking a provider. Output is saved to ~/.clawsnext/generated/.',
   'models.videoGenNone': 'Unbound (generation tools fail when unbound)',
   'models.videoGenSaved': 'Video generation model saved',
   // Web search source (capabilities.web_search_source): binds a provider
@@ -1817,7 +1870,7 @@ const en: Record<string, string> = {
 
   'errorScreen.backendUnavailable': 'Backend Unavailable',
   'errorScreen.backendUnavailableDesc':
-    'Cannot connect to Nuphus core service. Please check if the process is running.',
+    'Cannot connect to ClawsNext core service. Please check if the process is running.',
   'errorScreen.configCorrupted': 'Config Corrupted',
   'errorScreen.configCorruptedDesc':
     'The configuration file is corrupted. Try resetting to defaults.',
@@ -1871,12 +1924,14 @@ const en: Record<string, string> = {
      SettingsCenter panel title / nav aria — keep the three wordings in sync */
   'app.settings': 'Control Panel',
   'app.openInFullPage': 'Open in full page',
-  'app.github': 'Website & GitHub',
+  'app.github': 'Brand & Links',
   'app.memories': 'Memories',
   'app.knowledge': 'Knowledge',
   'app.skills': 'Skills',
   'app.models': 'Models',
   'app.appearance': 'Appearance',
+  'app.themeDark': 'Switch to dark theme',
+  'app.themeLight': 'Switch to light theme',
   'app.language': 'Language',
   'app.general': 'General',
   'app.project': 'Project',
@@ -1928,6 +1983,9 @@ const en: Record<string, string> = {
   'init.app': 'App',
 
   'chat.systemLabel': 'System',
+  'chat.emptyTurnNote': '(No text output this turn)',
+  'chat.toolRunning': 'Running tool',
+  'chat.toolUsed': 'Used tool',
   'chat.turnRail.label': 'Conversation turns',
   'chat.turnRail.jump': 'Jump to turn {0}',
   'chat.turnRail.turn': 'Turn {0}',
@@ -1978,6 +2036,14 @@ const en: Record<string, string> = {
   'execIndicator.running': 'Exec subtask running',
   'execIndicator.completed': 'Exec subtask completed',
   'execIndicator.openTrace': 'View execution trace',
+
+  // Top-right task summary toggle and popover
+  'taskSummary.button': 'Summary',
+  'taskSummary.title': 'Task summary',
+  'taskSummary.empty': 'No task summary yet',
+  'taskSummary.subagents': 'Subagents',
+  'taskSummary.none': 'None',
+  'taskSummary.openTrace': 'View execution trace',
 
   // Task detail modal (opened by clicking any row in the panel) — all four states,
   // interrupted kept separate from failed
@@ -2065,7 +2131,7 @@ const en: Record<string, string> = {
     'Install the Tailscale app on your phone and sign in with the same account',
   'mobile.routeP2PGuideStep3': 'Open http://<desktop Tailscale IP>:18772 in your phone browser',
   'mobile.routeP2PGuideNote':
-    'P2P is enabled by you: success depends on your network. Nuphus treats Tailscale addresses as direct connections automatically',
+    'P2P is enabled by you: success depends on your network. ClawsNext treats Tailscale addresses as direct connections automatically',
   'mobile.routeVpsConfigBtn': 'Configure',
   'mobile.listPassword': 'Pairing password',
   'mobile.listLan': 'LAN direct',
@@ -2122,6 +2188,9 @@ const en: Record<string, string> = {
   'mobile.newChatFailed': 'Failed to start new chat, please retry',
   'mobile.newChatBusy': 'Busy ...cannot start a new chat while running',
   'mobile.newChat': 'New chat',
+  'mobile.tabChat': 'Chat',
+  'mobile.tabSessions': 'Sessions',
+  'mobile.tabSettings': 'Settings',
   'mobile.newChatPickMode': 'Pick a mode to start',
   'mobile.newChatStart': 'Start',
   'mobile.newChatCancel': 'Cancel',
@@ -2183,10 +2252,14 @@ const en: Record<string, string> = {
   'planner.completed': 'Completed',
   'planner.failed': 'Failed',
 
+  'planInline.title': 'Plan',
+  'planInline.expand': 'View full plan',
+  'planInline.otherRuns': 'Other dispatches',
+
   'skill.manager': 'Skills Manager',
   'skill.installed': 'Installed Skills',
   'skill.noPackages': 'No skill packages installed yet.',
-  'skill.description': 'Skills extend Nuphus capabilities with domain-specific knowledge.',
+  'skill.description': 'Skills extend ClawsNext capabilities with domain-specific knowledge.',
   'skill.installNew': 'Install New Skill',
   'skill.installPlaceholder': 'Skill name or git URL...',
   'skill.install': 'Install',
@@ -2201,7 +2274,7 @@ const en: Record<string, string> = {
   'modelManager.reasoning': 'Reasoning {0}',
 
   'pause.title': 'Task Paused',
-  'pause.desc': 'Nuphus is executing. What would you like to do?',
+  'pause.desc': 'ClawsNext is executing. What would you like to do?',
   'pause.continue': 'Continue',
   'pause.continueDesc': 'Resume current task',
   'pause.append': 'Append',
@@ -2219,7 +2292,7 @@ const en: Record<string, string> = {
 
   'refine.title': 'Context Refinement',
   'refine.suggest': 'Refine Suggested',
-  'refine.desc': 'Nuphus would like to refine the session context. Ready to start?',
+  'refine.desc': 'ClawsNext would like to refine the session context. Ready to start?',
   'refine.processing': 'Refining...',
   'refine.action': 'Start Refine',
   'refine.processingDesc': 'Extracting key information...',
@@ -2299,7 +2372,7 @@ const en: Record<string, string> = {
   'memory.addAnnotation': '+ Add Annotation',
   'memory.addTenet': '+ Add Tenet',
   'memory.tenet.guide':
-    'Add principles and preferences you want Nuphus to follow. These will be injected into system prompts (keep concise and specific).',
+    'Add principles and preferences you want ClawsNext to follow. These will be injected into system prompts (keep concise and specific).',
   'memory.tenet.add': 'New Tenet',
   'memory.tenet.content': 'Content *',
   'memory.tenet.placeholder': 'e.g., Always ask before modifying user configuration files',
@@ -2321,10 +2394,10 @@ const en: Record<string, string> = {
   'memory.tenet.priority.medium': 'General',
   'memory.tenet.priority.low': 'Reminder',
   'memory.noTenets':
-    'No tenets yet. Nuphus learns principles from conversations, or you can add them through the approval flow.',
+    'No tenets yet. ClawsNext learns principles from conversations, or you can add them through the approval flow.',
   'memory.noPatterns': 'No reusable experience yet (sources: user reviews / system distills).',
   'memory.annotation.guide':
-    'Record project relationships here so Nuphus instantly understands context when different keywords are mentioned. Add annotations with keywords ...the system will auto-inject relevant hints when those keywords appear in conversation.',
+    'Record project relationships here so ClawsNext instantly understands context when different keywords are mentioned. Add annotations with keywords ...the system will auto-inject relevant hints when those keywords appear in conversation.',
   'memory.annotation.edit': 'Edit Annotation',
   'memory.annotation.add': 'Add Annotation',
   'memory.annotation.keyword': 'Keyword *',
@@ -2411,6 +2484,17 @@ const en: Record<string, string> = {
 
   'browser.envTitle': 'Browser Execution Environment',
   'browser.envDesc': 'Choose which browser the Agent drives for browser operations',
+  'browser.captchaTitle': 'CAPTCHA Automation',
+  'browser.captchaDesc': 'Automatically detect and solve CAPTCHA challenges after browser navigation or clicks; use only on sites you own or are authorized to automate',
+  'browser.captchaEnable': 'Enable CAPTCHA automation',
+  'browser.captchaProvider': 'Solver backend',
+  'browser.captchaProviderLocal': 'Local OCR + vision model',
+  'browser.captchaProviderTtshitu': 'Local first, third-party fallback',
+  'browser.captchaTypeId': 'ttshitu image type',
+  'browser.captchaSave': 'Save CAPTCHA settings',
+  'browser.captchaSaved': 'CAPTCHA settings saved',
+  'browser.captchaCredentialHint':
+    'Third-party mode sends the CAPTCHA image only after local recognition fails. Credentials use CLAWSNEXT_CAPTCHA_TTSHITU_USERNAME / CLAWSNEXT_CAPTCHA_TTSHITU_PASSWORD environment variables and are never written to preferences.',
   'browser.mode': 'Execution mode',
   'browser.modeManaged': 'Built-in browser (managed)',
   'browser.modeExternal': 'External browser',
@@ -2439,6 +2523,7 @@ const en: Record<string, string> = {
   'soul.nameField': 'Name',
 
   'workflow.title': 'Workflows',
+  'workflow.paused': 'Paused',
   'workflow.count': '{0} items',
   'workflow.create': 'Create Workflow',
   'workflow.search': 'Search workflow name, description or tags...',
@@ -2539,7 +2624,7 @@ const en: Record<string, string> = {
   'help.entries.palette': 'Command palette: fuzzy-search every entry, grouped like Settings.',
   'help.arch': 'Architecture',
   'help.arch.desc':
-    'Nuphus uses a multi-agent architecture: Leader decides, Exec executes tool calls, and Workflow Agent runs deterministic workflows. All results are archived in the memory system.',
+    'ClawsNext uses a multi-agent architecture: Leader decides, Exec executes tool calls, and Workflow Agent runs deterministic workflows. All results are archived in the memory system.',
   'help.arch.leader': 'Leader Agent',
   'help.arch.leaderDesc':
     'Understands user intent, plans execution paths, maintains context, and makes decisions.',
@@ -2568,7 +2653,7 @@ const en: Record<string, string> = {
   'help.tips.settings':
     'Open Settings from the gear icon (top-right of chat): everything lives in five groups — Shortcuts, AI, Connect, Workspace, System.',
 
-  // ── Mobile PWA (src/mobile) ── shares this dictionary; language follows nuphus_language
+  // ── Mobile PWA (src/mobile) ── shares this dictionary; language follows clawsnext_language
   'mobile.connecting': 'Connecting',
   'mobile.connected': 'Connected',
   'mobile.disconnected': 'Disconnected',
@@ -2589,8 +2674,8 @@ const en: Record<string, string> = {
   'mobile.maxImages': 'Up to',
   'mobile.modeSwitchFailed': 'Mode switch failed, please retry',
   'mobile.voiceKeyboardHint': 'Keyboard opened ...tap the mic icon to start speaking',
-  'mobile.closeExtMenu': 'Close extended menu',
-  'mobile.openExtMenu': 'Open extended menu',
+  'mobile.closeExtMenu': 'Close image menu',
+  'mobile.openExtMenu': 'Add image',
   'mobile.messageInput': 'Message input',
   'mobile.placeholderOffline': 'You can keep typing while disconnected; it will send on reconnect',
   'mobile.placeholderSendTo': 'Message',
@@ -2647,21 +2732,21 @@ const en: Record<string, string> = {
   'mobile.skip': 'Skip',
   'mobile.a2hsTitle': 'Add to Home Screen (Wi-Fi LAN)',
   'mobile.a2hsIosStep':
-    'Tap Share at the bottom \u2192 "Add to Home Screen" to connect to Nuphus on the same Wi-Fi LAN',
+    'Tap Share at the bottom \u2192 "Add to Home Screen" to connect to ClawsNext on the same Wi-Fi LAN',
   'mobile.a2hsAndroidStep':
-    'Tap the "\u22EE" menu \u2192 "Add to Home Screen" to connect to Nuphus on the same Wi-Fi LAN',
+    'Tap the "\u22EE" menu \u2192 "Add to Home Screen" to connect to ClawsNext on the same Wi-Fi LAN',
   'mobile.a2hsLanTitle': 'Wi-Fi LAN connection works',
   'mobile.a2hsLanNote':
     'Scan the QR code or open the LAN address on the same Wi-Fi. Remote access requires a custom server you configure',
   'mobile.closeHint': 'Dismiss',
-  'mobile.pairTitle': 'Connect to desktop Nuphus',
+  'mobile.pairTitle': 'Connect to desktop ClawsNext',
   'mobile.pairInvalid':
     'Pairing has expired (the desktop may have reset it). Please enter the password again.',
   'mobile.pairDesc': 'Enter the pairing password set on desktop to connect.',
-  'mobile.pairStep1': 'Open Nuphus "Settings" on the desktop',
+  'mobile.pairStep1': 'Open ClawsNext "Settings" on the desktop',
   'mobile.pairStep2': 'Open the "Mobile" panel, enable LAN access and set a pairing password',
   'mobile.pairStep3': 'Enter the pairing password below to connect to the desktop',
-  'mobile.serverAddressTitle': 'Nuphus server',
+  'mobile.serverAddressTitle': 'ClawsNext server',
   'mobile.serverAddressLabel': 'Server page address',
   'mobile.serverAddressCollapse': 'Collapse',
   'mobile.serverAddressExpand': 'Change',
@@ -2774,6 +2859,124 @@ const en: Record<string, string> = {
   'general.section.windowDesc': 'Manage close behavior and task-run feedback',
   'general.section.access': 'Access',
   'general.section.accessDesc': 'Quick access to common settings',
+  // ── Right rail / squeeze panel (shell skeleton, empty slots) ──
+  'rail.files': 'Files',
+  'rail.changes': 'Changes',
+  'rail.commit': 'Commit',
+  'rail.terminal': 'Terminal',
+  'rail.browser': 'Browser',
+  'rail.tools': 'Tools',
+  'rail.hide': 'Hide toolbar',
+  'rail.show': 'Show toolbar',
+  'rail.showLabel': 'Toolbar',
+  'rail.collapse': 'Collapse panel',
+  'rail.panelLabel': 'Right panel',
+  'rail.hintFiles': 'Project file tree: click a folder to expand, a file to open',
+  'rail.filesHidden': 'Hidden',
+  'rail.filesHiddenHint': 'Show dot-prefixed entries and Windows-hidden ones',
+  'rail.filesEmpty': 'This folder is empty',
+  'rail.filesIpcFailed': 'Read failed: IPC channel not ready',
+  'rail.filesTruncated': 'Too many entries — showing the first 500',
+  'rail.filesHiddenCount': '{n} hidden',
+  'rail.filesTip': 'Click = Agent preview; right-click = menu',
+  'rail.filesPreview': 'Preview in Agent',
+  'rail.hintChanges': 'Workspace changes: click one to see its diff',
+  'rail.hintCommit': 'Pick files to stage, write a message, then commit',
+  'rail.hintTerminal': 'Embedded shell: type commands directly, output scrolls live',
+  'rail.hintBrowser': 'Address bar + page canvas (local files work; remote sites may refuse embedding)',
+  'rail.hintTools': 'Reserved: toggles for desktop automation / browser control / workflows',
+  'rail.stata': 'Stata',
+  'rail.hintStata': 'Run .do scripts; preview code, live results, tables and graphs',
+  'rail.stataCwd': 'Dir',
+  'rail.stataDoFile': 'Script',
+  'rail.stataChange': 'Change',
+  'rail.stataPick': 'Browse',
+  'rail.stataPickCwd': 'Select Stata working directory',
+  'rail.stataPickDo': 'Select a .do file',
+  'rail.stataDetecting': 'Detecting Stata…',
+  'rail.stataManualPh': 'Full path to StataSE-64.exe (manual override)',
+  'rail.stataSave': 'Save',
+  'rail.stataRun': 'Run',
+  'rail.stataCancel': 'Cancel',
+  'rail.stataRunning': 'Stata running…',
+  'rail.stataCancelled': 'Cancelled',
+  'rail.stataReady': 'Ready',
+  'rail.stataNeedDo': 'Pick a .do file first',
+  'rail.stataNeedCwd': 'Set the working directory first',
+  'rail.stataLog': 'Log',
+  'rail.stataCode': 'Code',
+  'rail.stataResult': 'Results',
+  'rail.stataCodeEmpty': 'Pick a .do file first',
+  'rail.stataCodeLoadFailed': 'Failed to read code',
+  'rail.stataLogIdle': '// Hit Run to execute the .do script; output streams here',
+  'rail.stataArtifacts': 'Artifacts',
+  'rail.stataNoArtifacts': 'No artifacts yet. After a run, tables and graphs in results/ show up here',
+  'rail.stataBack': 'Back to list',
+  'rail.stataOpenedExternal': 'This file type was opened with the system default app',
+  'rail.stataRemote': 'Remote',
+  'rail.quickStata': 'Stata',
+  'rail.quickStataDesc': 'Run .do scripts; tables and graphs render natively',
+  // ── Changes / Commit panels ──
+  'rail.gitNotRepo': 'This folder is not a git repository',
+  'rail.gitIpcFailed': 'Read failed: IPC channel not ready',
+  'rail.gitDiffFailed': 'Failed to read diff',
+  'rail.gitBinary': 'Binary file — no line-level diff to show',
+  'rail.gitFilter': 'Filter by path',
+  'rail.gitNoMatch': 'No matching files',
+  'rail.gitClean': 'Working tree clean — nothing changed',
+  'rail.gitFileCount': '{n} changed files',
+  'rail.gitUntracked': '{n} untracked',
+  'rail.gitChangesTip': 'Click a row to expand its diff',
+  'rail.gitStaged': 'Staged',
+  'rail.gitUnstaged': 'Unstaged',
+  'rail.gitMessagePlaceholder': 'Commit message (required)',
+  'rail.gitApplyStage': 'Apply staging',
+  'rail.gitCommitStaged': 'Commit staged',
+  'rail.gitCommitStagedHint': 'Commit only what is in the index',
+  'rail.gitCommitAll': 'Commit all',
+  'rail.gitCommitAllHint': 'Include unstaged changes too (git commit -a)',
+  'rail.gitCommitOk': 'Committed {hash}',
+  'rail.gitCommitFailed': 'Commit failed',
+  // ── Browser panel ──
+  'rail.browserPlaceholder': 'Enter a URL, or preview:// for a local file',
+  'rail.browserGo': 'Go',
+  'rail.browserOpenAgent': 'Open in Agent browser',
+  'rail.browserOpenAgentHint': 'Open in the Chrome the agent automates (carries your login state)',
+  'rail.browserBadUrl': 'Unrecognised: enter an http(s) URL, a preview:// local file, or a domain like example.com',
+  'rail.browserBlocked': 'This site refused to be embedded',
+  'rail.browserBlockedHint': 'Most remote sites send X-Frame-Options to block iframes — a hard browser limit. Open it in the Agent browser instead.',
+  'rail.browserTip': 'Local files / preview:// always work; remote sites depend on their response headers',
+  // ── Terminal panel ──
+  'rail.termClear': 'Clear',
+  'rail.termRestart': 'Restart',
+  'rail.termFailed': 'Terminal could not start',
+  'rail.termExited': 'Session ended',
+  'rail.termTip': 'Click the canvas to focus, then type; Ctrl+C interrupts, Ctrl+D exits',
+  // ── Right tab panel (aligned with as-harness review-sidebar) ──
+  'rail.home': 'Home',
+  'rail.tree': 'Session tree',
+  'rail.tokens': 'Token usage',
+  'rail.fullscreen': 'Full screen',
+  'rail.exitFullscreen': 'Exit full screen',
+  'rail.hidePanel': 'Collapse right panel',
+  'rail.showPanel': 'Show panel',
+  'rail.addTab': 'New tab',
+  'rail.closeTab': 'Close tab',
+  'rail.resizeHandle': 'Drag to resize',
+  'rail.searchTabs': 'Search tabs, files, plugins, subagents…',
+  'rail.noMatch': 'No matching entries',
+  'rail.noExecRecord': 'No execution records yet',
+  'rail.quickFiles': 'Files',
+  'rail.quickFilesDesc': 'Locate and browse workspace files and code',
+  'rail.quickChanges': 'Changes',
+  'rail.quickChangesDesc': 'Review git changes, diffs, and commits',
+  'rail.quickTerminal': 'Terminal',
+  'rail.quickTerminalDesc': 'Start an interactive console and run shell commands',
+  'rail.quickBrowser': 'Browser',
+  'rail.quickBrowserDesc': 'Open the built-in browser to preview pages or search results',
+  'rail.tokenInput': 'Input',
+  'rail.tokenOutput': 'Output',
+  'rail.tokenCache': 'Cache hits',
   'general.chatFontSize': 'Chat font size',
   'general.chatFontSizeHint': 'Affects chat message text only, not the rest of the UI',
   'general.languageHint': 'Choose the interface language',

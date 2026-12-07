@@ -68,12 +68,10 @@ fn release_in_process(key: &str) {
 
 impl Default for Coordination {
     fn default() -> Self {
-        // dev 沙箱：NUPHUS_APP_DATA_DIR 非空时走权威 data 家族解析器；
-        // 未设置时保留原单次 join 的分隔符形态，逐字节不变（缺省行为不变）。
-        if let Ok(dir) = std::env::var("NUPHUS_APP_DATA_DIR") {
-            if !dir.trim().is_empty() {
-                return Self::at(crate::utils::nuphus_app_data_dir().join("nuphus-mcp/locks-v2"));
-            }
+        // 沙箱命中（运行时 env 或编译期 suffix）→ 独立锁根；
+        // 否则沙箱包会与正式版争抢同一把 MCP 资源锁。
+        if crate::utils::sandbox_active() {
+            return Self::at(crate::utils::nuphus_app_data_dir().join("nuphus-mcp/locks-v2"));
         }
         Self::at(
             dirs::data_dir()

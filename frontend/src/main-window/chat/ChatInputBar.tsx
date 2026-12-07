@@ -1,12 +1,16 @@
 import { useState, useRef, useEffect, useCallback, type RefObject } from 'react'
+import {
+  AssistantRuntimeProvider,
+  ComposerPrimitive,
+  useAui,
+  useAuiState,
+  useExternalStoreRuntime,
+  type ThreadMessageLike,
+} from '@assistant-ui/react'
 import { listen } from '@tauri-apps/api/event'
 import { Send as SendIcon, Square as SquareIcon } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
 import {
-  IconBrain,
-  IconWorkflow,
-  IconSparkles,
-  IconFolder,
   IconPlus,
   IconPaperclip,
   IconImage,
@@ -16,9 +20,8 @@ import {
   IconChevronDown,
 } from '../../ui/Icons'
 import { IconButton } from '../../ui/Button'
-import { playUiSound, playPopupSound } from '../../ui/sound'
+import { playPopupSound } from '../../ui/sound'
 import type { RefineState } from '../../hooks/useExecutionUI'
-import { MOOD_COLORS } from '../layout/StatusBar'
 import { SecurityPrompt } from '../layout/SecurityPrompt'
 import { StopChoiceDialog } from '../../ui/StopChoiceDialog'
 import { VoiceButton, type VoiceButtonHandle } from './VoiceButton'
@@ -29,16 +32,13 @@ import { filesToAttachments, isImageName } from './attachments'
 import type { ChatReference, PendingImage, PendingFile, TurnMeta } from '../../core/types'
 import { resolveTurnCalls, resolveTurnDuration } from '../../core/types'
 import {
-  listCustomAgents,
-  getActiveCustomAgent,
-  setActiveCustomAgent,
   getAppendQueue,
   removeAppendQueueItem,
-  type CustomAgentConfig,
 } from '../lib/api'
 import type { ExecutionStage } from '../../hooks/useExecutionState'
 import { ApiHealthBadge, apiHealthRailLabel } from './ApiHealthBadge'
 import { EnhancedModeStatus } from '../workflow-canvas/EnhancedModeStatus'
+import { InputBarModeSwitcher } from './InputBarModeSwitcher'
 
 interface TokenUsageInfo {
   inputTokens: number
@@ -89,11 +89,18 @@ interface ChatInputBarProps {
   security: { tool: string; risk: string; reason: string; actionId: string } | null
   onApproveSecurity?: (id: string) => void
   onRejectSecurity?: (id: string) => void
-  /** 模式切换 */
+  /**
+   * 内联审批卡已接管当前 security_check 时置 true：消息流里那张卡负责
+   * 允许/拒绝，这里不再叠一个模态 SecurityPrompt（同一请求两个入口会误导）。
+   */
+  suppressSecurityPrompt?: boolean
+  /** 当前运行模式 */
   mode: string | undefined
-  onSetMode?: (mode: string) => void
-  /** 打开 Custom Agent 管理页（弹窗「管理 Agent」入口） */
+  /** 切换运行模式；Workflow 仍走权限确认链。 */
+  onSetMode?: (mode: string) => void | Promise<void>
+  onToggleWorkflowMode?: () => void | Promise<void>
   onManageCustomAgents?: () => void
+  onModeSwitchError?: (error: unknown) => void
   /** 模型信息 */
   modelLabel: string
   modelName: string | undefined
@@ -105,8 +112,6 @@ interface ChatInputBarProps {
   defaultEffort?: string | null
   /** 切换推理深度（null = 清除，用提供商默认） */
   onEffortChange: (effort: string | null) => void
-  /** 工作流模式（mode chip 第四档） */
-  onToggleWorkAgentMode?: () => Promise<void>
   onModelSwitch: () => void
   /** 权限状态（用于 WORKFLOW 模式权限检查） */
   toolPermissions?: { file_access: boolean; web_search: boolean; system_automation: boolean }
@@ -123,18 +128,12 @@ interface ChatInputBarProps {
   onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void
   /** 拖拽/粘贴图片时回调（dataUrl → processImageAttachment + 输入框指示） */
   onImageAttach: (file: { name: string; dataUrl: string }) => void
-  /** 点击引用栏文档 chip 预览（父级 PreviewOverlay） */
+  /** 点击引用栏文档 chip 预览（父级右侧 files 面板） */
   onPreviewFile?: (path: string) => void
-  /** 项目目录（chip 只展示归属，不含切换 / 管理入口） */
-  projectDir: string
   /** 打开教导原则弹窗（Session Shelf 配套：原则/标注自记忆页迁入） */
   onOpenPrinciples?: () => void
   /** 打开关系标注弹窗 */
   onOpenAnnotations?: () => void
-  /** 输入提示 */
-  hints: string[]
-  hintIndex: number
-  hintFade: boolean
   /** 引用栏 props */
   pendingReferences?: ChatReference[]
   pendingImages?: PendingImage[]
@@ -171,10 +170,12 @@ export function ChatInputBar({
   security,
   onApproveSecurity,
   onRejectSecurity,
+  suppressSecurityPrompt,
   mode,
   onSetMode,
+  onToggleWorkflowMode,
   onManageCustomAgents,
-  onToggleWorkAgentMode,
+  onModeSwitchError,
   modelLabel,
   modelName,
   effort,
@@ -189,12 +190,8 @@ export function ChatInputBar({
   appendQueue = [],
   onFileSelect,
   onImageAttach,
-  projectDir,
   onOpenPrinciples,
   onOpenAnnotations,
-  hints,
-  hintIndex,
-  hintFade,
   toolPermissions,
   pendingReferences,
   pendingImages,
@@ -213,7 +210,6 @@ export function ChatInputBar({
   const isProcessing = executionStage === 'running'
   const executing = executionStage !== 'idle'
   const [localTextareaRef, setLocalTextareaRef] = useState<HTMLTextAreaElement | null>(null)
-  const modeSwitchLock = useRef(false)
   // ── 工具弹窗（附件/图片/原则/标注 合并入口）──
   const [toolMenuOpen, setToolMenuOpen] = useState(false)
   const toolMenuRef = useRef<HTMLDivElement>(null)
@@ -320,7 +316,7 @@ export function ChatInputBar({
         .catch(() => {})
     }
     const unlisteners: (() => void)[] = []
-    // ⚠️ 事件名（回归 2026-08-30）：后端只发单个 `nuphus-event`（FramedEvent 包装，
+    // ⚠️ 事件名（回归 2026-08-30）：后端只发单个 `clawsnext-event`（FramedEvent 包装，
     // event.type 区分 execution_started/completed/error），独立事件名永远收不到。
     const onNuphusEvent = (payload: unknown) => {
       // ChatInputBar 直连 @tauri-apps/api/event：handler 收到 Event<T>，数据在 .payload
@@ -336,7 +332,7 @@ export function ChatInputBar({
       }
       // 完成/失败不再需要额外处理：阶段转 Finalizing 后角标本身就隐藏（见 visibleAppendQueue）
     }
-    void listen<unknown>('nuphus-event', onNuphusEvent).then(u => {
+    void listen<unknown>('clawsnext-event', onNuphusEvent).then(u => {
       if (!cancelled) unlisteners.push(u)
     })
     refreshAppendQueue()
@@ -389,97 +385,6 @@ export function ChatInputBar({
       onAttachNoticeRef.current?.(`附件添加失败：${failures.join('; ')}`, 'error')
     }
   }
-
-  // ── mode hover 弹窗：展示 Leader/Workflow/Custom 三档，点击切换（悬停桥接防间隙丢失）──
-  const [modeMenuOpen, setModeMenuOpen] = useState(false)
-  const modeMenuRef = useRef<HTMLDivElement>(null)
-  const modeMenuTimer = useRef<number | null>(null)
-  const openModeMenu = useCallback(() => {
-    if (modeMenuTimer.current) window.clearTimeout(modeMenuTimer.current)
-    setModeMenuOpen(true)
-  }, [])
-
-  // ── Custom agents：卡片列表 + 当前激活（弹窗打开时刷新，保证最新）──
-  const [customAgents, setCustomAgents] = useState<CustomAgentConfig[]>([])
-  const [activeCustomId, setActiveCustomId] = useState<string | null>(null)
-  const refreshCustomAgents = useCallback(() => {
-    listCustomAgents()
-      .then(list => setCustomAgents(list || []))
-      .catch(() => {})
-    getActiveCustomAgent()
-      .then(a => setActiveCustomId(a?.id ?? null))
-      .catch(() => {})
-  }, [])
-  useEffect(() => {
-    refreshCustomAgents()
-  }, [refreshCustomAgents])
-  useEffect(() => {
-    if (modeMenuOpen) refreshCustomAgents()
-  }, [modeMenuOpen, refreshCustomAgents])
-  const activeCustom = customAgents.find(c => c.id === activeCustomId) || null
-  const closeModeMenu = useCallback(() => {
-    if (modeMenuTimer.current) window.clearTimeout(modeMenuTimer.current)
-    modeMenuTimer.current = window.setTimeout(() => setModeMenuOpen(false), 160)
-  }, [])
-  useEffect(() => {
-    if (!modeMenuOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setModeMenuOpen(false)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [modeMenuOpen])
-  const selectMode = useCallback(
-    (m: string) => {
-      setModeMenuOpen(false)
-      // 幂等：目标已是当前 mode 时仅关菜单——onToggleWorkAgentMode 是 toggle 语义，
-      // 无条件调用会把已处于 workflow 的模式退回 leader
-      if (m === (mode ?? 'leader')) return
-      if (modeSwitchLock.current) return
-      modeSwitchLock.current = true
-      playUiSound('switch')
-      if (m === 'workflow') {
-        onToggleWorkAgentMode?.()
-      } else if (m === 'custom') {
-        // Custom 需有激活卡片才切换；无卡片由弹窗引导去配置（见弹窗逻辑）
-        onSetMode?.('custom')
-      } else {
-        onSetMode?.('leader')
-      }
-      setTimeout(() => {
-        modeSwitchLock.current = false
-      }, 500)
-    },
-    [mode, onSetMode, onToggleWorkAgentMode],
-  )
-
-  // ── Custom 卡片选择：激活该卡片并切到 custom 模式 ──
-  const selectCustomAgent = useCallback(
-    (agentId: string) => {
-      setModeMenuOpen(false)
-      if (modeSwitchLock.current) return
-      modeSwitchLock.current = true
-      setActiveCustomAgent(agentId)
-        .then(() => {
-          setActiveCustomId(agentId)
-          playUiSound('switch')
-          onSetMode?.('custom')
-        })
-        .catch(() => {})
-        .finally(() => {
-          setTimeout(() => {
-            modeSwitchLock.current = false
-          }, 500)
-        })
-    },
-    [onSetMode],
-  )
-  useEffect(
-    () => () => {
-      if (modeMenuTimer.current) window.clearTimeout(modeMenuTimer.current)
-    },
-    [],
-  )
 
   // ── 推理深度：model chip hover 时弹出选择（点击 model 仍是切换模型；hover 呈现强度档位）──
   const [modelEffortOpen, setModelEffortOpen] = useState(false)
@@ -617,14 +522,6 @@ export function ChatInputBar({
     }
   }, [])
 
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    onInputChange(e.target.value)
-    // auto-resize
-    const ta = e.target
-    ta.style.height = 'auto'
-    ta.style.height = Math.min(ta.scrollHeight, 280) + 'px'
-  }
-
   // ── 状态数据 ──
   const usage = mainTokenUsage || tokenUsage
   const ctxUsed = usage?.inputTokens || 0
@@ -671,14 +568,7 @@ export function ChatInputBar({
       : null
   const ttftDisplay =
     ttftMs && Number.isFinite(ttftMs) && ttftMs > 0 ? fmtDur(Math.round(ttftMs)) : null
-  // 项目目录显示名：取路径末段（兼容 Windows 反斜杠与结尾分隔符），未设置回退空串
-  const projectDirName = projectDir
-    ? projectDir
-        .replace(/[\\/]+$/, '')
-        .split(/[\\/]/)
-        .pop() || projectDir
-    : ''
-  const moodColor = MOOD_COLORS[mood || 'idle'] || MOOD_COLORS.idle
+  // （aui composer 没有状态行：原 StatsLine 的派生数据已移除，组件文件保留。）
   function fmtDur(ms: number): string {
     if (ms < 1000) return `${ms}ms`
     if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
@@ -687,13 +577,20 @@ export function ChatInputBar({
     return `${m}m ${s}s`
   }
 
+  /**
+   * placeholder 走**短文案**（aui 是 "Send a message..."）。
+   *
+   * 长提示一旦进 placeholder 就会换行，textarea 被 scrollHeight 撑高，
+   * 整张输入卡跟着长；StatG 形态里也不留卡外提示行，所以只保留短文案，
+   * 状态信息（模式 / 模型 / ctx）走卡片下方那行 meta。
+   */
   const placeholderText = workflowLocked
-    ? 'WORKFLOW 需要打开全部安全权限，请点击右上角控制面板 → 权限与安全 → 勾选全部权限'
+    ? 'WORKFLOW 需要全部安全权限'
     : mode === 'workflow'
       ? '描述你需要的工作流...'
       : refineState && !refining
         ? t('input.placeholder.refine')
-        : hints[hintIndex] || ''
+        : t('input.placeholder')
 
   return (
     // 注意：不能注册 HTML5 级 onDragOver/onDrop + preventDefault——
@@ -703,7 +600,7 @@ export function ChatInputBar({
     <div className={`chat-input-area${isDragOver ? ' drag-over' : ''}`}>
       <div className="chat-input-body">
         {/* ── Security Bar ── */}
-        {security && (
+        {security && !suppressSecurityPrompt && (
           <SecurityPrompt
             tool={security.tool}
             risk={security.risk as 'low' | 'medium' | 'high' | 'critical'}
@@ -723,16 +620,19 @@ export function ChatInputBar({
           onRemoveFile={onRemoveFile || (() => {})}
           onPreviewFile={onPreviewFile}
         />
-        {/* ── Input row: textarea + send button ── */}
-        <div className="chat-input-row">
-          <div className="chat-input-wrap">
-            <div className="chat-input-edit">
-              <textarea
-                ref={textareaRef as React.LegacyRef<HTMLTextAreaElement>}
-                className={`chat-input ${voicePartial ? 'voice-active ' : ''}${!refineState && !isProcessing ? (hintFade ? 'hint-visible' : 'hint-fade') : ''}`}
+        {/* ── 输入卡（assistant-ui 单行形态）：[+] [文本 flex-grow] [模型] [语音] [发送] ── */}
+        <div className="chat-input-card">
+          <div className="chat-input-edit">
+              {/* assistant-ui ComposerPrimitive.Input：文本由 runtime 的 composer
+                  持有，高度自适应交给它；Enter 不自己提交（submitMode="none"），
+                  提交仍走父级 handleKeyDown 的完整链路（追加/收尾/附件/队列）。 */}
+              <ComposerField
+                text={input}
+                onTextChange={onInputChange}
+                textareaRef={textareaRef}
+                className={`chat-input ${voicePartial ? 'voice-active ' : ''}`}
                 placeholder={placeholderText}
-                value={voicePartial || input}
-                onChange={handleChange}
+                disabled={inputDisabled}
                 onPaste={async e => {
                   // 剪贴板截图/图片 → pendingImages；文件复制 → pendingFiles。
                   const items = e.clipboardData?.items
@@ -811,7 +711,6 @@ export function ChatInputBar({
                   }
                   onInputKeyDown(e)
                 }}
-                disabled={inputDisabled}
               />
               {voicePartial && (
                 <span className="voice-mini-wave-input" aria-hidden>
@@ -828,11 +727,8 @@ export function ChatInputBar({
                 accept="image/*"
               />
             </div>
-          </div>
-        </div>
-        {/* ── 右下角操作组：+ 工具 / 语音 / 发送 固定在整个输入框右下角 ── */}
-        <div className="input-actions">
-          {/* ── 工具入口「+」：附件/图片合并弹窗 ── */}
+              {/* ── 卡片右端操作组：+ / 语音 / 发送（同一 30px flex 行）── */}
+              <div className="input-actions">
           <div className="input-tool-plus-wrap" ref={toolMenuRef}>
             <IconButton
               variant="raw"
@@ -998,250 +894,154 @@ export function ChatInputBar({
                 }}
                 disabled={isStop ? false : !canSend}
               >
-                <MorphIcon icon={isStop ? SquareIcon : SendIcon} size={14} spring="snappy" />
+                <MorphIcon icon={isStop ? SquareIcon : SendIcon} size={16} spring="snappy" />
               </IconButton>
             )
           })()}
+              </div>
         </div>
 
-        {/* ── 统一底栏：全部 flat 文字 + flat 图标，同一视觉语言 ── */}
-        <div className="input-bar">
-          <div className="input-bar-left">
-            {/* ── mode 切换：始终显示；执行时叠加状态点 + 背景呼吸，禁用切换 ── */}
-            <div
-              className="input-bar-mode-wrap"
-              ref={modeMenuRef}
-              onMouseEnter={openModeMenu}
-              onMouseLeave={closeModeMenu}
-            >
-              <span
-                className={`input-bar-chip mode-${mode === 'workflow' ? 'workflow' : mode === 'custom' ? 'custom' : 'leader'}${executing ? ' is-processing' : ''}`}
-                onClick={executing ? undefined : () => setModeMenuOpen(o => !o)}
-              >
-                {executing && (
-                  <span className="input-bar-status-dot" style={{ color: moodColor }} />
-                )}
-                {mode === 'custom' ? (
-                  <>
-                    <IconSparkles size={13} />
-                    <span className="input-bar-mode-text">
-                      {(activeCustom?.name || 'CUSTOM').toUpperCase()}
-                    </span>
-                  </>
-                ) : mode === 'workflow' ? (
-                  <>
-                    <IconWorkflow size={13} />
-                    <span className="input-bar-mode-text">WORKFLOW</span>
-                  </>
-                ) : (
-                  <>
-                    <IconBrain size={13} />
-                    <span className="input-bar-mode-text">LEADER</span>
-                  </>
-                )}
-              </span>
-              {!executing && modeMenuOpen && (
-                <div className="input-bar-mode-menu">
-                  {/* 弹窗 title = 当前对话归属的项目目录。归属由**会话工作台**决定，
-                      此处纯回显（无点击 / 无菜单；管理 · 切换入口在会话栏「项目」行 📁+）。
-                      未设置时回退 input.projectDir 文案 */}
-                  <span
-                    className={`input-bar-mode-title${projectDirName ? ' is-set' : ''}`}
-                    title={projectDir || t('input.projectDir')}
-                  >
-                    <IconFolder size={11} />
-                    <span className="input-bar-mode-title-name">
-                      {projectDirName || t('input.projectDir')}
-                    </span>
-                  </span>
-                  <div
-                    className={`input-bar-mode-option ${mode !== 'workflow' && mode !== 'custom' ? 'active' : ''}`}
-                    onClick={() => selectMode('leader')}
-                  >
-                    <span className="input-bar-mode-option-name mode-leader">Leader</span>
-                    <span className="input-bar-mode-option-desc">
-                      {t('input.mode.leader.desc')}
-                    </span>
-                  </div>
-                  <div
-                    className={`input-bar-mode-option ${mode === 'workflow' ? 'active' : ''}`}
-                    onClick={() => selectMode('workflow')}
-                  >
-                    <span className="input-bar-mode-option-name mode-workflow">Workflow</span>
-                    <span className="input-bar-mode-option-desc">
-                      {t('input.mode.workflow.desc')}
-                    </span>
-                  </div>
-                  {/* ── Custom 档：列出卡片（点击激活+切换）；无卡片引导创建 ── */}
-                  {customAgents.length > 0 ? (
-                    <>
-                      {customAgents.map(agent => (
-                        <div
-                          key={agent.id}
-                          className={`input-bar-mode-option ${mode === 'custom' && agent.id === activeCustomId ? 'active' : ''}`}
-                          onClick={() => selectCustomAgent(agent.id)}
-                        >
-                          <span className="input-bar-mode-option-name mode-custom">
-                            {agent.name}
-                          </span>
-                          <span className="input-bar-mode-option-desc">
-                            {t('input.mode.custom.desc')}
-                          </span>
-                        </div>
-                      ))}
-                      {onManageCustomAgents && (
-                        <div
-                          className="input-bar-mode-manage"
-                          onClick={() => {
-                            setModeMenuOpen(false)
-                            onManageCustomAgents()
-                          }}
-                        >
-                          {t('input.mode.custom.manage')}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div
-                      className="input-bar-mode-option"
-                      onClick={() => {
-                        setModeMenuOpen(false)
-                        onManageCustomAgents?.()
-                      }}
-                    >
-                      <span className="input-bar-mode-option-name mode-custom">Custom</span>
-                      <span className="input-bar-mode-option-desc">
-                        {t('input.mode.custom.create')}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-            {/* ── model chip：点击切换模型；hover 弹出推理强度选择（默认/low/high/max）── */}
-            <div
-              className="input-bar-model"
-              ref={modelEffortRef}
-              onMouseEnter={openModelEffort}
-              onMouseLeave={closeModelEffort}
-            >
-              <span className="input-bar-text input-bar-chip" onClick={onModelSwitch}>
-                {modelLabel || modelName || '—'}
-                {effortMenuAvailable && (
-                  <IconChevronDown
-                    className="input-bar-effort-caret"
-                    aria-hidden
-                    size={9}
-                    strokeWidth={2.5}
+        <div className="chat-input-meta">
+              {/* ── 卡下 meta：左模式，右模型 + ctx（与 StatG 的 composer-meta 同构）── */}
+              <div className="input-bar">
+                <div className="input-bar-left">
+                  {/* ── mode 胶囊：点击展开 Leader / Workflow / Custom 切换 ── */}
+                  <InputBarModeSwitcher
+                    mode={mode}
+                    executing={executing}
+                    onSetMode={onSetMode}
+                    onToggleWorkflowMode={onToggleWorkflowMode}
+                    onManageCustomAgents={onManageCustomAgents}
+                    onError={onModeSwitchError}
                   />
-                )}
-              </span>
-              {effortMenuAvailable && modelEffortOpen && (
-                <div className="input-bar-effort-menu">
-                  {effortAvailable && (
-                    <>
-                      <div
-                        className={`input-bar-effort-option ${!effort ? 'active' : ''}`}
-                        onClick={() => selectEffort(null)}
-                      >
-                        {t('models.reasoningDefault')}
+                  {/* ── model chip：点击切换模型；hover 弹出推理强度选择（默认/low/high/max）── */}
+                  <div
+                    className="input-bar-model"
+                    ref={modelEffortRef}
+                    onMouseEnter={openModelEffort}
+                    onMouseLeave={closeModelEffort}
+                  >
+                    <span className="input-bar-text input-bar-chip" onClick={onModelSwitch}>
+                      <span className="input-bar-model-dot" aria-hidden />
+                      <span className="input-bar-model-name">{modelLabel || modelName || '—'}</span>
+                      {effortMenuAvailable && (
+                        <IconChevronDown
+                          className="input-bar-effort-caret"
+                          aria-hidden
+                          size={9}
+                          strokeWidth={2.5}
+                        />
+                      )}
+                    </span>
+                    {effortMenuAvailable && modelEffortOpen && (
+                      <div className="input-bar-effort-menu">
+                        {effortAvailable && (
+                          <>
+                            <div
+                              className={`input-bar-effort-option ${!effort ? 'active' : ''}`}
+                              onClick={() => selectEffort(null)}
+                            >
+                              {t('models.reasoningDefault')}
+                            </div>
+                            {supportedEfforts.map(e => (
+                              <div
+                                key={e}
+                                className={`input-bar-effort-option ${effort === e ? 'active' : ''}`}
+                                onClick={() => selectEffort(e)}
+                              >
+                                {e}
+                                {e === 'high' ? ` (${t('models.reasoningHighHint')})` : ''}
+                              </div>
+                            ))}
+                          </>
+                        )}
+                        {/* ── 增强模式状态行（只读，无开关）：点击跳设置 → 模型 → 增强判断模型 ── */}
+                        {mode === 'workflow' && <EnhancedModeStatus />}
                       </div>
-                      {supportedEfforts.map(e => (
-                        <div
-                          key={e}
-                          className={`input-bar-effort-option ${effort === e ? 'active' : ''}`}
-                          onClick={() => selectEffort(e)}
-                        >
-                          {e}
-                          {e === 'high' ? ` (${t('models.reasoningHighHint')})` : ''}
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  {/* ── 增强模式状态行（只读，无开关）：点击跳设置 → 模型 → 增强判断模型 ── */}
-                  {mode === 'workflow' && <EnhancedModeStatus />}
-                </div>
-              )}
-            </div>
-            {/* ── 状态：唯一常驻 ctx，迷你进度条 + hover 弹窗详情 ── */}
-            {/* ── 模型运行态组：ctx 用量（唯一常驻元素）+ 连接健康（**仅问题态**）──
-                同一模型的容量与可用性属同族信息，但显示策略相反：
-                ctx 常驻（容量是持续关注的量）；连接健康**健康时完全不渲染**——
-                常驻圆点没有信息量，只在出问题时出现「图标 + 短文本」（如 retry 1/3），
-                点击查看连接记录，恢复即隐藏。 */}
-            <span className="input-bar-model-status">
-              <span className="input-bar-ctx" onMouseEnter={openCtx} onMouseLeave={closeCtx}>
-                <span className="input-bar-ctx-label">ctx</span>
-                <span className="input-bar-ctx-value" style={{ color: ctxColor }}>
-                  {/* used 用状态色（红/黄/绿）暗示进度；sep + cap 中性不抢戏 */}
-                  {ctxUsed > 0 ? formatTokens(ctxUsed) : '--'}
-                  {/* 分母未知也给占位（`302k / --`）：只留分子会被读成「没有总量」。
-                        与 ctx 弹窗里的 capacity 行同口径（2026-10-26 大王实测）。 */}
-                  <span className="input-bar-ctx-sep">/</span>
-                  <span className="input-bar-ctx-cap">
-                    {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
-                  </span>
-                </span>
-                {/* 解码速度/首 token 延迟不占常驻位：明细在下方 ctx 弹窗（ttft / speed 两行） */}
-                {ctxHover && (
-                  <span className="input-bar-ctx-detail">
-                    {/* 七行完整：StatusBar 已显示 cache% / ctx%，弹窗补 tok 数值 + cap 容量 +
-                      cache 命中详情 + step 步数 + time 时长 + ttft 首 token 延迟 + speed 解码速度
-                      ——hover 提供主显示缺失的「绝对值与执行细节」。
-                      标签走 i18n（input.ctx.*）：中文统一 2 字，避免中英混排字数参差 */}
-                    {detailCacheRate >= 0 && (
-                      <span className="input-bar-ctx-row is-strong">
-                        <span className="input-bar-ctx-detail-label">{t('input.ctx.cache')}</span>
-                        <span className="input-bar-ctx-value">{detailCacheRate.toFixed(0)}%</span>
-                      </span>
                     )}
-                    <span className="input-bar-ctx-row">
-                      <span className="input-bar-ctx-detail-label">{t('input.ctx.tokens')}</span>
-                      <span className="input-bar-ctx-value">{formatTokens(detailTokens)}</span>
-                    </span>
-                    {/* 模型上下文容量：ctx 百分比的分母；未知(0)显示 -- 不伪装 */}
-                    <span className="input-bar-ctx-row">
-                      <span className="input-bar-ctx-detail-label">{t('input.ctx.capacity')}</span>
-                      <span className="input-bar-ctx-value">
-                        {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
+                  </div>
+                  {/* ── 状态：唯一常驻 ctx，迷你进度条 + hover 弹窗详情 ── */}
+                  {/* ── 模型运行态组：ctx 用量（唯一常驻元素）+ 连接健康（**仅问题态**）──
+                      同一模型的容量与可用性属同族信息，但显示策略相反：
+                      ctx 常驻（容量是持续关注的量）；连接健康**健康时完全不渲染**——
+                      常驻圆点没有信息量，只在出问题时出现「图标 + 短文本」（如 retry 1/3），
+                      点击查看连接记录，恢复即隐藏。 */}
+                  <span className="input-bar-model-status">
+                    <span className="input-bar-ctx" onMouseEnter={openCtx} onMouseLeave={closeCtx}>
+                      <span className="input-bar-ctx-label">ctx</span>
+                      <span className="input-bar-ctx-value" style={{ color: ctxColor }}>
+                        {/* used 用状态色（红/黄/绿）暗示进度；sep + cap 中性不抢戏 */}
+                        {ctxUsed > 0 ? formatTokens(ctxUsed) : '--'}
+                        {/* 分母未知也给占位（`302k / --`）：只留分子会被读成「没有总量」。
+                              与 ctx 弹窗里的 capacity 行同口径（2026-10-26 大王实测）。 */}
+                        <span className="input-bar-ctx-sep">/</span>
+                        <span className="input-bar-ctx-cap">
+                          {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
+                        </span>
                       </span>
+                      {/* 解码速度/首 token 延迟不占常驻位：明细在下方 ctx 弹窗（ttft / speed 两行） */}
+                      {ctxHover && (
+                        <span className="input-bar-ctx-detail">
+                          {/* 七行完整：StatusBar 已显示 cache% / ctx%，弹窗补 tok 数值 + cap 容量 +
+                            cache 命中详情 + step 步数 + time 时长 + ttft 首 token 延迟 + speed 解码速度
+                            ——hover 提供主显示缺失的「绝对值与执行细节」。
+                            标签走 i18n（input.ctx.*）：中文统一 2 字，避免中英混排字数参差 */}
+                          {detailCacheRate >= 0 && (
+                            <span className="input-bar-ctx-row is-strong">
+                              <span className="input-bar-ctx-detail-label">{t('input.ctx.cache')}</span>
+                              <span className="input-bar-ctx-value">{detailCacheRate.toFixed(0)}%</span>
+                            </span>
+                          )}
+                          <span className="input-bar-ctx-row">
+                            <span className="input-bar-ctx-detail-label">{t('input.ctx.tokens')}</span>
+                            <span className="input-bar-ctx-value">{formatTokens(detailTokens)}</span>
+                          </span>
+                          {/* 模型上下文容量：ctx 百分比的分母；未知(0)显示 -- 不伪装 */}
+                          <span className="input-bar-ctx-row">
+                            <span className="input-bar-ctx-detail-label">{t('input.ctx.capacity')}</span>
+                            <span className="input-bar-ctx-value">
+                              {ctxLimit > 0 ? formatTokens(ctxLimit) : '--'}
+                            </span>
+                          </span>
+                          {/* 步数 / 耗时：唯一出口 resolveTurnCalls / resolveTurnDuration，无兜底。
+                              与消息底部、执行追踪面板读同一份 turnMeta（后端权威）。 */}
+                          <span className="input-bar-ctx-row">
+                            <span className="input-bar-ctx-detail-label">{t('input.ctx.steps')}</span>
+                            <span className="input-bar-ctx-value">{resolveTurnCalls(turnMeta)}</span>
+                          </span>
+                          <span className="input-bar-ctx-row">
+                            <span className="input-bar-ctx-detail-label">{t('input.ctx.time')}</span>
+                            <span className="input-bar-ctx-value">{fmtDur(ctxDurationMs)}</span>
+                          </span>
+                          {/* 生成速度与首 token 延迟：放在总耗时下方，便于按时间维度阅读 */}
+                          {ttftDisplay && (
+                            <span className="input-bar-ctx-row">
+                              <span className="input-bar-ctx-detail-label">{t('input.ctx.ttft')}</span>
+                              <span className="input-bar-ctx-value">{ttftDisplay}</span>
+                            </span>
+                          )}
+                          {tpsDisplay && (
+                            <span className="input-bar-ctx-row">
+                              <span className="input-bar-ctx-detail-label">{t('input.ctx.speed')}</span>
+                              <span className="input-bar-ctx-value">{tpsDisplay} tok/s</span>
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </span>
-                    {/* 步数 / 耗时：唯一出口 resolveTurnCalls / resolveTurnDuration，无兜底。
-                        与消息底部、执行追踪面板读同一份 turnMeta（后端权威）。 */}
-                    <span className="input-bar-ctx-row">
-                      <span className="input-bar-ctx-detail-label">{t('input.ctx.steps')}</span>
-                      <span className="input-bar-ctx-value">{resolveTurnCalls(turnMeta)}</span>
-                    </span>
-                    <span className="input-bar-ctx-row">
-                      <span className="input-bar-ctx-detail-label">{t('input.ctx.time')}</span>
-                      <span className="input-bar-ctx-value">{fmtDur(ctxDurationMs)}</span>
-                    </span>
-                    {/* 生成速度与首 token 延迟：放在总耗时下方，便于按时间维度阅读 */}
-                    {ttftDisplay && (
-                      <span className="input-bar-ctx-row">
-                        <span className="input-bar-ctx-detail-label">{t('input.ctx.ttft')}</span>
-                        <span className="input-bar-ctx-value">{ttftDisplay}</span>
-                      </span>
-                    )}
-                    {tpsDisplay && (
-                      <span className="input-bar-ctx-row">
-                        <span className="input-bar-ctx-detail-label">{t('input.ctx.speed')}</span>
-                        <span className="input-bar-ctx-value">{tpsDisplay} tok/s</span>
-                      </span>
+                    {/* 连接健康：**只在出问题时渲染**（判据与 Badge 内部同源 = apiHealthRailLabel），
+                        健康时不占位、无圆点、无分隔线；点开记录弹窗仅在问题态可达 */}
+                    {apiHealth && apiHealthRailLabel(apiHealth) && (
+                      <div className="input-api-health-rail">
+                        <ApiHealthBadge state={apiHealth} compact onRead={onApiHealthRead} />
+                      </div>
                     )}
                   </span>
-                )}
-              </span>
-              {/* 连接健康：**只在出问题时渲染**（判据与 Badge 内部同源 = apiHealthRailLabel），
-                  健康时不占位、无圆点、无分隔线；点开记录弹窗仅在问题态可达 */}
-              {apiHealth && apiHealthRailLabel(apiHealth) && (
-                <div className="input-api-health-rail">
-                  <ApiHealthBadge state={apiHealth} compact onRead={onApiHealthRead} />
                 </div>
-              )}
-            </span>
-          </div>
+              </div>
         </div>
+
+      {/* aui composer 没有状态行：StatsLine 文件保留，但不再渲染。 */}
       </div>
 
       {/* message 状态栏竖条：附着输入壳右外侧，承载追加消息队列（含角标） */}
@@ -1299,5 +1099,87 @@ export function ChatInputBar({
         onForce={() => onInterrupt?.()}
       />
     </div>
+  )
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ComposerField — assistant-ui ComposerPrimitive.Input 的受控包装
+
+   ChatInputBar 可能脱离聊天 runtime 独立渲染（单测、侧聊壳）。这里自带一个
+   **只装草稿**的 external-store runtime，保证 ComposerPrimitive.Input 永远
+   有 AuiProvider 可依；真正的发送仍走父级 onSend 链路，与 runtime 无关。
+
+   草稿双写：primitive 的文本在 runtime composer 里，业务权威仍是父级 input。
+   两个方向各同步一次，值相等就不动，避免来回 setState。
+   ═══════════════════════════════════════════════════════════════ */
+
+interface ComposerFieldProps {
+  text: string
+  onTextChange: (text: string) => void
+  textareaRef: RefObject<HTMLTextAreaElement | null>
+  className: string
+  placeholder: string
+  disabled?: boolean
+  onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void
+}
+
+function ComposerField(props: ComposerFieldProps) {
+  const runtime = useExternalStoreRuntime<ThreadMessageLike>({
+    messages: [],
+    isRunning: false,
+    convertMessage: m => m,
+    onNew: async () => {},
+  })
+  return (
+    <AssistantRuntimeProvider runtime={runtime}>
+      <ComposerFieldInner {...props} />
+    </AssistantRuntimeProvider>
+  )
+}
+
+function ComposerFieldInner({
+  text,
+  onTextChange,
+  textareaRef,
+  className,
+  placeholder,
+  disabled,
+  onPaste,
+  onKeyDown,
+}: ComposerFieldProps) {
+  const aui = useAui()
+  const composerText = useAuiState(s => s.composer.text)
+  const lastComposerText = useRef(composerText)
+  const lastText = useRef(text)
+
+  useEffect(() => {
+    const composerChanged = composerText !== lastComposerText.current
+    const textChanged = text !== lastText.current
+    lastComposerText.current = composerText
+    lastText.current = text
+    // 用户敲字 → runtime 先变 → 上抛父级；父级变更（历史/斜杠/清空）→ 下沉。
+    if (composerChanged && !textChanged) onTextChange(composerText)
+    else if (textChanged && !composerChanged) aui.composer.setText(text)
+  }, [composerText, text, onTextChange, aui])
+
+  // 首帧：父级已有草稿（恢复会话等）→ 先灌进 runtime，输入框不能空白
+  useEffect(() => {
+    if (text && composerText !== text) aui.composer.setText(text)
+  }, [])
+
+  return (
+    <ComposerPrimitive.Input
+      ref={textareaRef as React.Ref<HTMLTextAreaElement>}
+      className={className}
+      placeholder={placeholder}
+      disabled={disabled}
+      // rows=1：assistant-ui 的自适应高度按 scrollHeight 计算，textarea 默认 rows=2
+      // 时首帧会被撑到 52px（空态输入卡凭空多一行）；显式一行起步，再随内容长高。
+      rows={1}
+      submitMode="none"
+      onPaste={onPaste}
+      onKeyDown={onKeyDown}
+    />
   )
 }

@@ -16,13 +16,13 @@
     目标版本；缺省读 src-tauri/tauri.conf.json 的 version。
 
 .PARAMETER Asset
-    资产名（可多个），如 nuphus-win32-x64-0.2.25.zip。
+    资产名（可多个），如 clawsnext-win32-x64-0.2.25.zip。
     缺省下载该 Release 的全部资产（含 latest.json / .sig 等小文件）。
 
 .EXAMPLE
     powershell -File npm-desktop/fetch-release-asset.ps1
 .EXAMPLE
-    powershell -File npm-desktop/fetch-release-asset.ps1 -Version 0.2.25 -Asset nuphus-win32-x64-0.2.25-setup.exe
+    powershell -File npm-desktop/fetch-release-asset.ps1 -Version 0.2.25 -Asset clawsnext-win32-x64-0.2.25-setup.exe
 #>
 [CmdletBinding()]
 param(
@@ -51,11 +51,11 @@ $fill = "host=github.com`nprotocol=https`n`n" | git credential fill
 $tok = ($fill | Select-String '^password=').Line -replace '^password=',''
 if (-not $tok) { throw 'no GitHub token from git credential fill' }
 $h = @{ Authorization = "Bearer $tok"; Accept = 'application/vnd.github+json' }
-$apiProxy = if ($env:NUPHUS_GITHUB_PROXY) { $env:NUPHUS_GITHUB_PROXY } else { '' }
+$apiProxy = if ($env:CLAWSNEXT_GITHUB_PROXY) { $env:CLAWSNEXT_GITHUB_PROXY } else { '' }
 if ($apiProxy) {
-    $rel = Invoke-RestMethod -Proxy $apiProxy -Uri "https://api.github.com/repos/mrpulor-gh/nuphus/releases/tags/v$Version" -Headers $h
+    $rel = Invoke-RestMethod -Proxy $apiProxy -Uri "https://api.github.com/repos/linboxun-hub/clawsnext/releases/tags/v$Version" -Headers $h
 } else {
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/mrpulor-gh/nuphus/releases/tags/v$Version" -Headers $h
+    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/linboxun-hub/clawsnext/releases/tags/v$Version" -Headers $h
 }
 Remove-Variable tok, fill -ErrorAction SilentlyContinue
 
@@ -73,7 +73,7 @@ foreach ($name in $want) {
     $expect = $digests[$name]
     if (-not $expect) { Write-Warn "no Release API digest for $name - refusing unverified download"; $failed += $name; continue }
     $ok = $false
-    foreach ($src in @("https://gh-proxy.com/https://github.com/mrpulor-gh/nuphus/releases/download/v$Version/$name", "https://github.com/mrpulor-gh/nuphus/releases/download/v$Version/$name")) {
+    foreach ($src in @("https://gh-proxy.com/https://github.com/linboxun-hub/clawsnext/releases/download/v$Version/$name", "https://github.com/linboxun-hub/clawsnext/releases/download/v$Version/$name")) {
         $isMirror = $src -like '*gh-proxy*'
         $from = if ($isMirror) { 'mirror' } else { 'github+proxy' }
         if ($isMirror) {

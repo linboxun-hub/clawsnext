@@ -48,6 +48,26 @@ const CONTENT_STALL_WARN: Duration = Duration::from_secs(60);
 /// 损失的仅是 token 统计。
 const USAGE_GRACE: Duration = Duration::from_secs(3);
 
+/// 流式读取期间的取消轮询周期（与工具层 `registry::CANCEL_POLL_INTERVAL` 同档）。
+///
+/// 存在的理由：`stream.next()` 的等待（idle 60s / 首 chunk 60s）是**阻塞**的，
+/// cancel_flag 只在读循环顶部检查——用户点「强制终止」后最长要等满一个超时
+/// 周期才收敛，UI 一直转圈，体感即「终止无效」（2026-11-29 实测回归）。
+/// 读等待与轮询竞速后，命中在 ~150ms 内返回 Cancelled。
+const STREAM_CANCEL_POLL: Duration = Duration::from_millis(150);
+
+/// 取消轮询 future：flag 置位即完成；`None`（纯库 / 无取消面）时**永不完成**，
+/// 等价于该竞速分支不参与，而不是「立刻算已取消」。
+async fn wait_stream_cancel(flag: Option<&AtomicBool>) {
+    let Some(flag) = flag else {
+        std::future::pending::<()>().await;
+        return;
+    };
+    while !flag.load(Ordering::SeqCst) {
+        tokio::time::sleep(STREAM_CANCEL_POLL).await;
+    }
+}
+
 /// 流终止原因——`send_chat_stream` 读循环的唯一收敛出口。
 ///
 /// 之所以需要它：OpenAI 兼容协议有**三个**合法的正常结束点——
@@ -649,12 +669,19 @@ impl ChatCompletionsTransport {
             }
             // 本轮耗时取样点：与请求发出同点，失败诊断里的 elapsed 由此起算
             let started = std::time::Instant::now();
-            let response = match tokio::time::timeout(
-                self.first_chunk_timeout(),
-                req.json(&body).send(),
-            )
-            .await
-            {
+            // 首 chunk 等待与**取消**竞速（2026-11-29 修）：与 chunk 读等待同款
+            // 问题——`send()` 会阻塞在本超时里（最长 60s），期间不检查 cancel_flag，
+            // 用户点「强制终止」得不到响应。竞速后命中即刻返回 Cancelled。
+            let response = match tokio::select! {
+                biased;
+                res = tokio::time::timeout(
+                    self.first_chunk_timeout(),
+                    req.json(&body).send(),
+                ) => res,
+                _ = wait_stream_cancel(cancel_flag) => {
+                    return Err(crate::NuphusError::LLM(crate::LLMError::Cancelled));
+                }
+            } {
                 Ok(Ok(r)) => r,
                 Ok(Err(e)) => {
                     let is_connect_err = Self::is_connection_error(&e);
@@ -816,7 +843,20 @@ impl ChatCompletionsTransport {
                     } else {
                         self.idle_chunk_timeout()
                     };
-                    let timed = tokio::time::timeout(idle, stream.next()).await;
+                    // chunk 等待与**取消**竞速（2026-11-29 修）：取消标志此前只在
+                    // 本循环顶部检查，而循环会阻塞在这个 timeout 里最长 60s
+                    // （推理模型思考停顿 / content stall 时没有 chunk 流动）。
+                    // 用户点「强制终止」后 UI 一直转到超时，体感即「终止无效」。
+                    // 与取消轮询竞速后，命中即刻返回 Cancelled，终止在 ~150ms 内
+                    // 生效；`biased` 下数据与取消同时就绪仍优先采用数据（下一轮
+                    // 顶部检查点收敛），不吞已到达的 chunk。
+                    let timed = tokio::select! {
+                        biased;
+                        res = tokio::time::timeout(idle, stream.next()) => res,
+                        _ = wait_stream_cancel(cancel_flag) => {
+                            return Err(crate::NuphusError::LLM(crate::LLMError::Cancelled));
+                        }
+                    };
                     let chunk = match timed {
                         Ok(Some(Ok(b))) => b,
                         Ok(Some(Err(e))) => {
@@ -2786,6 +2826,71 @@ mod salvage_tests {
             .collect();
         assert_eq!(full_text, text, "分片投递不得损坏多字节字符");
         assert!(!full_text.contains('\u{fffd}'));
+    }
+
+    /// 强制终止的响应速度（2026-11-29 回归）。
+    ///
+    /// 失效形状：流「活着但不出数据」时（推理模型思考停顿 / content stall），读循环
+    /// 阻塞在 idle 超时（60s）里，而取消标志只在循环**顶部**检查——用户点「强制
+    /// 终止」后 UI 要转到超时才收敛，体感即「终止无效」。修复：读等待与取消轮询
+    /// 竞速（`wait_stream_cancel`）。
+    ///
+    /// 本测试用「发完响应头 + 一个内容 chunk 就永久沉默」的 stall server：置位
+    /// 取消后必须在远小于 idle 超时的时间内收敛为 `Cancelled`。修复前本测试会
+    /// 干等 60s 再以 chunk-timeout 失败。
+    #[tokio::test]
+    async fn test_cancel_during_idle_stream_returns_promptly() {
+        use std::time::Instant;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 8192];
+                    let _ = tokio::time::timeout(Duration::from_secs(2), sock.read(&mut buf)).await;
+                    let _ = sock
+                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n")
+                        .await;
+                    let _ = sock
+                        .write_all(b"data: {\"choices\":[{\"delta\":{\"content\":\"half\"}}]}\n\n")
+                        .await;
+                    let _ = sock.flush().await;
+                    // 装死：直到测试结束都不再发任何字节（不发 [DONE]、不断连）
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                });
+            }
+        });
+
+        let transport = ChatCompletionsTransport::new(test_config(port));
+        let (_events, emitter) = collect_events();
+        let flag = Arc::new(AtomicBool::new(false));
+
+        // 200ms 后置位取消——模拟用户点「强制终止」
+        let flag2 = flag.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            flag2.store(true, Ordering::SeqCst);
+        });
+
+        let started = Instant::now();
+        let result = transport
+            .send_chat_request_streaming(request_body(), Some(&flag), emitter)
+            .await;
+        let elapsed = started.elapsed();
+
+        assert!(
+            matches!(
+                result,
+                Err(crate::NuphusError::LLM(crate::LLMError::Cancelled))
+            ),
+            "取消应收敛为 Cancelled，实测: {:?}",
+            result.err()
+        );
+        assert!(
+            elapsed < Duration::from_secs(5),
+            "取消应在远小于 idle 超时（60s）内生效，实测 {elapsed:?}——读等待未与取消竞速"
+        );
     }
 }
 

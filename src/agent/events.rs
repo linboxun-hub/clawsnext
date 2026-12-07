@@ -1,7 +1,7 @@
 //! NuphusEvent — Typed frontend event protocol
 //!
 //! Replaces the old ExecutionLineType string events.
-//! Single `nuphus-event` Tauri event, distinguishing variants via serde tagged enum.
+//! Single `clawsnext-event` Tauri event, distinguishing variants via serde tagged enum.
 //! Frontend no longer needs to parse colon-separated strings to extract tool names/parameters.
 
 use serde::{Deserialize, Serialize};

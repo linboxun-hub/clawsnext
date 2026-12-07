@@ -1,4 +1,4 @@
-//! Nuphus Tauri application entry
+//! ClawsNext Tauri application entry
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -50,6 +50,7 @@ fn spawn_exit_flush_and_exit(app: tauri::AppHandle) {
     let persist_app = app.clone();
     std::thread::spawn(move || {
         let persist = || {
+            crate::commands::shutdown_embed(&persist_app);
             if let Some(state) = persist_app.try_state::<crate::state::AppState>() {
                 // 快照保护名单先于 runtime 锁收集，避免嵌套加锁
                 let protected =
@@ -241,17 +242,18 @@ fn main() {
     }
 
     // Install panic hook to persist panic info to file (preserved even if terminal closes)
-    // dev 沙箱：NUPHUS_DATA_DIR 非空时 panic 日志写入沙箱，避免覆盖正式安装版的
-    // %USERPROFILE%\.nuphus\panic.log；未设置时保持原拼法不变。
-    let panic_path = match std::env::var("NUPHUS_DATA_DIR") {
-        Ok(dir) if !dir.trim().is_empty() => std::path::PathBuf::from(dir).join("panic.log"),
-        _ => std::env::var("USERPROFILE")
-            .or_else(|_| std::env::var("HOME"))
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|_| std::path::PathBuf::from("."))
-            .join(".nuphus")
-            .join("panic.log"),
-    };
+    // dev 沙箱：CLAWSNEXT_DATA_DIR 非空时 panic 日志写入沙箱，避免覆盖正式安装版的
+    // %USERPROFILE%\.clawsnext\panic.log；未设置时保持原拼法不变。
+    let panic_path =
+        match std::env::var("CLAWSNEXT_DATA_DIR").or_else(|_| std::env::var("NUPHUS_DATA_DIR")) {
+            Ok(dir) if !dir.trim().is_empty() => std::path::PathBuf::from(dir).join("panic.log"),
+            _ => std::env::var("USERPROFILE")
+                .or_else(|_| std::env::var("HOME"))
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|_| std::path::PathBuf::from("."))
+                .join(".clawsnext")
+                .join("panic.log"),
+        };
     std::panic::set_hook(Box::new(move |info| {
         let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
             s.to_string()
@@ -281,20 +283,22 @@ fn main() {
     // 上面的 `task` 子命令分支已提前 return，不会走到这里；其余启动形态（快捷方式、
     // 开始菜单、托盘重开）一律受守卫约束。
     //
-    // dev / 自动化需要两个实例并存时设 NUPHUS_ALLOW_MULTI_INSTANCE=1 绕过，默认拦截。
+    // dev / 自动化需要两个实例并存时设 CLAWSNEXT_ALLOW_MULTI_INSTANCE=1 绕过，默认拦截。
     // 拦截不是静默退出：第二实例的 argv/cwd 交给第一实例，回调里还原并聚焦主窗
     // （用户感知为「点图标 = 打开已有窗口」，与托盘「显示」同一套动作）。
-    let allow_multi_instance = std::env::var("NUPHUS_ALLOW_MULTI_INSTANCE")
+    let allow_multi_instance = std::env::var("CLAWSNEXT_ALLOW_MULTI_INSTANCE")
+        .or_else(|_| std::env::var("NUPHUS_ALLOW_MULTI_INSTANCE"))
         .map(|v| v.trim() == "1")
         .unwrap_or(false);
     if allow_multi_instance {
         tracing::warn!(
-            "[SingleInstance] NUPHUS_ALLOW_MULTI_INSTANCE=1，本次允许多开（调试用，勿用于发布）"
+            "[SingleInstance] CLAWSNEXT_ALLOW_MULTI_INSTANCE=1，本次允许多开（调试用，勿用于发布）"
         );
     }
 
-    let mut builder =
-        preview_protocol::register(tauri::Builder::default()).manage(state::AppState::default());
+    let mut builder = preview_protocol::register(tauri::Builder::default())
+        .manage(state::AppState::default())
+        .manage(commands::ClawsHerdrEmbedState::default());
 
     // 必须是**第一个** plugin（官方硬要求）：插件按注册顺序执行，第二实例要在其余
     // setup 之前被裁掉——否则会先建 splash/主窗、抢全局热键、抢 18771 门铃端口。
@@ -327,9 +331,13 @@ fn main() {
     // updater —— 否则启动 5 秒后会自动向官方源查版本：debug 包会因版本号低于官方
     // 而提示「可更新」，release 包一旦点「安装」就会用官方安装包覆盖正式安装版。
     // 纯上游 release（无沙箱后缀）行为不变；也可用 NUPHUS_DISABLE_UPDATER=1 显式关闭。
+    // 更新器插件**始终注册**（自定义 command 需要它构造动态 endpoint 的 updater）。
+    // 但它编译期 endpoint 指向 `.invalid` 保留域名 → 插件自身的 check 路径永远不会
+    // 外联；真正可用的检查走 commands::check_app_update（用户自配源）。
+    // 只有显式设 NUPHUS_DISABLE_UPDATER=1 才完全不注册（此时更新相关 command 不可用）。
     let updater_disabled = std::env::var("NUPHUS_DISABLE_UPDATER")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-        .unwrap_or(cfg!(debug_assertions) || nuphus::utils::sandbox_suffix().is_some());
+        .unwrap_or(false);
 
     let builder = builder.plugin(tauri_plugin_dialog::init());
     let builder = if updater_disabled {
@@ -366,12 +374,38 @@ let key = shortcut.to_string();
                             return;
                         }
 
-                        let state = app.state::<crate::state::AppState>();
-                        let engine = state.workflow_engine.clone();
-                        let signals = state.signals.clone();
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move {
+                            // state 在 spawn 内取：`State<'_, AppState>` 借自 app，
+                            // 提前到闭包外会把 &AppHandle 的借用移进 'static 任务
+                            // （E0521）。app 此处是 owned clone，借用随任务存活。
+                            let state = app.state::<crate::state::AppState>();
+                            let signals = state.signals.clone();
                             let active_id = nuphus::workflow::hud_control::active_id(&signals);
+                            // ── Ctrl+Shift+Q = 强制终止：主会话与工作流**通吃** ──
+                            // 旧实现先解析 active_id，取不到就弹「当前没有正在运行的
+                            // 工作流」并 return——Leader 会话按这个全局停止键毫无反应，
+                            // 与它广告的语义（stop）相反。interrupt 命令内部本来就
+                            // 同时做三件事：取消活动工作流（有则取消）+ 置 cancel_flag
+                            // + 杀前台进程，直接复用即可（2026-11-29 修）。
+                            if key.contains('Q') && key.contains("Shift") {
+                                match crate::commands::process::lifecycle::interrupt(state).await {
+                                    Ok(report) => {
+                                        tracing::info!("[Hotkey] Ctrl+Shift+Q 强制终止: {}", report);
+                                        crate::commands::hud::show(&app, "已请求强制终止", "info", 0);
+                                    }
+                                    Err(e) => {
+                                        tracing::error!("[Hotkey] Ctrl+Shift+Q 中断失败: {e}");
+                                        crate::commands::hud::show(
+                                            &app,
+                                            &format!("强制终止失败：{e}"),
+                                            "warning",
+                                            0,
+                                        );
+                                    }
+                                }
+                                return;
+                            }
                             // 旧实现是 `if let Some(id) = active_id { ... }` 且**没有 else**：
                             // 取不到活动工作流时两个快捷键都静默失效，用户按了毫无反馈
                             // （active_id 由执行器 set_active/clear_active 维护）。
@@ -386,7 +420,7 @@ let key = shortcut.to_string();
                                 return;
                             };
                             {
-                                let engine = engine.read().await;
+                                let engine = state.workflow_engine.read().await;
                                 // Ctrl+Q = 暂停/继续切换
                                 if key.contains('Q') && !key.contains("Shift") {
                                     if engine.is_paused(&id).await {
@@ -397,12 +431,6 @@ let key = shortcut.to_string();
                                         tracing::info!("[Hotkey] Ctrl+Q 暂停: {}", id);
                                     }
                                 }
-                                // Ctrl+Shift+Q = 终止
-                                else if key.contains('Q') && key.contains("Shift") {
-                                    engine.cancel_workflow(&id).await;
-                                    nuphus::workflow::hud_control::mark_user_cancelled();
-                                    tracing::info!("[Hotkey] Ctrl+Shift+Q 终止: {}", id);
-                                }
                             }
                         });
                     }
@@ -410,6 +438,11 @@ let key = shortcut.to_string();
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
+            commands::check_app_update,
+            commands::install_app_update,
+            commands::launch_clawsherdr,
+            commands::embed_clawsherdr,
+            commands::close_clawsherdr,
             commands::list_memories,
             commands::update_memory,
             commands::delete_memory,
@@ -465,6 +498,8 @@ let key = shortcut.to_string();
             commands::get_browser_cdp_url,
             commands::set_browser_cdp_url,
             commands::get_browser_connection,
+            commands::get_captcha_settings,
+            commands::set_captcha_settings,
             commands::test_browser_cdp_url,
             commands::detect_cdp_browsers,
             // -- 数据目录（只读列举；路径解析 + 存在性判定）--
@@ -709,6 +744,27 @@ commands::set_raise_on_done,
             commands::hud::hud_stop,
             commands::export_error_log,
             commands::file_ops::copy_file_as,
+            // -- 右侧「文件」面板：目录单层列举 --
+            commands::rail_files::rail_list_dir,
+            // -- 右侧「变更 / 提交」面板：git status / diff / stage / commit --
+            commands::rail_git::rail_git_status,
+            commands::rail_git::rail_git_diff,
+            commands::rail_git::rail_git_stage,
+            commands::rail_git::rail_git_commit,
+            // -- 右侧「终端」面板：PTY 会话（spawn / write / resize / kill） --
+            commands::rail_terminal::rail_terminal_spawn,
+            commands::rail_terminal::rail_terminal_write,
+            commands::rail_terminal::rail_terminal_resize,
+            commands::rail_terminal::rail_terminal_kill,
+            commands::rail_terminal::rail_terminal_session_count,
+            // -- 右侧「Stata」面板：安装探测 + 批处理执行 + 产物列举 --
+            commands::rail_stata::stata_detect,
+            commands::rail_stata::stata_run,
+            commands::rail_stata::stata_cancel,
+            commands::rail_stata::stata_artifacts,
+            commands::rail_stata::stata_config_get,
+            commands::rail_stata::stata_config_set,
+            commands::rail_stata::stata_run_count,
             // -- Speech-to-text --
             speech::commands::stt_start,
             speech::commands::stt_stop,
@@ -721,6 +777,9 @@ commands::set_raise_on_done,
             // -- 文件预览（AI 回复路径点击） --
             commands::read_file,
             commands::read_file_base64,
+            commands::read_dta_preview,
+            commands::file_metadata,
+            commands::read_office_preview,
             commands::open_path,
             commands::reveal_path,
             // -- 用户图片入库（皮肤背景/头像：复制进应用数据目录，前端只存路径）--
@@ -771,7 +830,10 @@ commands::set_raise_on_done,
             // ── 便携模式桌面快捷方式自建 ──
             // npm 一键安装 / 手工拷贝的便携 exe 不经安装器 → 无桌面图标，用户找不到。
             // 仅便携模式且 .lnk 不存在时创建一次；NSIS/Program Files 安装自动跳过。
-            crate::shortcut::ensure_portable_desktop_shortcut();
+            // 必须放后台线程：内部要拉起一次 PowerShell（COM 写 .lnk），冷启动实测
+            // 可达 9~20s。留在主线程上会拖住 setup 返回，进而把 agent 的收尾窗口动作
+            // 一起堵住（2026-11-20 实测第一条消息「Thinking…」卡 52s 的直接原因）。
+            std::thread::spawn(crate::shortcut::ensure_portable_desktop_shortcut);
 
             // ── wry 拖放注册修复 ──
             // main 窗口必须以 visible=true 创建，否则 WebView2 内部子窗口未就绪，
@@ -1330,7 +1392,7 @@ commands::set_raise_on_done,
 
             tauri::tray::TrayIconBuilder::new()
                 .icon(icon)
-                .tooltip("Nuphus - 协同共生桌面助手")
+                .tooltip("ClawsNext - 智慧协作伙伴")
                 .menu(&menu)
                 .on_menu_event(|app, event| {
                     match event.id().as_ref() {

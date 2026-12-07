@@ -35,7 +35,7 @@ impl Callback {
                             let _ = tx.send(params);
                             (
                                 axum::http::StatusCode::OK,
-                                "Return to Nuphus to complete sign-in.",
+                                "Return to ClawsNext to complete sign-in.",
                             )
                         } else {
                             (

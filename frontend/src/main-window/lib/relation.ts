@@ -1,7 +1,7 @@
 // Relationship Config — 身份关系设置
 
-const LS_ASSISTANT_NAME = 'nuphus_rel_assistant'
-const LS_USER_LABEL = 'nuphus_rel_user_label'
+const LS_ASSISTANT_NAME = 'clawsnext_rel_assistant'
+const LS_USER_LABEL = 'clawsnext_rel_user_label'
 
 export interface RelationConfig {
   assistantName: string
@@ -9,7 +9,7 @@ export interface RelationConfig {
 }
 
 const DEFAULTS: RelationConfig = {
-  assistantName: 'Nuphus',
+  assistantName: 'ClawsNext',
   userLabel: 'USER',
 }
 

@@ -33,6 +33,79 @@
   animation: none;
 }
 
+/* ── 右栏形态（.is-rail）──
+   作为右侧 Tab 面板的一项嵌在 .rail-body 里：几何完全交给右栏，浮动态的
+   定位 / 圆角 / 阴影 / 磨砂一律退掉。保留的是内部 flex 骨架（顶栏 / 消息区 /
+   输入区），那部分与落点无关。
+   拖拽手柄、拉伸把手、放大还原、收起四个控件由组件在 is-rail 下直接不渲染
+   （不是藏起来）——它们会进可达性树，藏了屏幕阅读器照样念得到。 */
+.scp-panel.is-rail {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--panel-bg);
+  /* 右栏自己会做全屏 / 调宽，不需要再来一次进场动画 */
+  animation: none;
+}
+/* 右栏里不该出现「最小化」：tab 切换就是收起，语义重复 */
+.scp-panel.is-rail.is-minimized {
+  display: flex;
+}
+
+/* 右栏面板的容器：吃满 .rail-body（后者是 flex column + overflow hidden） */
+.rail-sidechat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+/* 没有会话时的空态：与其它 rail 面板的空态同一套留白 */
+.rail-sidechat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 24px;
+  color: var(--fg-4);
+  text-align: center;
+}
+.rail-sidechat-empty-title {
+  font-size: var(--fz-sm);
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.rail-sidechat-empty-hint {
+  max-width: 260px;
+  font-size: var(--fz-xs);
+  line-height: 1.6;
+  color: var(--fg-5);
+}
+.rail-sidechat-empty-btn {
+  margin-top: 4px;
+  padding: 5px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-sidechat-empty-btn:hover {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+
 /* 最小化 = 完全收起：面板整体从视口与可达性树里消失 */
 .scp-panel.is-minimized {
   display: none;

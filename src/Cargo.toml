@@ -3,10 +3,10 @@ name = "nuphus"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/mrpulor-gh/nuphus"
-homepage = "https://github.com/mrpulor-gh/nuphus"
-description = "Nuphus - 协同共生桌面助手"
-authors = ["Nuphus Team"]
+repository = "https://github.com/linboxun-hub/clawsnext"
+homepage = "https://github.com/linboxun-hub/clawsnext"
+description = "ClawsNext - local-first AI desktop companion"
+authors = ["ClawsNext Team"]
 
 [lib]
 name = "nuphus"

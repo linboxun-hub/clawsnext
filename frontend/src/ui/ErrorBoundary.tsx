@@ -8,7 +8,7 @@ import en from '../locales/en'
 
 function eb(key: string): string {
   const lang =
-    (typeof window !== 'undefined' ? localStorage.getItem('nuphus_language') : null) || 'zh'
+    (typeof window !== 'undefined' ? localStorage.getItem('clawsnext_language') : null) || 'zh'
   const pack = lang === 'en' ? en : zh
   return (pack as Record<string, string>)[key] || (zh as Record<string, string>)[key] || key
 }

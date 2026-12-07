@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 
-export const PROBLEMS_HEIGHT_KEY = 'nuphus.workflow.problems.height'
+export const PROBLEMS_HEIGHT_KEY = 'clawsnext.workflow.problems.height'
 const DEFAULT_HEIGHT = 220
 export function useProblemsResize() {
   const panelRef = useRef<HTMLDivElement>(null)

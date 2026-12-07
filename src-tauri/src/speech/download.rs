@@ -336,6 +336,6 @@ mod tests {
     #[test]
     fn target_dir_matches_engine_candidate() {
         let dir = target_dir().expect("data_dir resolvable on dev machine");
-        assert!(dir.ends_with("Nuphus\\models\\stt") || dir.ends_with("Nuphus/models/stt"));
+        assert!(dir.ends_with("ClawsNext\\models\\stt") || dir.ends_with("ClawsNext/models/stt"));
     }
 }

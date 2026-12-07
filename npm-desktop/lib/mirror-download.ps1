@@ -16,7 +16,7 @@
 #       if (Invoke-MirrorDownload -Url $mirrorUrl -OutFile $tmp) { ... }
 
 # 每主机缓存测速结果：测一次、全程复用；某次下载失败即清该主机缓存，重测换节点
-$script:NuphusMirrorFastIp = @{}
+$script:ClawsNextMirrorFastIp = @{}
 
 function Get-GhProxyIpList {
     param([Parameter(Mandatory = $true)][string]$HostName)
@@ -66,10 +66,10 @@ function Invoke-MirrorDownload {
     )
     $mirrorHost = ([Uri]$Url).Host
     for ($i = 1; $i -le $Attempts; $i++) {
-        $ip = $script:NuphusMirrorFastIp[$mirrorHost]
+        $ip = $script:ClawsNextMirrorFastIp[$mirrorHost]
         if (-not $ip) {
             $ip = Select-FastMirrorIp -ProbeUrl $Url
-            $script:NuphusMirrorFastIp[$mirrorHost] = $ip
+            $script:ClawsNextMirrorFastIp[$mirrorHost] = $ip
         }
         $curlArgs = @('-k', '--http1.1', '--fail', '--location', '--continue-at', '-',
             '--max-time', "$MaxTimeSec", '-s', '-S', '-o', $OutFile)
@@ -82,7 +82,7 @@ function Invoke-MirrorDownload {
             return $true
         }
         Write-Host ("    [mirror] attempt {0} failed (curl exit {1}, node {2}) - re-probing" -f $i, $p.ExitCode, $ip) -ForegroundColor Yellow
-        $script:NuphusMirrorFastIp[$mirrorHost] = $null
+        $script:ClawsNextMirrorFastIp[$mirrorHost] = $null
     }
     return $false
 }

@@ -147,7 +147,7 @@ impl ToolRegistry {
         let mut schemas = vec![
             tool_def(
                 "desktop_targets_list",
-                "查询本机运行窗口和已登记应用，返回 app_ref/window_ref 与 is_self。先依据用户任务选择目标；提交任务时前台通常是 Nuphus，不代表它是任务目标。",
+                "查询本机运行窗口和已登记应用，返回 app_ref/window_ref 与 is_self。先依据用户任务选择目标；提交任务时前台通常是 ClawsNext，不代表它是任务目标。",
                 json_props! { "query" => obj!("type"="string","description"="可选应用名称或窗口标题查询"),
                     "cursor" => obj!("type"="integer","minimum"=0,"description"="下一页使用返回的 next_cursor 并保持相同 query") },
                 &[],
@@ -497,6 +497,10 @@ impl ToolRegistry {
                 json_props! {
                     "path" => obj!("type"="string","description"="Save path")
                 },
+                &[]),
+            tool_def("browser_handle_captcha",
+                "Detect and solve a visible CAPTCHA challenge now. Uses the global CAPTCHA automation setting; supports image CAPTCHA and slider adapters. Automatic hooks also run this after navigation/click/type/press/exec/wait when enabled.",
+                serde_json::json!({}),
                 &[]),
             tool_def("browser_close",
                 "Close browser and free resources.",

@@ -178,12 +178,7 @@ export function ProcessStream({
 }: ProcessStreamProps) {
   const t = useLanguage().t
   const { stages, orphan } = useMemo(() => buildStages(timeline || []), [timeline])
-  const tasks = useMemo(
-    () => (timeline || []).filter(e => e.kind === 'task'),
-    [timeline],
-  )
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const [foldTotals, setFoldTotals] = useState(false)
 
   // 回合耗时：执行中从挂载时刻起算（组件随当前回合挂载），100ms 一跳。
   const [elapsedMs, setElapsedMs] = useState(0)
@@ -197,30 +192,7 @@ export function ProcessStream({
 
   const toggle = (k: string) => setOpen(prev => ({ ...prev, [k]: !prev[k] }))
 
-  // 回合合计
-  const totals = useMemo(() => {
-    const calls = (timeline || []).filter(e => e.kind === 'tool_call')
-    const b: Record<Bucket, number> = {
-      create: 0, edit: 0, cmd: 0, read: 0, search: 0, web: 0,
-      screen: 0, desktop: 0, app: 0, kill: 0, mem: 0, other: 0,
-    }
-    let failed = 0
-    for (const c of calls) {
-      b[bucketOf(c.toolName || '')] += 1
-      if (c.status === 'error') failed += 1
-    }
-    return {
-      batches: stages.length,
-      calls: toolCallCount ?? calls.length,
-      failed,
-      commands: b.cmd,
-      reads: b.read,
-      files: b.create + b.edit,
-      web: b.web,
-    }
-  }, [timeline, stages, toolCallCount])
-
-  if (!stages.length && !tasks.length && !orphan.length) return null
+  if (!stages.length && !orphan.length) return null
 
   return (
     <div className="ps-stream">
@@ -268,52 +240,11 @@ export function ProcessStream({
         )
       })}
 
-      {tasks.length > 0 && (
-        <div className={`ps-task${open.task ? ' open' : ''}`}>
-          <div className="ps-task-head" onClick={() => toggle('task')}>
-            <span className="ps-task-title">
-              {t('thinking.tasksFinished', String(tasks.length))}
-            </span>
-            <svg className="ps-chev" viewBox="0 0 10 10" aria-hidden="true">
-              <path d="M3.6 2 6.6 5 3.6 8" />
-            </svg>
-          </div>
-          <div className="ps-task-fold">
-            <div className="ps-task-fold-in">
-              {tasks.map(e => (
-                <div className={`ps-task-item${e.status === 'error' ? ' failed' : ''}`} key={e.id}>
-                  <span className="ps-task-name">{e.summary || e.text || e.id}</span>
-                  <span className="ps-task-meta">
-                    {e.status === 'error' ? 'failed' : e.durationMs != null ? `${(e.durationMs / 1000).toFixed(1)}s` : 'done'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 任务摘要已移到聊天区右上角“摘要”开关，不再在消息流里重复展开。 */}
 
-      {completed && totals.calls > 0 && (
-        <div className="ps-total">
-          <b>{t('thinking.totalLabel')}</b>
-          <span className="ps-total-txt">
-            {[
-              t('thinking.batches', String(totals.batches)),
-              t('thinking.calls', String(totals.calls)),
-              totals.failed ? t('thinking.failed', String(totals.failed)) : '',
-              totals.commands ? t('thinking.commands', String(totals.commands)) : '',
-              totals.reads ? t('thinking.reads', String(totals.reads)) : '',
-              totals.files ? t('thinking.files', String(totals.files)) : '',
-              totals.web ? t('thinking.web', String(totals.web)) : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-          <button type="button" onClick={() => setFoldTotals(v => !v)}>
-            {foldTotals ? t('thinking.showBatches') : t('thinking.foldBatches')}
-          </button>
-        </div>
-      )}
+      {/* 合计行已按定稿删除：过程行本身已逐条列出做了什么，合计是把同一信息
+          再数一遍；且思考结束整行消失后，合计行会成为界面里唯一不消失的残留物。
+          （定稿依据见 preview/harness-ui/states.html） */}
 
       {isThinking && (
         <div className="ps-status">
@@ -323,11 +254,6 @@ export function ProcessStream({
           </span>
           <span className="ps-status-sep">·</span>
           <span className="ps-status-label">{t('thinking.running')}</span>
-          {onExpand && (
-            <button type="button" className="ps-status-review" onClick={onExpand}>
-              {t('thinking.review')}
-            </button>
-          )}
         </div>
       )}
     </div>

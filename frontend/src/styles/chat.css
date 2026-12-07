@@ -1,7 +1,11 @@
+/* assistant-ui 默认令牌：必须在所有 shell 样式之前，后面才能按需覆盖 */
+@import './aui-theme.css';
 @import './tokens.css';
 @import './turn-rail.css';
 @import './chat-messages.css';
 @import './process-stream.css';
+@import './chat-shell.css';
+@import './right-rail.css';
 @import './chat-input.css';
 @import './video-progress.css';
 @import './chat-terminal.css';

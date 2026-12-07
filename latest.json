@@ -1,19 +1,6 @@
 {
-  "version": "1.4.0",
-  "notes": "## [1.4.0]\n\n### Added\n\n- **工作流图像产物列表与本地视频首帧**：`model.image` 在主捕获之外按生成顺序写出\n  `<capture>_files` 全量图像路径清单，变量目录与改名预览跟随派生名；`first_frame` 支持\n  直接传入本地图片路径，语义层统一规范化为 data URI（协议层仍只收 URL / data URI）。\n  Inspector 提示与相关 skill 文档同步更新。\n- **截屏复制路径与「另存为」**：引用条截屏芯片、待发送文件胶囊与历史截屏图补\n  `data-file-path`，全局上下文菜单可识别为文件复制；文件菜单新增「另存为…」，选目标\n  路径后由 `copy_file_as` 命令复制——截屏原件存于临时目录，这是持久导出入口。\n\n### Changed\n\n- **语音输入按钮重做（voice-note 录音胶囊）**：识别态样式换成「红点 + 计时 + 滚动波形」\n  录音胶囊，弹性展开收拢；聆听中左滑出取消圆盘，松开（或 Esc）即丢弃本次会话。点击\n  开始/停止、事实上屏、叮/咚提示音、发送冲刷与模型下载流程全部保持原样。\n- **临时对话失败轮补录已执行步骤并分类模型错误**：轮次失败时从会话历史找回已执行的\n  工具记录，归档条目不再留下空步骤列表；模型失败按余额 / 鉴权 / 禁用 / 限流 / 超时 /\n  网络 / 上下文分类，给出可操作提示与可展开的诊断视图，侧聊面板与手机轨迹弹窗共享\n  统一的参数摘要。\n- **移动端改为完全本地连接**：手机配对二维码默认使用无线局域网地址，桌面端移动服务总开关只启动本地\n  `mobile_server`，不再隐式启用任何中继。官方中继线路暂时下线，旧版官方配置和手机端缓存会自动清理；\n  异地访问仅保留用户自行部署、显式配置并启用的 `relay-server`。手机 PWA 的配对页、启动超时页和\n  网络与连接弹窗均可直接填写、保存并切换服务端页面地址，兼容 `ws://` / `wss://` 自动转换。\n\n### Fixed\n\n- **refine 不再嵌套自触发**：新增 RunKind 让 refine 执行绕开上下文预算硬停与会话收尾\n  钩子，refine 不再触发自身；原先循环内的 refine 计数上限随嵌套被结构性杜绝而移除。\n- **无 key 的本地 provider 正常可用**：内置「本地」段与 custom-* 转发本就无需 API key，\n  但「provider 可用」判定在 8 处重复且均要求非空 key（部分还要求 ≥10 字符），保存或\n  切到本地模型后发送报「请先配置 API Key」、启动绑定挂载失败、拒切换、工作流客户端\n  注入被跳过；判定统一后全部恢复。\n- **预览标注输入在 IME 组合期间保持稳定**。\n\n",
-  "pub_date": "2026-11-09T03:49:22Z",
-  "platforms": {
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSb205UC9CUDlIQmhwWnhWU3hGaTZlSmtpYW0xR0JPNlhUKytHekgxMXBoNVhkSVFPK0RaZ2hMWkpEQkx6OThPTzJDR0VSZklBcWRST21kSCsxZHl2b00yczVDL05nUGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MTk2MDg5CWZpbGU6TnVwaHVzXzEuNC4wX3g2NC1zZXR1cC5leGUKa2VKb2hzMXpRbGRGcHFqZnFXWWhFUU9QQ3JRK1UzdkJhOXdUZWlQSDhGTElwakpWR3l2QkdLa3pJRHpRTkxObXlNbXNyV0hIWkg1VFhXSzczUnd3RGc9PQo=",
-      "url": "https://gitee.com/nuphus/nuphus/releases/download/v1.4.0/nuphus-win32-x64-1.4.0-setup.exe"
-    },
-    "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSb205UC9CUDlIQmxMVzdXRnhLTVBDbjdaNnUzcXI0OXNwc05yc3QxcHN0RFdSdFErSHI2cE1OUlN5Rzl3bVZ4Z0lwcG13VjB6Y2psalFwUUEvckFvMFZ4dnUyaFltTndBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MTk1NTI4CWZpbGU6TnVwaHVzLmFwcC50YXIuZ3oKK045SXdVYUtpRnhteUdDYnkyRTZaZ2d4dnE1K2hoYjJ6SHVzUlpDZm1VajlrVXlmWUtocUFaRDZ2aVFXTWNncGZiZVN4bHRLVjBySU5mODI0R1AyRFE9PQo=",
-      "url": "https://gh-proxy.com/https://github.com/mrpulor-gh/nuphus/releases/download/v1.4.0/Nuphus.app.tar.gz"
-    },
-    "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSb205UC9CUDlIQnVwMXE0YjE2eTdhS2dGK3RoLy9DcnRRSi82RGRMVU41WWNaalJDZ2kxK252T0VTVlBQU24rTERzVVFZNjdOK3NwVnlDSHE1b2ZSVUFjS1NmQUVQdlFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MTk1ODQ3CWZpbGU6TnVwaHVzXzEuNC4wX2FtZDY0LkFwcEltYWdlCjJmeWE4M2lLcGFPd1AzRjU1c2xyM0RGeFh4c05ENlRoUWwvS0dPTmpDQzhlMlREZ2k3Y0dRUzFKc1hpS091SUpueFlQVmtqWFVHWWZhdGdIRmsySUNnPT0K",
-      "url": "https://gh-proxy.com/https://github.com/mrpulor-gh/nuphus/releases/download/v1.4.0/Nuphus_1.4.0_amd64.AppImage"
-    }
-  }
+  "version": "0.1.1",
+  "notes": "## [0.1.1]\n\n### Added\n\n- 扩展文件预览与生成文件右侧栏展示能力。\n- 发布产物统一使用 ClawsNext 品牌与 `clawsnext-*` 命名。\n\n### Changed\n\n- 桌面端、前端与 npm 分发包版本统一为 `0.1.1`。\n- 安装器、移动端、OAuth 回调与网络请求标识统一使用 ClawsNext。\n\n### Fixed\n\n- 修复流式输出中助手文本与工具活动顺序错乱的问题。\n- 修复重新使用已归档文件夹创建项目时，工作区不显示新项目的问题。\n",
+  "pub_date": "2026-12-07T10:28:41Z",
+  "platforms": {}
 }

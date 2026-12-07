@@ -17,7 +17,7 @@ tags: [workflow, 恢复, 失败, 断点续连, 阻塞]
    - 工具列表存在 `desktop_agent_step`（增强模式）→ 每个新桌面决策先调它；`needs_primary_decision` 主模型直接从 `action_space` 选并执行；`needs_input_value` 主模型补 `value`；`needs_observation` 先读新界面不重发。
    - 无增强入口但有语义工具 → `desktop_semantic_observe` / `desktop_semantic_execute`。
    - 语义不可用 → 截图/OCR/坐标工具（最后手段）。
-   - 浏览器场景继续 `browser_*`。
+   - 浏览器场景继续 `browser_*`；遇到图片/滑块验证码先调用 `browser_handle_captcha`，不要反复刷新或重复提交。
    - 探索成功后把候选返回的 `workflow_step` 原样固化为 `desktop_semantic_action`；禁止保存临时 token / candidate ID。
    - 解决后状态即保留。
 3. **断点续连**：重新 `workflow_run` 传**同一 id**——引擎自动跳过 `completed_steps`，从失败步骤继续。**禁止**新建/复制/改名工作流来「重跑」。⚠️ 同 id 重跑复现同一失败时，先读下方「断点续连状态污染」，不要连续重试。

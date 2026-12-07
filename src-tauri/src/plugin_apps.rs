@@ -2553,9 +2553,7 @@ mod tests {
         fn scheme_ok(url: &str) -> bool {
             url.starts_with("https://")
         }
-        assert!(scheme_ok(
-            "https://mrpulor-gh.github.io/nuphus-market/plugins/x.nuph"
-        ));
+        assert!(scheme_ok("https://plugins.example.com/plugins/x.nuph"));
         assert!(
             !scheme_ok("http://192.168.1.5:8080/x.nuph"),
             "http 明文不再放行"

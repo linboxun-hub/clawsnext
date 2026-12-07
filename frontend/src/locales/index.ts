@@ -24,7 +24,7 @@ const LangContext = createContext<LangContextType | null>(null)
 
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState(() => {
-    return localStorage.getItem('nuphus_language') || 'zh'
+    return localStorage.getItem('clawsnext_language') || 'zh'
   })
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
             if (backend) {
               const id = backend.startsWith('zh') ? 'zh' : 'en'
               setLangState(id)
-              localStorage.setItem('nuphus_language', id)
+              localStorage.setItem('clawsnext_language', id)
             }
           })
           .catch(() => {})
@@ -45,7 +45,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
 
   const setLang = (id: string) => {
     setLangState(id)
-    localStorage.setItem('nuphus_language', id)
+    localStorage.setItem('clawsnext_language', id)
   }
 
   const t = useCallback(

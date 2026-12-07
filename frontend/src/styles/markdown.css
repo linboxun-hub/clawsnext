@@ -7,11 +7,11 @@
 
 /* ── 标题 ── */
 .markdown-h {
-  margin: 20px 0 8px;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--spark-primary);
-  letter-spacing: -0.02em;
+  margin: 22px 0 8px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--fg-1);
+  letter-spacing: -0.005em;
 }
 /* 标题字号阶梯：按序各降一级（@14px 正文 = 21 / 18 / 16 / 14 / 12 / 11）。
    原实现未声明字号 → 落浏览器默认（h1 2em=28 / h2 1.5em=21 / h3 1.17em≈16.4），
@@ -26,7 +26,7 @@
   font-size: 1.286em; /* 18px @14 */
 }
 .markdown-h3 {
-  font-size: 1.143em; /* 16px @14 */
+  font-size: 1.107em; /* 15.5px @14，v43 小节标题口径 */
 }
 .markdown-h4 {
   font-size: 1em; /* 14px @14 */
@@ -38,11 +38,15 @@
   font-size: 0.786em; /* 11px @14 */
 }
 
-/* ── 段落 ── */
+/* ── 段落 ──
+   v43 答复排版：段落之间 12px、行高 1.78；首段不额外下压。 */
 .markdown-paragraph {
-  margin: 0 0 10px;
-  line-height: 1.7;
+  margin: 12px 0 0;
+  line-height: 1.78;
   color: var(--spark-secondary);
+}
+.markdown-paragraph:first-child {
+  margin-top: 0;
 }
 .markdown-paragraph:last-child {
   margin-bottom: 0;
@@ -59,6 +63,28 @@
 }
 .markdown-paragraph + .markdown-h {
   margin-top: 24px;
+}
+
+/* ── 小节标题（独占一行的整行加粗）──
+   v43：15.5px / 700 / 前景白 / 上间距 22px；编号单独着色、等宽数字。 */
+.markdown-rh {
+  margin: 22px 0 8px;
+  font-size: 1.107em;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--fg-1);
+  letter-spacing: -0.005em;
+}
+.markdown-rh:first-child {
+  margin-top: 0;
+}
+.markdown-rh .n {
+  margin-right: 8px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.markdown-rh + .markdown-paragraph {
+  margin-top: 8px;
 }
 
 /* ── 引用块（圆角玻璃背景） ── */
@@ -214,11 +240,12 @@
   white-space: nowrap;
 }
 
-/* ── 无序/有序列表 ── */
+/* ── 无序/有序列表 ──
+   v43：列表整体 10px 上距，条目 5px 间距、行高 1.68 —— 比段落紧一档。 */
 .markdown-ul {
-  margin: 8px 0 12px;
+  margin: 10px 0 0;
   padding-left: 0;
-  line-height: 1.7;
+  line-height: 1.68;
   color: var(--spark-secondary);
   list-style: none;
 }
@@ -226,12 +253,12 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin-bottom: 4px;
+  margin: 5px 0;
 }
 .markdown-ol {
-  margin: 8px 0 12px;
+  margin: 10px 0 0;
   padding-left: 0;
-  line-height: 1.7;
+  line-height: 1.68;
   color: var(--spark-secondary);
   list-style: none;
 }
@@ -239,7 +266,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin-bottom: 4px;
+  margin: 5px 0;
 }
 
 /* 列表标记（序号/圆点） */
@@ -321,46 +348,112 @@
 
 /* ── 表格 ── */
 .markdown-table-wrapper {
+  /* 宽表不挤消息列：表格按内容展开，超出部分在这里横向滚动。 */
   overflow-x: auto;
-  margin: 12px 0;
-  border-radius: 8px;
-  border: 1px solid var(--glass-2);
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
+  max-width: 100%;
+  margin: 13px 0 5px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-0);
+}
+.markdown-table-wrapper:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .markdown-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fz-md);
+  /* auto 布局 + max-content：列宽由内容决定，不再为了塞进 860px 把每列压到
+     一两个字。min-width:100% 保证窄表仍铺满消息列。 */
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.55;
   color: var(--spark-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .markdown-table th,
 .markdown-table td {
-  border: 1px solid var(--glass-1);
-  padding: 7px 12px;
+  padding: 0;
+  border-right: 1px solid var(--glass-1);
+  border-bottom: 1px solid var(--glass-1);
   text-align: left;
+  vertical-align: top;
+}
+.markdown-table th:last-child,
+.markdown-table td:last-child {
+  border-right: 0;
+}
+.markdown-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.markdown-table-cell {
+  /* 文本列给一个舒适地板；长段落仍按 24em 折行，不会无限拉宽。 */
+  min-width: 8em;
+  max-width: 24em;
+  padding: 8px 10px;
   overflow-wrap: break-word;
-  word-break: break-word;
+  word-break: normal;
+}
+/* 数值列不拆数字/百分号/显著性星；这是统计表可读性的关键。 */
+.markdown-table td.is-numeric .markdown-table-cell {
+  min-width: 6.5em;
+  max-width: none;
+  white-space: nowrap;
+}
+.markdown-table th.is-numeric .markdown-table-cell {
+  min-width: 6.5em;
+  max-width: 13em;
+  white-space: normal;
+}
+.markdown-table [data-align='center'] {
+  text-align: center;
+}
+.markdown-table [data-align='right'] {
+  text-align: right;
 }
 .markdown-table th {
   background: var(--glass-1);
+  color: var(--fg-1);
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--spark-primary);
-  white-space: normal;
-  word-break: break-word;
-  font-size: var(--fz-sm);
   letter-spacing: 0.02em;
-  text-transform: uppercase;
+}
+.markdown-table th .markdown-table-cell {
+  padding-top: 9px;
+  padding-bottom: 9px;
 }
 .markdown-table tbody tr {
   transition: background var(--transition-fast);
 }
-.markdown-table tbody tr:hover {
+.markdown-table tbody tr:hover td {
   background: var(--glass-0);
 }
-.markdown-table tbody tr:last-child td:first-child {
-  border-radius: 0 0 0 8px;
+
+/* 宽表：表头与首列粘住。横向滚动时始终知道在看哪一行、哪一列。
+   separate + border-spacing:0 是前提——collapse 下 sticky 的边框会被浏览器吃掉。 */
+.markdown-table.is-wide thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
 }
-.markdown-table tbody tr:last-child td:last-child {
-  border-radius: 0 0 8px 0;
+.markdown-table.is-wide th.is-first,
+.markdown-table.is-wide td.is-first {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface-1);
+  box-shadow: 2px 0 5px -3px rgba(0, 0, 0, 0.45);
+}
+.markdown-table.is-wide thead th.is-first {
+  z-index: 3;
+  background: var(--surface-2);
+}
+.markdown-table.is-wide tbody tr:hover td.is-first {
+  background: var(--surface-2);
 }
 
 /* ── 代码块 ── */
@@ -447,20 +540,22 @@
 
 /* ── 行内代码 ── */
 .inline-code {
-  background: rgba(var(--accent-rgb), 0.08);
-  border: 1px solid rgba(var(--accent-rgb), 0.1);
-  border-radius: 4px;
-  padding: 1px 6px;
-  font-size: 0.88em;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.13);
+  border-radius: 6px;
+  padding: 1.5px 6px;
+  font-size: 0.93em;
   font-family: var(--font-mono);
   color: var(--accent);
   white-space: break-spaces;
   font-weight: 500;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .markdown-table td .inline-code {
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: break-word;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
 }
 
 /* ── 代码语法高亮 ── */

@@ -15,7 +15,7 @@
 //! 响应处理：
 //! - application/json（含 +json）→ 直出（同为文本，走 max_bytes 截断）
 //! - text/* 或无 Content-Type → UTF-8 截断到 max_bytes 并标注
-//! - 其余（二进制）→ 落盘 %TEMP%/nuphus_http/，返回路径+大小+Content-Type，
+//! - 其余（二进制）→ 落盘 %TEMP%/clawsnext_http/，返回路径+大小+Content-Type，
 //!   body 不进上下文（也不会被读成内存字符串）
 //!
 //! 输出视为不可信外部内容（security::injection::should_scan_tool 含
@@ -37,11 +37,11 @@ const MAX_TIMEOUT_MS: u64 = 110_000;
 /// 二进制落盘上限（防超大响应打爆磁盘）
 const BINARY_CAP_BYTES: u64 = 32 * 1024 * 1024;
 /// 二进制落盘目录名（位于系统临时目录下）
-const BINARY_DIR_NAME: &str = "nuphus_http";
+const BINARY_DIR_NAME: &str = "clawsnext_http";
 /// 手动跟随重定向上限（重定向逐跳重新做 SSRF 校验）
 const MAX_REDIRECTS: u32 = 5;
 /// http_request 工具 UA（与浏览器 UA 区分，避免 API 站点风控误判）
-const TOOL_USER_AGENT: &str = "Nuphus-http_request/0.1";
+const TOOL_USER_AGENT: &str = "ClawsNext-http_request/0.1";
 
 /// http_request 专用 client 缓存（复用 web.rs 的 AGENT_TTL 缓存模式）。
 /// 独立 client 的原因：需要 redirect=none，以便重定向逐跳重新做 SSRF 校验。

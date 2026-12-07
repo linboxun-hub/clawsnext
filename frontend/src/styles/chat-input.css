@@ -1,45 +1,57 @@
+/* ═══════════════════════════════════════════════════════════════
+   chat-input.css — 输入卡（harness 形态）+ 底排胶囊 + 状态行
+
+   形态对齐 as-harness `features/chat/chat-input.tsx` 的
+   PromptInput / Body / Footer / Tools / Submit 结构：
+
+     .chat-input-area                         定位壳 / 水平居中
+       ├ .chat-input-body                     列容器（max 720）
+       │   ├ SecurityPrompt / ReferenceBar    保留原位
+       │   └ .chat-input-card                 卡片本体
+       │       ├ .chat-input-edit > textarea
+       │       └ .chat-input-card          左组胶囊 + 右组操作
+       └ .stats-line                          StatsLine（卡片下方）
+
+   硬约束：
+   - 只用 tokens.css 的语义 token，不写 hex；圆角/时长走 --radius-* / --dur-*。
+   - 卡片本体无 box-shadow、无渐变：分层靠 surface 底 + 1px 描边，
+     聚焦只换描边色（border-color → --fg-4），不出 ring / 发光。
+   - .chat-input-body 仍绑定 --input-bg（「输入框不透明度」滑块的消费键，
+     opacity-system.test 守着）；卡片底按 harness 映射取 --surface-1。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 定位壳：旧规则只负责几何与层级；输入卡视效全部下移到 .chat-input-card ── */
 .chat-input-area {
-  position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translate(-50%);
-  width: 80%;
-  min-width: 800px;
-  max-width: 1280px;
-  /* 背景**不由本层绘制**：输入框底统一由内层 .chat-input-body 提供
-     （ref-bar.css 顶部注释即此约定）。本层只负责定位几何 + 阴影 + 边框。
-     此前这里也画了一层 var(--input-bg)，与 .chat-input-body 的
-     var(--glass-bg) 叠成两层 —— 「输入框不透明度」滑块只改了本层，
-     内层不透明的 --glass-bg（α=0.9）把效果整个吃掉，用户拖滑块毫无反应。 */
+  /* aui: composer 在 thread 的 sticky footer 里，宽度跟内容列一致（672 上限、居中）。
+     旧实现是「fixed + 80% 宽 + min-width 800」的悬浮胶囊——窄窗会被撑出屏幕，
+     宽屏又拉成 1280，与正文列不对齐。这里回到文档流（dock 负责定位）。 */
+  width: 100%;
+  min-width: 0;
+  max-width: var(--aui-thread-max-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
   background: transparent;
-  /* 无 border（2026-10-07 大王令移除）：输入框零描边态。
-      分层完全由本层 box-shadow（--shadow-input：0.5px 描边阴影 + 双层加重柔光）承担。
-      防回退：本层与 .chat-input-body 均勿加 border，见 body 层注释。 */
-  border-radius: var(--radius-6);
-  /* 阴影走 token：三主题各自适配（简白 = 输入框专属加重档 --shadow-input，
-     fresh = 浅底竹影柔光档，dark = 等同原 elevated）。输入框是全局唯一天然「贴窗浮起」的元素，
-     故独立成档——加重它不再震动 --shadow-elevated 的其余 29 处浮层消费方。
-     原 0 2px 10px rgba(0,0,0,.15) 是三主题共享的 neutral 重影，浅色主题下尤显脏。 */
-  box-shadow: var(--shadow-input);
   z-index: 50;
 }
 /* ── 输入区 dock：VideoProgressBadge 与 ChatInputBar 的共享定位容器 ──
    badge 与输入框左边缘对齐不靠像素硬编码，而是复用同一固定定位几何 */
 .chat-input-dock {
-  position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translate(-50%);
-  width: 80%;
-  min-width: 800px;
-  max-width: 1280px;
+  /* dock 回到文档流：它是 .chat-panel 的最后一个子项，aui 的 composer footer 也是
+     这样贴着消息区底部的（sticky bottom-0）。宽屏不再拉成 1280，窄窗不再溢出。 */
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
   z-index: 50;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 8px;
+  padding: 0 16px 16px;
 }
 /* dock 内的输入框卡片回到文档流，原 fixed 几何由 dock 承担（无 dock 时旧规则仍生效）。
-   position: relative + left/bottom:auto：absolute 子级（rail）锚定输入壳本体；
+   position: relative + left/bottom:auto：absolute 子级（追加队列 rail）锚定输入壳本体；
    同时消除基础规则 left:50% / bottom:20px 在 relative 下造成的右移半宽、上移 20px。
    ⚠️ z-index: auto 必加：基础规则 z-index:50 + position:relative 会创建 stacking context，
    把 mode menu(z:200) 困在 chat-input-area SC 内，dock SC 内与 external-agents-bar(z:51)
@@ -50,481 +62,229 @@
   bottom: auto;
   transform: none;
   z-index: auto;
-  width: auto;
+  /* width:100% 而非 auto —— auto 在 flex 列里会被 margin-inline:auto 取消拉伸，
+     退化成「按内容收缩」（实测只剩 310px）。填满后由基础规则的 max-width 672
+     封顶，auto 外边距再把这块 672 的盒子居中。 */
+  width: 100%;
   min-width: 0;
+  /* 不设 max-width：输入卡宽度按主区的 2/3 算（body 层），这里要撑满 */
   max-width: none;
 }
-.chat-input-area.drag-over {
+/* chat-shell 曾把外框（border + radius + focus 描边）画在 .chat-input-area 上；
+   现在这些视效属于卡片本体，这里复位外框，避免卡片外再套一圈框。
+   （chat-shell.css 归并行改动维护，本文件只做复位，不反向依赖其内部值。） */
+.chat-shell .chat-input-area,
+.chat-shell .chat-input-area:focus-within {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* 拖拽悬停：只换卡片描边，不叠加 ring / 发光 */
+.chat-input-area.drag-over .chat-input-card {
   border-color: var(--accent);
-  box-shadow:
-    0 0 0 2px rgba(var(--accent-rgb), 0.3),
-    0 2px 10px rgba(0, 0, 0, 0.2);
 }
-.chat-input-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin: 0;
-}
-.chat-input-wrap {
+
+/* ── 列容器：SecurityPrompt / ReferenceBar / 卡片 ──
+   底（--input-bg）是「输入框不透明度」滑块的消费键（opacity-system 契约）。
+   宽度：吃满主区（dock 两侧各 16px 内距），不再按 2/3 收窄，
+   与消息列（--aui-thread-max-width）解耦 —— 输入条比正文更宽。 */
+.chat-input-body {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  padding: 6px 12px 0;
-  min-height: 44px;
+  gap: 6px;
+  width: calc(100% - 32px);
+  max-width: none;
+  margin: 0 auto;
+  /* 底色仍由本层唯一绘制（opacity-system 契约：滑块 → --input-bg → 本规则） */
+  background: var(--input-bg);
+  border-radius: var(--aui-radius);
 }
+
+/* 欢迎页（空会话）不拉长：回到 2/3 宽 + 消息列上限，与开场胶囊同宽 */
+.chat-input-dock.is-welcome .chat-input-body {
+  width: 66.667%;
+  max-width: var(--aui-thread-max-width);
+}
+
+/* ── 卡片本体：细长条（14px 圆角 + 细描边 + 单行合排）──
+   文本吃满左侧，+ / 麦克风 / 发送在一个 30px 的 flex 行里；状态信息是卡片下方
+   独立的 .chat-input-meta 行，正常文档流，不做绝对定位。 */
+.chat-input-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* 30px 内容 + 上下 7px + 1px 描边 = 46px */
+  padding: 7px 10px 7px 14px;
+  /* 底色由 .chat-input-body 画（opacity-system 契约） */
+  background: transparent;
+  border: 1px solid var(--line-1);
+  border-radius: 14px;
+  box-shadow: none;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.chat-input-card:focus-within {
+  /* StatG: border a1/40 + 0 0 0 3px a2/8 + 0 8px 30px rgba(0,0,0,.4) */
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.08);
+}
+
+/* ── 编辑区（单行合排的中间列，吃满剩余宽度） ── */
 .chat-input-edit {
+  position: relative;
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .chat-input {
   width: 100%;
-  border: none;
+  /* 高度跟内容走（field-sizing），单行 22 + 上下各 4 = 30；上限 160。
+     ⚠️ height 必须 !important：assistant-ui 的自适应逻辑会在首帧把
+     scrollHeight 写成内联 height（字体/时序不同会算成 100+px），
+     内联样式优先于普通规则，输入卡会被整块撑高。 */
+  height: auto !important;
+  min-height: 22px;
+  max-height: 160px;
+  field-sizing: content;
+  padding: 4px 2px;
+  border: 0;
   outline: none;
   background: transparent;
-  color: var(--spark-primary);
+  color: var(--fg-1);
   font-family: var(--font-ui);
-  font-size: var(--fs-body);
-  line-height: 1.5;
-  resize: none;
-  overflow-y: auto;
-  padding: 4px 0;
-  min-height: 28px;
+  /* harness 是 14px；本项目正文 13px（--fz-md），保持一致 */
+  font-size: 14px;
+  line-height: 22px;
   /* 光标显式声明为 accent（DeepSeek caret=business 蓝；简白 accent=墨黑，跟随品牌） */
   caret-color: var(--accent);
+  resize: none;
+  overflow-y: auto;
 }
 .chat-input::-moz-placeholder {
-  color: var(--spark-dim);
-  transition:
-    opacity 0.6s ease,
-    transform 0.6s ease;
+  color: var(--fg-5);
 }
 .chat-input::placeholder {
-  color: var(--spark-dim);
-  transition:
-    opacity 0.6s ease,
-    transform 0.6s ease;
+  color: var(--fg-5);
 }
-.chat-input.hint-visible::placeholder {
-  opacity: 0.75;
-}
-.chat-input.hint-fade::placeholder {
-  opacity: 0;
-  transform: translateY(-3px);
-}
-.input-tool-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: transparent;
-  color: var(--spark-tertiary);
-  cursor: pointer;
-  border-radius: 5px;
-  transition: all var(--transition-fast);
-}
-.input-tool-btn:hover {
-  background: var(--surface-hover);
-}
-.input-send-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--void-tertiary);
-  border: var(--border-glow);
-  color: var(--spark-tertiary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  flex-shrink: 0;
-  /* 阴影走 token：原 0 2px 6px #0000004d 是三主题共享的 30% 黑硬影，
-     简白下脏重（大王 2026-10-07 令减轻）。浅色=描边+微影，深色=深底落影 */
-  box-shadow: var(--shadow-surface);
-}
-.input-send-btn:hover {
-  background: var(--surface-hover);
-}
-.input-send-btn.active {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.input-send-btn.active:hover {
-  background: var(--accent-hover);
-}
-/* 终止态配色走 --send-interrupt-* 语义键（简白=墨黑反色 / dark·fresh=红，见 tokens.css）。
-   光晕/呼吸同步换 --send-interrupt-glow；落影换 var(--shadow-surface) 去写死重影。
-   语义不变：呼吸节奏=可终止的进行中动作（与 processing 的 sendBreathing 同 1.6s）。 */
-.input-send-btn.interrupt {
-  background: var(--send-interrupt-fill);
-  color: var(--send-interrupt-fg);
-  border-color: var(--send-interrupt-fill);
-  animation: interruptBreathing 1.6s ease-in-out infinite;
-}
-.input-send-btn.interrupt:hover {
-  background: color-mix(in srgb, var(--send-interrupt-fill) 85%, transparent);
-  color: var(--send-interrupt-fg);
-}
-/* 终止按钮呼吸：光晕脉动 + border 微呼吸（与 sendBreathing 同节奏） */
-@keyframes interruptBreathing {
-  0%,
-  to {
-    box-shadow:
-      0 0 6px rgba(var(--send-interrupt-glow), 0.25),
-      var(--shadow-surface);
-    border-color: rgba(var(--send-interrupt-glow), 0.3);
-  }
-  50% {
-    box-shadow:
-      0 0 16px rgba(var(--send-interrupt-glow), 0.55),
-      0 2px 10px rgba(var(--send-interrupt-glow), 0.3);
-    border-color: rgba(var(--send-interrupt-glow), 0.55);
-  }
+/* voice-active：语音 partial 直入 textarea，斜体弱色如正在「说」 */
+.chat-input.voice-active {
+  font-style: italic;
+  color: var(--fg-4);
 }
 
-/* ── 后端追加队列：仅有真实消息时占位，hover/focus 可逐条查看 ── */
-.input-append-queue-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.input-append-queue-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: var(--spark-tertiary);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast),
-    border-color var(--transition-fast);
-}
-.input-append-queue-btn:hover,
-.input-append-queue-btn:focus-visible {
-  color: var(--fg-1);
-  background: var(--void-hover);
-  border-color: var(--glass-2);
-  outline: none;
-}
-.input-append-queue-btn:active {
-  color: var(--accent);
-}
-.input-append-queue-popover {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% - 2px);
-  display: none;
-  width: min(320px, 70vw);
-  max-height: 240px;
-  overflow: auto;
-  padding: 6px;
-  border: 1px solid var(--glass-2);
-  border-radius: 8px;
-  background: var(--surface-2);
-  box-shadow: var(--shadow-elevated);
-  z-index: 20;
-}
-.input-append-queue-wrap:hover .input-append-queue-popover,
-.input-append-queue-wrap:focus-within .input-append-queue-popover {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.input-append-queue-item {
-  padding: 6px 8px;
-  color: var(--fg-2);
-  font-size: 11px;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border-radius: 5px;
-  background: var(--glass-1);
-}
-
-/* 追加消息提示：输入框右上角，与左侧 Agent 胶囊对称 */
-.input-append-queue-rail {
-  position: absolute;
-  top: -36px;
-  right: 0;
-  transform: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.input-append-queue-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--error);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 16px;
-  text-align: center;
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* ── 右下角操作组：+ 工具 / 语音 / 发送 整体固定在输入区右下 ── */
-.input-actions {
-  position: absolute;
-  bottom: 8px;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  z-index: 5;
-}
-.input-tool-plus-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.input-tool-plus-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: transparent;
-  border: none;
-  color: var(--spark-tertiary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  flex-shrink: 0;
-}
-.input-tool-plus-btn:hover {
-  background: var(--surface-hover);
-  color: var(--fg-1);
-}
-.input-tool-plus-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-.input-tool-plus-btn:active {
-  background: var(--surface-active);
-}
-/* 语音按钮在容器内：取消 absolute 独立定位，由 flex 排布 */
-.input-actions .chat-voice-btn {
-  position: static;
-  bottom: auto;
-  right: auto;
-}
-/* 工具弹窗：轻风格，从 + 按钮向上弹出（统一 menu token：8px 圆角 / line-1 / 柔和阴影 / menuPopIn） */
-.input-tool-menu {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  right: 0;
-  min-width: 152px;
-  padding: 4px;
-  background: var(--void-primary);
-  border: 1px solid var(--line-1);
-  border-radius: 8px;
-  box-shadow: var(--shadow-elevated);
-  z-index: 200;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  animation: menuPopIn 0.12s var(--ease-out);
-}
-.input-tool-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 10px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--fg-2);
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  text-align: left;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-.input-tool-menu-item:hover {
-  /* token 化：原 rgba(255,255,255,.03) 是深色语义写死值，简白白底上「白叠白」不可见
-     （2026-10-07 大王报：弹窗列表 hover 无背景）。light=蓝黑 6% / dark=#2e2e3c 实色 */
-  background: var(--surface-hover);
-  color: var(--fg-1);
-}
-.input-tool-menu-item:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.input-tool-menu-item svg {
-  flex-shrink: 0;
-}
-.input-tool-menu-label {
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-/* ── ctx 状态：used / cap 文字比例（去 gauge 进度条，克制不画视觉元素）
-   与 mode/model chip 同视觉 token：6px 圆角 / 3% 白透 hover / 8px menu / 柔和阴影 ── */
-.input-bar-ctx {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 6px;
-  cursor: help;
-  background: transparent;
-  user-select: none;
-  transition: background var(--dur-fast) var(--ease-out);
-}
-.input-bar-ctx:hover {
-  background: var(--surface-hover);
-}
-.input-bar-ctx-value {
-  font-size: 11px;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1;
-  /* color 由 inline style 根据 ctxColor（红/黄/绿）覆盖——克制地只染 used */
-}
-.input-bar-ctx-sep {
-  margin: 0 3px;
-  color: var(--spark-tertiary);
-  opacity: 0.45;
-  font-weight: 400;
-}
-.input-bar-ctx-cap {
-  color: var(--fg-2);
-  font-weight: 500;
-}
-.input-bar-ctx-label {
-  font-size: 10px;
-  color: var(--spark-tertiary);
-  opacity: 0.7;
-  font-family: var(--font-mono);
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.input-bar-ctx-detail {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  min-width: 164px;
-  padding: 5px 4px;
-  background: var(--void-primary);
-  border: 1px solid var(--line-1);
-  border-radius: 8px;
-  box-shadow: var(--shadow-elevated);
-  z-index: 200;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  animation: menuPopIn 0.12s var(--ease-out);
-}
-.input-bar-ctx-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  color: var(--fg-2);
-  white-space: nowrap;
-  line-height: 1.3;
-  border-radius: 5px;
-}
-.input-bar-ctx-value {
-  font-weight: 500;
-  color: var(--fg-1);
-}
-/* 标签列承载中英混排（中文 2 字 / 英文缩写），故给固定最小宽度让值列左边界对齐；
-   字体显式走 UI 字体族——mono 栈（JetBrains Mono / Fira Code / Consolas）无中文字形，
-   汉字会落到浏览器兜底字体，字形与观感都不可控。 */
-.input-bar-ctx-detail-label {
-  min-width: 34px;
-  color: var(--spark-tertiary);
-  opacity: 0.65;
-  font-size: 11px;
-  font-family: var(--font-ui);
-  letter-spacing: 0.04em;
-  text-transform: lowercase;
-}
-/* cache 命中率：整行提亮形成视觉焦点。
-   为何不用字重：Consolas 的 Bold 仅比 Regular 多 ~18% 墨水（.NET 基线 1.18~1.22，
-   WebView2 实测 1.15），11px 小字号下肉眼不可辨——强调必须走「亮度」信道。
-   为何不染语义色：ctx 值已独占颜色通道（红/黄/绿=容量压力，高=危险），
-   cache 方向相反（高=好），再染一色会让同弹窗内颜色语义互相抵消。
-   label 由 --fg-3@0.65 提到 --fg-2@1.0，与值的 --fg-1 形成「次亮/亮」两级递进。 */
-.input-bar-ctx-row.is-strong .input-bar-ctx-detail-label {
-  font-weight: 700;
-  color: var(--fg-2);
-  opacity: 1;
-}
-.input-bar-ctx-row.is-strong .input-bar-ctx-value {
-  font-weight: 700;
-}
-
-/* ═══════════════════════════════════════
-   统一底栏 — Flat 控件栏，无状态信息
-   设计目标：只有文字 + 图标，统一 spark-dim
-   ═══════════════════════════════════════ */
-.chat-input-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 6px;
-  /* 输入框底 = 唯一绘制层，绑「输入框不透明度」滑块（--input-bg）。
-     此处原为 var(--glass-bg)（α 固定 0.9，滑块碰不到），是「拖滑块没反应」的
-     直接原因：外层 .chat-input-area 那层被滑块改了，却被本层盖死。
-     现在全应用只有这一层画输入框底，滑块改的就是用户看到的那一层。 */
-  background: var(--input-bg);
-  /* 无 border（2026-10-07 大王令移除，两轮后输入框回到零描边态）：
-     分层完全由 .chat-input-area 的 --shadow-elevated 承担
-     （0.5px 描边阴影 + 3px/20px 双层柔光）——即 DeepSeek 输入卡配方
-     （border:0 + elevation-soft）。防回退：勿在本层加 border/outline。
-     若白窗下浮起感不足，调 --shadow-elevated 而不是回退 border。 */
-  border-radius: var(--radius-6);
-  position: relative;
-}
+/* ── 左组（harness PromptInputTools）：flex 容器本身透明不可见 ── */
 .input-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 32px;
-  padding: 0 6px 0 10px;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .input-bar-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
-/* 模型运行态组：ctx 用量（数字/颜色通道）+ 连接健康圆点（形状/动效通道）
-   —— 同组但不同视觉通道，细竖线分隔，避免「同色系不同义」混淆 */
-.input-bar-model-status {
+
+/* ════════════════════════════════════════════════════════
+   composer-selector 胶囊（harness composer-selector）
+   - inline-flex + 6px 图标间距，4px/8px 内距，6px 圆角
+   - 12px 正文色 --fg-2；hover 只换 --surface-2 底 + --fg-1 文字
+   - 无 border / 无底色（底排在容器内，不需要自带描边）
+   ════════════════════════════════════════════════════════ */
+.input-bar-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
-/* ── mode 弹窗顶部的 title：当前对话归属的项目目录 ──
-   归属由会话工作台决定，此处是**纯回显**（无点击 / 无菜单） */
+.input-bar-chip:hover {
+  background: var(--surface-2);
+  color: var(--fg-1);
+}
+.input-bar-chip:active {
+  background: var(--surface-2);
+  color: var(--fg-1);
+}
+.input-bar-chip:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+/* 图标统一 14px / 1.6 描边（Lucide 默认 2 偏重） */
+.input-bar-chip svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  stroke-width: 1.6;
+}
+.input-bar-mode-text {
+  font-size: var(--fz-sm);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+/* mode chip 去色编码：三档视觉同级，由文字与图标区分（与 harness 一致） */
+.input-bar-chip.mode-leader,
+.input-bar-chip.mode-workflow,
+.input-bar-chip.mode-custom {
+  color: var(--fg-2);
+}
+.input-bar-chip.mode-leader:hover,
+.input-bar-chip.mode-workflow:hover,
+.input-bar-chip.mode-custom:hover {
+  color: var(--fg-1);
+}
+
+/* ── 弹层通用：surface-3 底 + line-3 描边 + 12px 圆角（harness composer-menu） ──
+   mode / effort / tool / ctx 四族弹层共用；各自只补定位与宽度。 */
+.input-bar-mode-menu,
+.input-bar-effort-menu,
+.input-tool-menu,
+.input-bar-ctx-detail {
+  background: var(--surface-3);
+  border: 1px solid var(--line-3);
+  border-radius: var(--radius-4);
+  box-shadow: var(--shadow-elevated);
+  z-index: 200;
+  animation: menuPopIn 0.12s var(--ease-out);
+}
+/* 通用 menu 弹出动画（mode / effort / tool / ctx 共用） */
+@keyframes menuPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── mode 下拉 ── */
+.input-bar-mode-wrap {
+  position: relative;
+  display: inline-flex;
+}
+/* 弹窗顶部 title：当前对话归属的项目目录（纯回显，非选项）
+   比选项名大一档但更淡，读作「抬头」而非「选项」。 */
 .input-bar-mode-title {
   display: flex;
   align-items: center;
@@ -532,11 +292,8 @@
   padding: 6px 10px 5px;
   border: none;
   text-decoration: none;
-  /* 与弹窗内各档模式名**刻意不同层级**（模式名 12px mono / 600）：
-     标题 13px 常规 UI 字体 / 400 / 弱色——比模式名大一档但更淡，读作「抬头」而非选项。
-     与下方列表之间只留间距，**不画分割线** */
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--fz-sm);
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: 0;
@@ -552,131 +309,148 @@
   opacity: 0.85;
 }
 .input-bar-mode-title-name {
-  /* 上限让弹窗宽度恒定在 min-width（204）：名字再长也只走省略号，弹窗不随内容跳动 */
+  /* 上限让弹窗宽度稳定在 min-width（204）：名字再长也只走省略号 */
   max-width: 156px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* mode chip 内：图标 + 文字 */
-.input-bar-mode-text {
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font-mono);
-  letter-spacing: 0.04em;
-  line-height: 1;
-  margin-left: 5px;
+.input-bar-mode-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: 204px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
-.input-bar-chip svg {
-  flex-shrink: 0;
-}
-.input-bar-text {
-  font-size: 12px;
-  color: var(--spark-tertiary);
-  font-family: var(--font-mono);
-  white-space: nowrap;
-  line-height: 1.2;
-}
-/* ════════════════════════════════════════════════════════
-   mode / model chip — 克制灰透明 token 体系
-   - 圆角 6px（与输入框 10px 协调，非胶囊）
-   - 统一中性灰，去 mode 颜色编码（黄/紫/蓝）
-   - active 态：inset 1px 浅边 + 5% 背景
-   - 字号 12px monospace，描述 11px text-3，caret 8px
-   - menu 8px 圆角 + 阴影（--shadow-elevated，三主题自适应）
-   ════════════════════════════════════════════════════════ */
-.input-bar-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 24px;
-  min-width: 100px;
-  padding: 0 9px;
-  border-radius: 6px;
-  cursor: pointer;
-  user-select: none;
+.input-bar-mode-option {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 30px 7px 10px;
+  border: 0;
   background: transparent;
-  color: var(--fg-2);
-  box-shadow: inset 0 0 0 1px transparent;
-  transition:
-    color var(--dur-fast) var(--ease-out),
-    background var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border-radius: var(--radius-2);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
 }
-.input-bar-chip:hover {
-  color: var(--fg-1);
+.input-bar-mode-option > svg {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: var(--fg-3);
+}
+.input-bar-mode-option:hover {
   background: var(--surface-hover);
 }
-.input-bar-chip:active {
-  color: var(--fg-1);
-  background: var(--surface-active);
+.input-bar-mode-option.active {
+  background: var(--surface-hover);
 }
-.input-bar-chip:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 1px var(--line-3);
-}
-/* mode chip 去色编码：active 态由 inset 1px 浅边 + 5% 背景区分 */
-.input-bar-chip.mode-leader,
-.input-bar-chip.mode-workflow,
-.input-bar-chip.mode-custom {
+.input-bar-mode-option-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fz-sm);
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--fg-2);
 }
-.input-bar-chip.mode-leader:hover,
-.input-bar-chip.mode-workflow:hover,
-.input-bar-chip.mode-custom:hover {
+.input-bar-mode-option.active .input-bar-mode-option-name {
   color: var(--fg-1);
 }
-/* 下拉符号：model chip 内的弱化 SVG caret（> 旋转 90° 的下箭头） */
-.input-bar-effort-caret {
-  display: inline-block;
-  margin-left: 5px;
-  color: var(--spark-tertiary);
-  opacity: 0.55;
-  flex-shrink: 0;
-  transform: translateY(0.5px);
+/* 弹层内 hover 用 --surface-hover（surface-3 之上）；卡片胶囊才是 --surface-2 */
+.input-bar-mode-option-name.mode-leader,
+.input-bar-mode-option-name.mode-workflow,
+.input-bar-mode-option-name.mode-custom {
+  color: inherit;
+}
+.input-bar-mode-option-desc {
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+  line-height: 1.45;
+}
+/* 管理 Agent 入口（弹窗底部弱分隔链接） */
+.input-bar-mode-manage {
+  padding: 6px 10px;
+  margin-top: 2px;
+  border-top: 1px solid var(--line-2);
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+  cursor: pointer;
+  border-radius: 0 0 var(--radius-2) var(--radius-2);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.input-bar-mode-manage:hover {
+  background: var(--surface-hover);
+  color: var(--fg-1);
 }
 
-/* ── 推理深度 chip：轻量下拉（与 mode chip 同一视觉语言）── */
+/* ── 模型胶囊：状态点 + 模型名（mono 11px）+ caret ── */
 .input-bar-model {
   position: relative;
   display: inline-flex;
 }
-/* 通用 menu 弹出动画（mode / effort 共用） */
-@keyframes menuPopIn {
-  0% {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.input-bar-text {
+  font-size: var(--fz-sm);
+  color: var(--fg-2);
+  white-space: nowrap;
+  line-height: 1.2;
 }
+/* 状态圆点：跟主题走（不是写死的绿），6px */
+.input-bar-model-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+.input-bar-model-name {
+  font-family: var(--font-mono);
+  font-size: var(--fz-xs);
+  color: inherit;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.input-bar-effort-caret {
+  display: inline-block;
+  color: var(--fg-4);
+  opacity: 1;
+  flex-shrink: 0;
+  transform: translateY(0.5px);
+}
+
+/* ── 推理强度弹层（与 mode 弹层同一视觉语言） ── */
 .input-bar-effort-menu {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
   min-width: 152px;
   padding: 4px;
-  background: var(--void-primary);
-  border: 1px solid var(--line-1);
-  border-radius: 8px;
-  box-shadow: var(--shadow-elevated);
-  z-index: 200;
-  animation: menuPopIn 0.12s var(--ease-out);
 }
 .input-bar-effort-option {
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: 6px 8px;
+  font-size: var(--fz-sm);
   font-family: var(--font-mono);
   color: var(--fg-2);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-2);
   white-space: nowrap;
   line-height: 1.3;
   transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 .input-bar-effort-option:hover {
   background: var(--surface-hover);
@@ -684,104 +458,276 @@
 }
 .input-bar-effort-option.active {
   color: var(--fg-1);
-  background: var(--surface-active);
+  background: var(--surface-hover);
 }
 
-/* ── 模式 chip 容器 ── */
-.input-bar-mode-wrap {
+/* ── 运行态组：ctx 用量（唯一常驻元素）+ 连接健康（仅问题态，见 api-health.css） ── */
+.input-bar-model-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* ctx 胶囊：与 mode/model 同一 composer-selector 语言；数字走 mono tabular */
+.input-bar-ctx {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-2);
+  background: transparent;
+  cursor: help;
+  user-select: none;
+  transition: background var(--dur-fast) var(--ease-out);
 }
-/* ── mode 选择菜单 ── */
-.input-bar-mode-menu {
+.input-bar-ctx:hover {
+  background: var(--surface-2);
+}
+.input-bar-ctx-label {
+  font-size: var(--fz-xs);
+  font-family: var(--font-mono);
+  color: var(--fg-4);
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.input-bar-ctx-value {
+  font-size: var(--fz-xs);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  /* color 由 inline style 根据 ctxColor（红/黄/绿）覆盖——克制地只染 used */
+}
+.input-bar-ctx-sep {
+  margin: 0 1px;
+  color: var(--fg-5);
+  font-weight: 400;
+}
+.input-bar-ctx-cap {
+  color: var(--fg-3);
+  font-weight: 500;
+}
+/* ctx 详情弹层：hover 显示 cache/tok/step/ms */
+.input-bar-ctx-detail {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
-  min-width: 204px;
-  padding: 4px;
-  background: var(--void-primary);
-  border: 1px solid var(--line-1);
-  border-radius: 8px;
-  box-shadow: var(--shadow-elevated);
-  z-index: 200;
+  min-width: 164px;
+  padding: 5px 4px;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  animation: menuPopIn 0.12s var(--ease-out);
 }
-.input-bar-mode-option {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-.input-bar-mode-option:hover {
-  background: var(--surface-hover);
-}
-.input-bar-mode-option.active {
-  background: var(--surface-active);
-}
-.input-bar-mode-option-name {
-  font-size: 12px;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--fg-2);
-}
-.input-bar-mode-option.active .input-bar-mode-option-name {
-  color: var(--fg-1);
-}
-/* mode 名称去色：继承父级颜色，由 active 背景区分 */
-.input-bar-mode-option-name.mode-leader,
-.input-bar-mode-option-name.mode-workflow,
-.input-bar-mode-option-name.mode-custom {
-  color: inherit;
-}
-.input-bar-mode-option-desc {
-  font-size: 11px;
-  color: var(--spark-tertiary);
-  opacity: 0.7;
-  line-height: 1.45;
-}
-/* 管理 Agent 入口（弹窗底部弱分隔链接） */
-.input-bar-mode-manage {
-  padding: 6px 10px;
-  margin-top: 2px;
-  border-top: 1px solid var(--line-1);
-  font-size: 11px;
-  color: var(--spark-tertiary);
-  cursor: pointer;
-  border-radius: 0 0 6px 6px;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-.input-bar-mode-manage:hover {
-  background: var(--surface-hover);
-  color: var(--fg-1);
-}
-
-/* Icon buttons in input bar: compact flat */
-.input-bar .input-tool-btn {
-  width: auto;
-  height: 22px;
-  padding: 0 8px;
-  gap: 4px;
-  border-radius: 5px;
+.input-bar-ctx-row {
   display: flex;
   align-items: center;
-  color: var(--spark-tertiary);
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 10px;
+  font-size: var(--fz-sm);
+  font-family: var(--font-mono);
+  color: var(--fg-2);
+  white-space: nowrap;
+  line-height: 1.3;
+  border-radius: var(--radius-2);
 }
-.input-bar .input-tool-btn:hover {
+/* 标签列承载中英混排（中文 2 字 / 英文缩写），固定最小宽度让值列左边界对齐；
+   字体显式走 UI 字体族——mono 栈无中文字形，汉字会落到浏览器兜底字体。 */
+.input-bar-ctx-detail-label {
+  min-width: 34px;
+  color: var(--fg-4);
+  font-size: var(--fz-xs);
+  font-family: var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+}
+/* cache 命中率：整行提亮形成视觉焦点（高=好，走亮度信道而不是语义色） */
+.input-bar-ctx-row.is-strong .input-bar-ctx-detail-label {
+  font-weight: 700;
+  color: var(--fg-2);
+  opacity: 1;
+}
+.input-bar-ctx-row.is-strong .input-bar-ctx-value {
+  font-weight: 700;
+}
+
+/* ── 右组：+ 工具 / 语音 / 发送（harness 右侧 submit 位置） ──
+   底排内的操作组回到 flex 文档流；旧的「绝对定位右下角」已删除。 */
+.input-actions {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  z-index: auto;
+}
+.input-tool-plus-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-tool-plus-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-3);
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.input-tool-plus-btn:hover {
+  background: var(--surface-2);
+  color: var(--fg-1);
+}
+.input-tool-plus-btn:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.input-tool-plus-btn:active {
+  background: var(--surface-2);
+}
+/* 工具弹窗：从 + 按钮向上弹出（surface-3 / line-3 / 12px 圆角 / 柔和阴影）。
+   + 在卡片右端，弹窗右对齐向左展开，不出主区。 */
+.input-tool-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  min-width: 152px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.input-tool-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  font-size: var(--fz-sm);
+  font-family: inherit;
+  color: var(--fg-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-2);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.input-tool-menu-item:hover {
   background: var(--surface-hover);
+  color: var(--fg-1);
+}
+.input-tool-menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.input-tool-menu-item svg {
+  flex-shrink: 0;
+}
+.input-tool-menu-label {
+  font-size: var(--fz-sm);
+  white-space: nowrap;
+}
+/* ── +号菜单分隔线：附件组 与 项目/记忆组 之间 ── */
+.input-tool-menu-divider {
+  height: 1px;
+  margin: 5px 8px;
+  background: var(--line-2);
+}
+
+/* ── 发送按钮（harness PromptInputSubmit）──
+   可用：--fg-1 实底 + --surface-0 图标；禁用/待命：--surface-2 底 + --fg-5 图标；
+   hover 仅轻微降不透明度，不再叠阴影 / 描边。 */
+.input-send-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-3);
+  background: var(--surface-2);
+  color: var(--fg-5);
+  cursor: default;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.input-send-btn.active {
+  background: var(--fg-1);
+  color: var(--surface-0);
+  cursor: pointer;
+}
+.input-send-btn.active:hover {
+  background: var(--fg-1);
+  opacity: 0.9;
+}
+/* 终止态配色走 --send-interrupt-* 语义键（简白=墨黑反色 / dark·fresh=红，见 tokens.css）。
+   语义不变：呼吸节奏=可终止的进行中动作（与 processing 的 sendBreathing 同 1.6s）。 */
+.input-send-btn.interrupt {
+  background: var(--send-interrupt-fill);
+  color: var(--send-interrupt-fg);
+  border-color: var(--send-interrupt-fill);
+  cursor: pointer;
+  animation: interruptBreathing 1.6s ease-in-out infinite;
+}
+.input-send-btn.interrupt:hover {
+  background: color-mix(in srgb, var(--send-interrupt-fill) 85%, transparent);
+  color: var(--send-interrupt-fg);
+}
+/* 终止按钮呼吸：光晕脉动（与 sendBreathing 同节奏） */
+@keyframes interruptBreathing {
+  0%,
+  to {
+    box-shadow: 0 0 6px rgba(var(--send-interrupt-glow), 0.25);
+    border-color: rgba(var(--send-interrupt-glow), 0.3);
+  }
+  50% {
+    box-shadow:
+      0 0 16px rgba(var(--send-interrupt-glow), 0.55),
+      0 2px 10px rgba(var(--send-interrupt-glow), 0.3);
+    border-color: rgba(var(--send-interrupt-glow), 0.55);
+  }
+}
+
+/* ═══════════════════════════════════════
+   icon 工具按钮（IconButton variant="input-tool"，StatusBar 也用 .status-bar 前缀）
+   ═══════════════════════════════════════ */
+.input-tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  border-radius: var(--radius-2);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.input-tool-btn:hover {
+  background: var(--surface-2);
 }
 .input-bar .input-tool-btn .icon-btn-label {
   font-size: var(--fz-xs);
   font-weight: 500;
-  color: var(--spark-tertiary);
+  color: var(--fg-3);
   line-height: 1;
 }
 .input-bar .input-tool-btn.listening,
@@ -885,8 +831,7 @@
   }
 }
 
-/* 执行中：mode chip 保留（图标 + mode 文字 + 玻璃背景），叠加状态点脉冲 + 背景呼吸。
-   替代旧「无底色扫光条走马灯」——扫光条悬浮在中间无背景衬托，视觉像缩进。 */
+/* 执行中：mode chip 保留（图标 + mode 文字 + 玻璃背景），叠加状态点脉冲 + 背景呼吸。 */
 .input-bar .input-bar-status-dot {
   display: inline-block;
   width: 6px;
@@ -901,7 +846,7 @@
   animation: modeBreath 2.4s ease-in-out infinite;
 }
 .input-bar-chip.is-processing .input-bar-status-dot {
-  margin-right: 5px;
+  margin-right: 0;
   animation: modeDotPulse 1.6s ease-in-out infinite;
 }
 @keyframes modeDotPulse {
@@ -921,47 +866,41 @@
     background: transparent;
   }
   50% {
-    /* token 化：原白 4% 深色语义，简白白底上呼吸不可见 */
     background: var(--surface-hover);
   }
 }
-/* ── 语音输入（STT）── */
-/* 状态机（与 VoiceButton.tsx 文件头一致）：idle → activating → listening → finishing。
-   胶囊交互：idle 默认态即 Chip 可见容器（--void-tertiary，与 send 按钮同族，
-   可发现性不依赖 hover 探索）；hover 延展呈现「图标+语音输入」；点击后胶囊
-   保持展开宽度不变，内部整体切换为 9 条镜像包络音波；激活全程无文字。
-   配色全 token 化（三主题自适应）：启动/收尾 = accent 系，聆听 = error 红
-   （录音通用视觉语言，与组件文档「红色音波」对齐，替代原 warning 琥珀）。
-   right 锚定，延展方向向左，输入区布局稳定。
-   动效预算：全部动画均为状态反馈（启动/聆听/收尾），无装饰性动效。 */
+
+/* ── 语音输入（STT）──
+   状态机（与 VoiceButton.tsx 文件头一致）：idle → activating → listening → finishing。
+   胶囊交互：idle 默认态即 Chip 可见容器，hover 延展呈现「图标+语音输入」；点击后
+   保持展开宽度，内部整体切换为 9 条镜像包络音波。底座与 + 按钮同 32px 档。 */
 .chat-voice-btn {
-  position: absolute;
-  bottom: 8px;
-  right: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 9px;
-  border-radius: 17px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-3);
   background: transparent;
   border: 1px solid transparent;
-  color: var(--spark-tertiary);
+  color: var(--fg-3);
   cursor: pointer;
-  transition: all var(--transition-fast);
   flex-shrink: 0;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 .chat-voice-btn:hover {
-  background: var(--surface-hover);
+  background: var(--surface-2);
   color: var(--fg-1);
 }
 .chat-voice-btn:focus-visible {
   outline: none;
-  box-shadow: var(--shadow-focus);
+  box-shadow: none;
 }
 .chat-voice-btn:active {
-  background: var(--surface-active);
+  background: var(--surface-2);
 }
 .chat-voice-btn:disabled {
   opacity: 0.5;
@@ -986,10 +925,8 @@
   margin-left: 6px;
 }
 /* 激活态：voice-note 胶囊（视觉移植自「按住录音/左滑取消」原型，比例适配输入行）。
-   点击 34→176px 弹性展开（bounce 曲线），内部 = 红点 + 计时 + 滚动条形；
-   录音中左滑 = 取消手势：内容行随 --pull 平移淡出、取消圆盘就位，armed 松开执行。
-   配色 token 化：胶囊底 = void-primary（与输入工具菜单同族面板色）+ line-1 描边；
-   聆听红 = error；启动/收尾 = accent 系。 */
+   点击 32→176px 弹性展开（bounce 曲线），内部 = 红点 + 计时 + 滚动条形；
+   录音中左滑 = 取消手势。 */
 .chat-voice-btn.activating,
 .chat-voice-btn.listening,
 .chat-voice-btn.finishing,
@@ -1000,8 +937,8 @@
   height: 44px;
   padding: 0 12px;
   border-radius: 22px;
-  background: var(--void-primary);
-  border: 1px solid var(--line-1);
+  background: var(--surface-3);
+  border: 1px solid var(--line-2);
   color: var(--fg-1);
   touch-action: none;
   /* 展开回弹（原型 bounce 40 → 1 + 0.4×0.7）；可插值位 = min-width/height/border-radius */
@@ -1010,9 +947,9 @@
     min-width 320ms cubic-bezier(0.3, var(--vn-ov), 0.4, 1),
     height 320ms cubic-bezier(0.3, var(--vn-ov), 0.4, 1),
     border-radius 320ms cubic-bezier(0.3, var(--vn-ov), 0.4, 1),
-    background var(--transition-fast),
-    color var(--transition-fast),
-    border-color var(--transition-fast);
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 .chat-voice-btn.activating {
   background: var(--accent-dim);
@@ -1020,7 +957,7 @@
   border-color: transparent;
 }
 .chat-voice-btn.listening:hover {
-  background: var(--void-primary);
+  background: var(--surface-3);
   color: var(--fg-1);
 }
 .chat-voice-btn.finishing {
@@ -1029,7 +966,7 @@
   border-color: transparent;
   cursor: wait;
 }
-/* 内容行：红点 + 计时 + 波形；随 --pull 向左平移并淡出（原型 vn-rec/vn-in 同源） */
+/* 内容行：红点 + 计时 + 波形；随 --pull 向左平移并淡出 */
 .chat-voice-btn .vn-rec {
   display: flex;
   align-items: center;
@@ -1064,7 +1001,7 @@
   justify-content: space-between;
   opacity: calc(1 - var(--pull, 0) * 0.7);
 }
-/* 条形：3px 细条，静息 4px 点位，随 --l 长高；listening 逐条 grow-in（原型同源）。
+/* 条形：3px 细条，静息 4px 点位，随 --l 长高；listening 逐条 grow-in。
    启动期波形静默（levels 空），收尾期冻结衰减 */
 .chat-voice-btn .vn-bar {
   width: 3px;
@@ -1082,7 +1019,7 @@
   opacity: 0.5;
   transition: none;
 }
-/* 取消圆盘：armed 落点吸附（原型 vn-cancel；盘底为固定反白，仅叠 error 红用） */
+/* 取消圆盘：armed 落点吸附（盘底为固定反白，仅叠 error 红用） */
 .chat-voice-btn .vn-cancel {
   position: absolute;
   left: 10px;
@@ -1118,7 +1055,7 @@
   text-align: center;
   font-size: var(--fs-caption, 12px);
   white-space: nowrap;
-  color: var(--spark-muted);
+  color: var(--fg-4);
   opacity: 0;
   pointer-events: none;
   z-index: 6;
@@ -1131,8 +1068,7 @@
   opacity: 1;
   color: var(--error);
 }
-/* 取消收拢：条形折没、红点/计时淡出（原型 [data-phase="cancel"] 同源），
-   随后胶囊宽度按展开过渡曲线回落 */
+/* 取消收拢：条形折没、红点/计时淡出，随后胶囊宽度按展开过渡曲线回落 */
 .chat-voice-btn.cancel .vn-rec {
   animation: none;
 }
@@ -1184,15 +1120,10 @@
     transform: scaleY(0.35);
   }
 }
-/* voice-active：语音 partial 直入 textarea，斜体弱色如正在「说」 */
-.chat-input.voice-active {
-  font-style: italic;
-  color: var(--spark-dim);
-}
 /* mini 音波指示器：叠在 textarea 区域右下，表示录音/识别进行中 */
 .voice-mini-wave-input {
   position: absolute;
-  right: 52px;
+  right: 6px;
   top: 10px;
   display: flex;
   align-items: center;
@@ -1219,12 +1150,166 @@
   animation-delay: -0.48s;
 }
 
-/* ── +号菜单分隔线：附件组 与 项目/记忆组 之间 ── */
-.input-tool-menu-divider {
-  height: 1px;
-  margin: 5px 8px;
-  background: var(--line-2);
+/* ════════════════════════════════════════════════════════
+   StatsLine（harness session-stats.tsx 250–290）
+   一行、居中：统计图标 | 速度 | 缓存命中 | 上下文
+   ════════════════════════════════════════════════════════ */
+.stats-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: min(720px, 100%);
+  margin: 0 auto;
+  padding: 4px 0;
+  font-size: var(--fz-xs);
+  line-height: 1.6;
+  color: var(--fg-4);
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
 }
+.stats-line-glyph {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--fg-3);
+  margin-right: 6px;
+}
+.stats-line-part {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.stats-line-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.stats-line-zap {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--ember);
+}
+.stats-line-cache {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.stats-line-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.stats-line-sep {
+  margin: 0 10px;
+  color: var(--line-3);
+  font-weight: 300;
+}
+/* 上下文压力：>80% 琥珀 / >95% 错误色（只染数字，标签保持中性） */
+.stats-line-ctx.is-warn .stats-line-num {
+  color: var(--ember);
+}
+.stats-line-ctx.is-critical .stats-line-num {
+  color: var(--error);
+  font-weight: 600;
+}
+
+/* ── 后端追加队列：仅有真实消息时占位，hover/focus 可逐条查看 ── */
+.input-append-queue-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-append-queue-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-3);
+  color: var(--fg-3);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.input-append-queue-btn:hover,
+.input-append-queue-btn:focus-visible {
+  color: var(--fg-1);
+  background: var(--surface-2);
+  border-color: var(--line-2);
+  outline: none;
+}
+.input-append-queue-btn:active {
+  color: var(--accent);
+}
+.input-append-queue-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 2px);
+  display: none;
+  width: min(320px, 70vw);
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-3);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-elevated);
+  z-index: 20;
+}
+.input-append-queue-wrap:hover .input-append-queue-popover,
+.input-append-queue-wrap:focus-within .input-append-queue-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.input-append-queue-item {
+  padding: 6px 8px;
+  color: var(--fg-2);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: var(--radius-2);
+  background: var(--surface-2);
+}
+
+/* 追加消息提示：附着输入壳左外侧，与后台任务摘要并排；
+   两者同时出现时，后台任务摘要向右让出 30px 按钮 + 8px 间距。 */
+.input-append-queue-rail {
+  position: absolute;
+  top: -36px;
+  left: 16px;
+  transform: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.input-append-queue-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--error);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .input-append-queue-hint {
   padding: 4px 8px 6px;
   color: var(--fg-1);
@@ -1260,4 +1345,205 @@
   color: var(--error);
   background: var(--status-error-soft);
   outline: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   卡下 meta 行（模式 / 模型 / ctx）
+
+   结构：.chat-input-card 之后另起一行 .chat-input-meta > .input-bar，
+   正常文档流、不占卡片高度；左排模式，右排模型 + ctx。
+   ═══════════════════════════════════════════════════════════════ */
+
+.chat-input-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0 2px;
+}
+
+.chat-input-meta .input-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 胶囊统一成 composer-selector 观感：
+   text-sm、px-2 py-1、rounded-md、透明底、hover 取 accent */
+.chat-input-meta .input-bar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-4);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.chat-input-meta .input-bar-chip:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fg-2);
+}
+
+.chat-input-meta .input-bar-chip svg {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+}
+
+/* 模型名用等宽字（composer-selector 的 font-mono 小字） */
+.chat-input-meta .input-bar-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.chat-input-meta .input-bar-model .input-bar-chip {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--fg-4);
+  max-width: 220px;
+  overflow: hidden;
+}
+
+/* 发送按钮：细长条里与 + / 麦克风同高，浅底深箭头常驻 */
+.chat-input-card .input-send-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+/* StatG 的发送键在空输入时也保持浅底（不灰化），禁用只去掉手型 */
+.chat-input-card .input-send-btn:disabled {
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: default;
+}
+
+.chat-input-card .input-send-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+/* 语音 / 附件：与发送同尺寸（30×30、圆角 9）、同中线，一排幽灵钮 */
+/* 附件钮：单图标，flex 居中即可 */
+.chat-input-card .input-tool-plus-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  background: transparent;
+  color: var(--fg-4);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+/* 语音钮：图标 + hover 延展文字必须同排（flex row）。
+   之前这里跟着附件钮一起写成 display:grid，grid 单列把 svg 与文字标签
+   拆成上下两行 —— svg 被顶到第一行，麦克风因此比 + 号和发送键高出约 7px。
+   改回 flex + align-items:center 让图标回到中线；
+   padding-left 抵消图标自身宽度，使 idle 态图标在 30px 盒内居中，
+   hover 文字向右延展时图标位置不跳动。 */
+.chat-input-card .chat-voice-btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px 0 7.5px;
+  border: 0;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: center;
+  background: transparent;
+  color: var(--fg-4);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.chat-input-card .chat-voice-btn:hover,
+.chat-input-card .input-tool-plus-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fg-1);
+}
+
+/* 开场胶囊的容器（在 composer 下方，同宽居中） */
+.chat-input-dock .welcome-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--aui-thread-max-width);
+  margin: 4px auto 0;
+  padding: 0;
+}
+
+/* ── 卡片右端操作组：+ / 语音 / 发送，同一 30px flex 行 ──
+   三键同高同中线，位置由这一行统一决定，跟文本行数无关。 */
+.chat-input-card .input-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 30px;
+}
+
+.chat-input-card .input-tool-plus-wrap {
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+
+.chat-input-card .chat-input-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* meta 右侧：左排模式，右排模型 + ctx；ctx 弹窗右对齐向左展开 */
+.chat-input-meta .input-bar-left {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.chat-input-meta .input-bar-model-status {
+  flex: 0 0 auto;
+}
+
+.chat-input-meta .input-bar-ctx-detail {
+  left: auto;
+  right: 0;
 }

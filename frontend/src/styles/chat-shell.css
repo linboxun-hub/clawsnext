@@ -1,0 +1,757 @@
+/* ═══════════════════════════════════════════════════════════════
+   chat-shell.css — 左栏壳 + 中栏骨架（assistant-ui 默认外观）
+
+   视觉基线：assistant-ui ThreadList / Thread 的默认主题
+     dist/styles/themes/default.css        → 令牌（见 aui-theme.css）
+     dist/styles/tailwindcss/thread.css    → 逐条 @apply 翻译（见下）
+     dist/styles/tailwindcss/base-components.css
+
+   【DOM 归属】
+   .app-body
+     ├ .chat-shell
+     │    ├ .chat-sidebar   左栏壳：sb-top / sb-body(SessionRail) / sb-foot
+     │    └ .chat-panel     中栏：header / messages / input dock
+     └ .rail-panel（收起态为 28px 的 .rail-restore-slot）—— 样式在 right-rail.css
+
+   【本文件的覆盖策略】
+   SessionRail 内部有 chip / scrim / drawer 三段与整套开合状态。这里只把抽屉
+   重定位成常驻列，并给 .sr-* 行做尺寸覆盖；交互逻辑零改动。回滚代价：
+   删掉 .chat-shell / .chat-sidebar 壳即可。
+
+   【@apply → 原生 CSS 对照（thread.css）】
+   .aui-thread-viewport      px-4 pt-8                → padding: 32px 16px 0
+   .aui-composer-root        rounded-lg border px-2.5 → 8px / 1px solid / 0 10px
+   .aui-user-message-content rounded-3xl px-5 py-2.5  → 24px / 10px 20px
+   .aui-assistant-avatar     mr-4                     → margin-right: 16px
+   .aui-thread-list-item     rounded-lg hover:muted    → 8px / aui-muted
+   .aui-thread-list-item-trigger px-3 py-2            → 8px 12px
+   （完整对照表见交付报告）
+
+   硬约束：本文件只消费 --aui-* / 既有语义 token；不写 #xxxxxx 字面量，
+   半透明一律 color-mix(in srgb, var(--aui-*) N%, transparent)。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 0. 外壳 ── */
+.chat-shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+/* 中栏：占满剩余宽度，底色 = aui background（bg-aui-background） */
+.chat-shell > .chat-panel {
+  flex: 1 1 auto;
+  /* 宽度地板 320px（2026-11-29 修「内容被压成 ~25px 竖列」）：原为 min-width:0，
+     侧栏/右栏把行宽吃光时聊天区能被压到 100px 上下，消息内容跟着塌到
+     min-content（文件 chip 徽标 28px），整条回复一字两字竖排。给可读地板，
+     挤不下时让右栏先让位（它自己也有 360px 地板），而不是把对话压扁。 */
+  min-width: 320px;
+  background: var(--aui-background);
+}
+
+/* ── 1. 左栏列：240px 常驻（aui thread list 宽），挤压中栏（不覆盖） ──
+   padding-top = 标题栏高度：.app-shell 的标题栏是 grid 行高 0 的浮层，
+   内容行从窗口顶开始；不给这 40px，sb-top 会被透明标题栏的拖拽区盖住。 */
+.chat-sidebar {
+  /* 侧栏宽按官网 demo **实测**：1024 窗口下侧栏内容 x=8..202 → 约 200px。
+     （aui 源码里没有 sidebar 宽度，是 demo 布局自己定的。）
+     窄窗下限 224 → 180，保持侧栏不至于挤成一条。 */
+  flex: 0 0 200px;
+  width: 200px;
+  max-width: 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* 不再自留 titlebar 高度：侧栏现在真正落在 content 行内（.app-shell 已恢复
+     40px 标题栏行），再补一次会多出 40px 空白、品牌行与主区 header 错位。 */
+  /* 侧栏底：官网图里比主区亮一级（暗色 #181818 vs 主区 #0f0f0f），
+     分层靠**明度差**而不是一条分隔线（那条线在官网图里看不见）。 */
+  background: var(--aui-sidebar);
+  /* 侧栏右竖线：方案 B 里侧栏品牌行与主区顶栏是**两块独立区域**，
+     靠这条竖线分隔（不是靠明度差了 —— 那条带现在左右都有内容）。 */
+  border-right: 1px solid var(--aui-border);
+  transition:
+    flex-basis var(--dur-med) var(--ease-out),
+    width var(--dur-med) var(--ease-out),
+    opacity var(--dur-med) linear;
+}
+.chat-sidebar.is-collapsed {
+  flex-basis: 0;
+  width: 0;
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-right: 0;
+}
+
+/* ── 2. 头部：h-12（48px），[logo + 产品名 flex:1] [搜索] [收起] ──
+   aui 侧栏没有「新建会话」大胶囊：新建入口是列表首行的 + New thread
+   （SessionRail 的 .sr-new-chat-wrap，这里不再隐藏它）。 */
+.sb-top {
+  flex: 0 0 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+}
+/* 品牌已上移到标题栏：侧栏顶行只剩图标组，靠右对齐（aui 是 [brand] … [icon][icon]） */
+.sb-brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--aui-foreground);
+  white-space: nowrap;
+}
+.sb-brand svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--aui-muted-foreground);
+}
+.sb-brand-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 图标组自己吃掉剩余宽度并靠右 —— 否则只有两枚 28px 按钮会挤在左边贴着分隔线 */
+.sb-top .sb-tools {
+  margin-left: auto;
+}
+.sb-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.chat-shell .sb-ibtn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  color: var(--aui-muted-foreground);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.chat-shell .sb-ibtn svg {
+  width: 16px;
+  height: 16px;
+}
+.chat-shell .sb-ibtn:hover:not(:disabled) {
+  background: var(--aui-accent);
+  color: var(--aui-foreground);
+}
+.chat-shell .sb-ibtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.chat-shell .sb-ibtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--aui-ring);
+}
+
+/* ── 3. 列表主体 ── */
+.chat-shell .sb-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* SessionRail 的项目「⋯」菜单是绝对定位浮层（子菜单向右级联），
+   菜单展开时放行溢出；其余时间保持裁切，避免把 sb-foot 顶出列外。 */
+.chat-shell .sb-body:has(.sr-menu) {
+  overflow: visible;
+}
+
+/* ── 4. SessionRail → 常驻列（只做定位/尺寸覆盖，内部逻辑零改动） ── */
+.chat-sidebar .session-rail-chip,
+.chat-sidebar .session-rail-scrim,
+.chat-sidebar .sr-chip-hint {
+  display: none !important;
+}
+/* 抽屉脱离浮层定位：static 铺满左栏。特异性 (0,3,0) 压过 session-rail.css。 */
+.chat-shell .chat-sidebar .session-rail-drawer {
+  position: static;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  z-index: auto;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  visibility: visible;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+/* 抽屉自带头部（标题 + 关闭钮）是浮层语汇：aui 侧栏顶部是产品名行。
+   数据列表仍从 .sr-list-label（「项目」标签行）开始 —— 保留它。 */
+.chat-shell .chat-sidebar .sr-drawer-head {
+  display: none !important;
+}
+/* 内部按 300px 浮层排版的容器改为占满 240px 列宽 */
+.chat-shell .chat-sidebar .sr-group,
+.chat-shell .chat-sidebar .sr-list {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* 列表：1.5 gap（aui thread-list-root gap-1.5 → 6px）改小到 2px 的紧凑行距 */
+.chat-shell .chat-sidebar .sr-list {
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+/* 分组标题（「项目」标签行）：text-xs → 12px，muted-foreground，px-2 pt-2 pb-1 */
+.chat-shell .chat-sidebar .sr-list-label {
+  padding: 8px 8px 4px;
+  gap: 4px;
+}
+.chat-shell .chat-sidebar .sr-list-label-text {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--aui-muted-foreground);
+}
+.chat-shell .chat-sidebar .sr-group {
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.chat-shell .chat-sidebar .sr-group-head {
+  min-height: 28px;
+  padding: 4px 6px;
+}
+.chat-shell .chat-sidebar .sr-group-toggle {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--aui-muted-foreground);
+}
+.chat-shell .chat-sidebar .sr-group-toggle:hover {
+  color: var(--aui-foreground);
+}
+.chat-shell .chat-sidebar .sr-group-name.is-ungrouped {
+  font-weight: 500;
+  color: var(--aui-muted-foreground);
+}
+.chat-shell .chat-sidebar .sr-group-count {
+  font-size: 11px;
+  color: var(--aui-muted-foreground);
+}
+
+/* 会话行：aui thread-list-item → rounded-lg transition-all；trigger 是 px-3 py-2。
+   整行 = trigger 的可点击区域，故 padding 落在这里、圆角 8px。 */
+.chat-shell .chat-sidebar .sr-item {
+  min-height: 36px;
+  height: auto;
+  padding: 8px 12px;
+  gap: 8px;
+  border-radius: 8px;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.chat-shell .chat-sidebar .sr-item:hover {
+  background: var(--aui-muted);
+}
+/* 激活行：data-[active]:bg-aui-muted + 文字 aui-foreground；
+   去掉左缘圆点（那是旧 harness 的选中标记，aui 只用底色） */
+.chat-shell .chat-sidebar .sr-item.active {
+  background: var(--aui-muted);
+}
+.chat-shell .chat-sidebar .sr-item.active:hover {
+  background: var(--aui-muted);
+}
+.chat-shell .chat-sidebar .sr-item.active::before {
+  display: none;
+}
+.chat-shell .chat-sidebar .sr-title-btn {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--aui-foreground);
+  opacity: 0.75;
+}
+.chat-shell .chat-sidebar .sr-item:hover .sr-title-btn {
+  /* hover:bg-aui-muted 行内文字不变色，只提实度 */
+  opacity: 1;
+}
+.chat-shell .chat-sidebar .sr-title-btn.active {
+  font-weight: 400;
+  color: var(--aui-foreground);
+  opacity: 1;
+}
+/* 时间常驻行尾（常态可见）；hover / 聚焦时让位给浮出的操作按钮。
+   .sr-actions 是 right:6px 的绝对定位浮层，时间若同时显示就会被 × 压在下面
+   —— 2026-11-20 实拍：行尾「×」与「52分钟」叠成一团，用户读作「标题挡住标签」。*/
+.chat-shell .chat-sidebar .sr-time {
+  font-size: 11px;
+  color: var(--aui-muted-foreground);
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.chat-shell .chat-sidebar .sr-item:hover .sr-time,
+.chat-shell .chat-sidebar .sr-item:focus-within .sr-time {
+  opacity: 0;
+}
+/* 模式小标：aui 行内没有徽标，压成 8px 弱色中性点，不抢标题 */
+.chat-shell .chat-sidebar .sr-mode-badge {
+  width: 8px;
+  height: 8px;
+  font-size: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--aui-border);
+  color: transparent;
+}
+/* 行内编辑输入框随列宽收窄 */
+.chat-shell .chat-sidebar .sr-rename-input {
+  min-width: 0;
+  font-size: 14px;
+}
+
+/* 新建会话行（+ New thread）：aui thread-list-new 是 px-2.5 py-2 的透明动作行；
+   这里把旧的虚线大胶囊压成同一行语言。 */
+.chat-shell .chat-sidebar .sr-new-chat-wrap {
+  padding: 0 8px;
+  margin: 0 0 4px;
+}
+/* 「+ New thread」：aui 是**带边框的圆角按钮**（button-outline 变体：
+   border-input + bg-background + shadow-sm + rounded-lg + px-2.5 py-2），
+   不是无边框的一行文字。 */
+.chat-shell .chat-sidebar .sr-new-chat-btn {
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid var(--aui-input);
+  border-radius: var(--aui-radius);
+  background: var(--aui-background);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  font-size: 14px;
+  color: var(--aui-foreground);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.chat-shell .chat-sidebar .sr-new-chat-btn:hover:not(:disabled) {
+  background: var(--aui-accent);
+  color: var(--aui-accent-foreground);
+}
+.chat-shell .chat-sidebar .sr-new-chat-btn svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--aui-muted-foreground);
+}
+
+/* ── 5. 底部：设置行 + 主题切换（aui 侧栏没有这一层，保留为 32px 弱行） ── */
+.chat-shell .sb-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-top: 1px solid var(--aui-border);
+}
+.chat-shell .sb-foot .sb-sp {
+  flex: 1;
+}
+.chat-shell .sb-set {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--aui-muted-foreground);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.chat-shell .sb-set:hover {
+  background: var(--aui-accent);
+  color: var(--aui-foreground);
+}
+.chat-shell .sb-set-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-shell .sb-set svg {
+  flex: 0 0 auto;
+  stroke: currentColor;
+}
+.chat-shell .sb-theme {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--aui-muted-foreground);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.chat-shell .sb-theme:hover {
+  background: var(--aui-accent);
+  color: var(--aui-foreground);
+}
+.chat-shell .sb-chip {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--aui-muted-foreground);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+  max-width: 132px;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.chat-shell .sb-chip:hover {
+  background: var(--aui-accent);
+  color: var(--aui-foreground);
+}
+.chat-shell .sb-chip .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 有更新：accent 弱底 + 内描边 */
+.chat-shell .sb-upd {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--aui-foreground);
+  background: var(--aui-accent);
+  box-shadow: inset 0 0 0 1px var(--aui-border);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.chat-shell .sb-upd:hover {
+  background: var(--aui-muted);
+}
+
+/* ── ⋯ 菜单：aui popover 令牌（background / border / shadow-sm / rounded-lg） ──
+   position:fixed 由内联 style 给定（anchor = 触发按钮的 getBoundingClientRect），
+   避免被 .chat-sidebar 的 overflow:hidden 裁切。 */
+.chat-shell .sb-menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+}
+.sb-menu {
+  position: fixed;
+  z-index: 81;
+  min-width: 160px;
+  padding: 4px;
+  background: var(--aui-popover);
+  color: var(--aui-popover-foreground);
+  border: 1px solid var(--aui-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+  display: flex;
+  flex-direction: column;
+  /* 兜底：menuAnchor 已经按剩余空间给 max-height，这里再压一道，
+     防止 anchor 取不到（ref 还没挂上）时菜单撑出视口。 */
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+.sb-menu button {
+  width: 100%;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--aui-popover-foreground);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.sb-menu button:hover:not(:disabled) {
+  background: var(--aui-accent);
+  color: var(--aui-accent-foreground);
+}
+.sb-menu button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sb-menu-sep {
+  height: 1px;
+  background: var(--aui-border);
+  margin: 4px 6px;
+}
+
+/* 收起态恢复入口：已并入顶栏左侧的 .chat-header-expand-btn（chat-messages.css）。
+   旧的 .chat-shell .sb-restore 是一枚 fixed 定位、带 accent 底色的浮钮，
+   与顶栏那枚重叠且低 4px，2026-11-19 删除。 */
+
+/* ── 6. 标题栏：把那条 40px 空条填上 ──
+   aui 是纯网页（没有窗口标题栏），桌面端必须有可拖拽区 + 窗口按钮。上一版把这一行
+   压成 0 让内容顶到窗口最上，结果是「一条永远空着的横带」。
+   现在这行恢复真实高度，并且**填上品牌**：左 = 标记 + ClawsNext（点击弹官网/版本），
+   中间 = 拖拽区，右 = 窗口按钮。侧栏顶部因此不再重复产品名，只留图标组。 */
+.app-shell .title-bar .title-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding-left: 14px;
+  margin-left: 0;
+}
+.app-shell .title-bar .title-bar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--aui-muted-foreground);
+}
+.app-shell .title-bar .title-bar-icon svg {
+  display: block;
+}
+/* 标题栏品牌：显示「标记 + ClawsNext + 下拉箭头」。
+   （图 2 的 Nuphus 原版就是「logo + 名称 ∨」这一组，名称可点开菜单。） */
+.app-shell .title-bar .title-bar-about {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.app-shell .title-bar .title-bar-about:hover {
+  background: var(--aui-accent);
+}
+
+.app-shell .title-bar .title-bar-about-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--aui-foreground);
+  white-space: nowrap;
+}
+
+/* 名称后的下拉箭头（图 2 的「机制验 ∨」） */
+.app-shell .title-bar .title-bar-caret {
+  display: inline-flex;
+  color: var(--aui-muted-foreground);
+}
+/* 窗口按钮所在的右组：贴右缘，与标题栏同高居中对齐 */
+.app-shell .title-bar .title-bar-right {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-right: 6px;
+}
+/* 标题栏回到**真实的 40px 行**（2026-11-18 换壳修正）。
+   上一版把这一行压成 0，让内容顶到 y=0 —— 那是「header 是浮层、按钮贴在窗口右上」
+   时代的做法。现在 header 是 assistant-ui 的 48px 实心条，内容必须从标题栏下方开始：
+   否则窗口控制按钮（固定在标题栏右上）会直接压在 header / 右侧面板的 tab 栏上。
+   还原后：标题栏 0–40，header 40–88，两者互不遮挡。 */
+/* 方案 B（2026-11-18）：整窗顶部**只有一条** 40px 带 —— 左侧是侧栏的品牌行，
+   右侧是主区顶栏（会话名 + ⋯ + ⤢ + 窗口按钮）。
+   独立的标题栏行已经取消（TitleBar 不再挂载），窗口按钮并进主区顶栏，
+   所以 app-shell 只剩 content 行 —— 内容从 y=0 开始，顶部不再浪费一行。 */
+html .app-shell {
+  grid-template-rows: [content] 1fr;
+}
+html .app-shell > header.title-bar {
+  grid-row: titlebar;
+  align-self: start;
+  height: var(--titlebar-h);
+  background: transparent;
+  z-index: 60;
+}
+.app-shell > header.title-bar {
+  pointer-events: none;
+}
+.app-shell .title-bar .title-bar-left,
+.app-shell .title-bar .title-bar-spacer,
+.app-shell .title-bar button {
+  pointer-events: auto;
+}
+/* 品牌区贴左缘（与侧栏左内距 14 对齐）—— 上一版为了让开侧栏顶部两个图标，
+   把它推到 260px；现在品牌就在标题栏里，不该再右移。 */
+.app-shell .title-bar .title-bar-left {
+  margin-left: 0;
+}
+
+/* 输入卡左侧方框（临时伙伴 fab）不再显示 */
+.chat-shell .chat-side-chat-fab {
+  display: none;
+}
+
+/* ── 7. 输入卡 dock：aui composer 的 px-4 pb-4 → 12px 16px 16px，内容 672 居中 ──
+   视效（底 / 描边 / 圆角 / 阴影 / 聚焦）在 chat-input.css 的 .chat-input-card。 */
+/* dock 不留横向内距：输入卡的宽度要相对**主区**算（官网图是主区的 2/3），
+   带 16px 内距的话百分比基数就变成了内容宽，量出来会偏小。 */
+.chat-shell .chat-input-dock {
+  /* relative 只给后台任务入口/面板提供定位包含块；仍在文档流，不改变 sticky footer 行为。 */
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  z-index: auto;
+  padding: 0 0 16px;
+}
+/* area 撑满主区（宽度比例交给 body） */
+.chat-shell .chat-input-area {
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* ── 8. 消息区：aui thread-viewport（px-4 pt-8 + w-full max-w-[--aui-thread-max-width]） ── */
+.chat-shell .chat-messages {
+  padding: 32px 16px 0;
+  box-sizing: border-box;
+}
+.chat-shell .chat-messages-inner {
+  width: 100%;
+  max-width: var(--aui-thread-max-width);
+  margin: 0 auto;
+  padding: 0 0 160px;
+  gap: 0;
+}
+
+/* ── 9. 窄窗：侧栏仍 240（aui 固定）。品牌区留在左缘，无需跟随位移。 ── */
+
+/* ── 10. 关闭过渡（状态切换仍然即时可读） ── */
+@media (prefers-reduced-motion: reduce) {
+  .chat-sidebar,
+  .chat-shell .sb-ibtn,
+  .chat-shell .sr-item {
+    transition: none;
+  }
+}
+
+/* 菜单里的只读信息行（当前工作区）：两段文字 + 省略号，不吃点击 */
+.sb-menu-note {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--aui-border);
+  margin-bottom: 4px;
+  min-width: 0;
+}
+.sb-menu-note-k {
+  flex: 0 0 auto;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--aui-muted-foreground);
+}
+.sb-menu-note-v {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--aui-foreground);
+}
+
+/* ── 空会话：整组内容垂直居中（对齐 assistant-ui demo 的空态构图）──
+   官网图实测（1024×611）：标题文字 bbox y=220..240，输入卡 y=272..336，
+   胶囊 y=345..430，**下方 430..611 是空白** —— 说明「标题 + 输入卡 + 胶囊」
+   是一组，整体居中于可视区（48..611 = 563 高，组高 210，居中顶 = 219），
+   **不是**「消息区撑开 + 输入卡贴底」。
+
+   做法：空态时把 header 改成绝对定位（不占流），chat-panel 自身
+   justify-content:center —— 于是 messages-wrap + input-dock 变成一组居中。
+   :has() 是唯一不需要改 JSX 的判空方式（欢迎页是 messages.length===0 才渲染的）。 */
+.chat-panel:has(.welcome-screen) {
+  justify-content: center;
+}
+
+.chat-panel:has(.welcome-screen) > .chat-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+}
+
+/* 空态时消息区不再撑满（撑满会把输入卡推到最底），
+   顶部 32px 留白也去掉 —— 官网图里标题上方的大片空白是**居中产生的**，
+   不是 padding。 */
+.chat-panel:has(.welcome-screen) > .chat-messages-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: visible;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* 欢迎页自身：不再 flex-grow 撑高（居中交给 chat-panel） */
+.chat-panel:has(.welcome-screen) .welcome-screen {
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+/* 侧栏顶行（品牌 + 收起）已撤掉：品牌与收起键都上移到那条整合标题栏。
+   侧栏从标题栏下方直接开始，第一屏就是列表。 */
+.chat-sidebar .sb-body {
+  padding-top: 0;
+}

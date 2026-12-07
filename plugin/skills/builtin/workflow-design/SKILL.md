@@ -279,7 +279,7 @@ seq: 提交
 
 ### 模式 G：验证码/滑块
 
-`desktop_mouse_drag` 起点→终点；无法自动处理 → `wait` 用户介入并标记 exceptions。
+优先调用 `browser_handle_captcha`；全局开关开启时，`browser_navigate` / `browser_back` / `browser_forward` / `browser_click` / `browser_type` / `browser_press` / `browser_exec` / `browser_wait_for` 成功后会自动检测并处理。图片验证码走元素截图 + OCR + 提交验证；滑块走适配器测量 + CDP 拖拽。工具返回 unsupported 或两次验证失败后，才标记 exceptions 并请用户介入。
 
 ---
 

@@ -83,20 +83,22 @@ function renderChat(overrides: Record<string, unknown> = {}) {
 const headerRight = () => document.querySelector('.chat-header-right') as HTMLElement
 
 describe('聊天 header 右侧按钮列', () => {
-  it('设置 / 外观 / 浏览器三按钮在同一 DOM 父子下纵向排布（兄弟节点）', () => {
+  it('⋯ 与 ⤢ 两枚按钮在同一 DOM 父子下横向排布（assistant-ui header 形态）', () => {
     renderChat()
 
     const right = headerRight()
-    const settings = screen.getByRole('button', { name: '控制面板' })
-    const appearance = screen.getByRole('button', { name: '外观' })
+    // 2026-11-18：照 assistant-ui 的 Thread header —— 右侧只有「更多」与「展开面板」
+    // 两枚按钮；原「设置齿轮 / 外观调色板 / 浏览器」三枚磨砂圆钮已并入 ⋯ 菜单。
+    const more = screen.getByRole('button', { name: '更多操作' })
+    const expand = screen.getByRole('button', { name: '显示面板' })
 
-    expect(settings.parentElement).toBe(right)
-    expect(appearance.parentElement).toBe(right)
-    // 外观按钮在设置按钮之后（列内顺序：设置 → 外观 → 浏览器）
-    expect(settings.nextElementSibling).toBe(appearance)
-    // 类名独立，不复用设置按钮的类
-    expect(settings).toHaveClass('chat-header-settings-btn')
-    expect(appearance).toHaveClass('chat-header-appearance-btn')
+    expect(more.parentElement).toBe(right)
+    expect(expand.parentElement).toBe(right)
+    // 列内顺序：⋯ → ⤢
+    expect(more.nextElementSibling).toBe(expand)
+    // 两枚共用同一个 .chat-header-btn 外观类（aui 的 header icon button）
+    expect(more).toHaveClass('chat-header-btn')
+    expect(expand).toHaveClass('chat-header-btn')
   })
 
   it('island 锚点仍在 header 内，且是按钮列的前一个兄弟', () => {
@@ -108,16 +110,22 @@ describe('聊天 header 右侧按钮列', () => {
     expect(slot.closest('.chat-header')).toBeTruthy()
   })
 
-  it('点调色板 → 展开外观浮窗；再点 → 收起', () => {
+  it('⋯ 菜单里的「外观」能展开外观浮窗（入口从调色板移入菜单）', () => {
     const view = renderChat()
-    const appearance = screen.getByRole('button', { name: '外观' })
 
-    fireEvent.click(appearance)
+    // 打开 ⋯ 菜单，点「外观」
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '外观' }))
     expect(screen.getByRole('dialog', { name: '外观' })).toBeInTheDocument()
+    expect(view.container.querySelector('.apnp-panel')).not.toHaveAttribute('hidden')
 
-    fireEvent.click(appearance)
-    expect(screen.queryByRole('dialog', { name: '外观' })).not.toBeInTheDocument()
-    expect(view.container.querySelector('.apnp-panel')).toHaveAttribute('hidden')
+    // 菜单项是「打开」动作而非开关：重复触发保持展开（收起由浮窗自己负责，
+    // 见下一条「外部打开请求…回写解除」用例）。这里钉住菜单语义不含 toggle，
+    // 避免以后有人把它改成 setShowAppearance(o => !o) 导致「点一次开、点两次关」
+    // 的隐蔽行为，与 ⋯ 菜单里其它项（设置 / 浏览器窗口）不一致。
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '外观' }))
+    expect(screen.getByRole('dialog', { name: '外观' })).toBeInTheDocument()
   })
 
   it('外部打开请求（Ctrl+K → 外观）也能展开浮窗，并回写解除', () => {
@@ -140,11 +148,11 @@ describe('refine chip 移入 header 右侧按钮列', () => {
     const chip = document.querySelector('.refine-pending-area')!
     expect(chip).toBeTruthy()
     expect(chip.parentElement).toBe(headerRight())
-    // 顺序：设置 → 外观 → 浏览器 → chip。
-    // 浏览器按钮唤起的是 Agent 浏览器（Nuphus 的 CDP 实例，独立 profile），
-    // 不是应用内自建窗口；裸 URL 仍走系统浏览器。
-    expect(headerRight().children).toHaveLength(4)
-    expect(headerRight().children[3]).toBe(chip)
+    // 顺序：⋯ → ⤢ → chip（照 assistant-ui header 的两枚图标 + 尾部附加块）。
+    // 浏览器窗口入口已移入 ⋯ 菜单；它唤起的是 Agent 浏览器（CDP 实例，独立
+    // profile），不是应用内自建窗口；裸 URL 仍走系统浏览器。
+    expect(headerRight().children).toHaveLength(3)
+    expect(headerRight().children[2]).toBe(chip)
   })
 
   it('点 chip 打开 confirm 弹窗，仍挂在 chip 旁（同一父节点下）', () => {

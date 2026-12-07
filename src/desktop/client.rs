@@ -333,7 +333,7 @@ impl DesktopClient {
     ///
     /// Path rules:
     /// - User-specified path: use specified path (extension forced to .png)
-    /// - No path specified: save to ~/.nuphus/captures/screen_{timestamp}.png
+    /// - No path specified: save to the system temp captures directory
     pub async fn screenshot(&self, path: Option<&str>, region: Option<Value>) -> Result<Value> {
         let scope = match region {
             Some(ref r) => {
@@ -518,7 +518,7 @@ impl DesktopClient {
 
     /// Get unified screenshot directory
     ///
-    /// Priority: NUPHUS_CAPTURES_DIR env var > data_local_dir/nuphus/captures
+    /// Priority: CLAWSNEXT_CAPTURES_DIR env var > data_local_dir/clawsnext/captures
     fn captures_dir() -> Result<PathBuf> {
         captures_dir_path().map_err(|e| crate::NuphusError::Tool(e.to_string()))
     }
@@ -1879,23 +1879,28 @@ impl DesktopClient {
         if sandbox_override || dirs::data_dir().is_some() {
             crate::utils::nuphus_app_data_dir().join("dicts")
         } else {
-            PathBuf::from(".").join("Nuphus").join("dicts")
+            PathBuf::from(".").join("ClawsNext").join("dicts")
         }
     }
 }
 
 /// Get unified screenshot directory
 ///
-/// Priority: NUPHUS_CAPTURES_DIR env var > system temp dir /nuphus/captures
+/// Priority: CLAWSNEXT_CAPTURES_DIR env var > system temp dir /clawsnext/captures
 ///
 /// 截图属于临时文件，用完即删。默认存到系统 temp 目录，OS 会定期清理。
-/// 如需持久保留，通过 workflow screenshots 目录或设置 NUPHUS_CAPTURES_DIR。
+/// 如需持久保留，通过 workflow screenshots 目录或设置 CLAWSNEXT_CAPTURES_DIR。
 pub fn captures_dir_path() -> std::io::Result<PathBuf> {
-    if let Ok(dir) = std::env::var("NUPHUS_CAPTURES_DIR") {
-        let p = PathBuf::from(dir);
-        if !p.as_os_str().is_empty() {
-            return Ok(p);
-        }
+    let override_dir = std::env::var("CLAWSNEXT_CAPTURES_DIR")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            std::env::var("NUPHUS_CAPTURES_DIR")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        });
+    if let Some(dir) = override_dir {
+        return Ok(PathBuf::from(dir));
     }
-    Ok(std::env::temp_dir().join("nuphus").join("captures"))
+    Ok(std::env::temp_dir().join("clawsnext").join("captures"))
 }

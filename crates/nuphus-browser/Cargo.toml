@@ -3,9 +3,9 @@ name = "nuphus-browser"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/mrpulor-gh/nuphus-mcp"
-description = "Nuphus browser automation core (CDP, chromiumoxide) - shared by nuphus and nuphus-mcp"
-authors = ["Nuphus Team"]
+repository = "https://github.com/linboxun-hub/clawsnext"
+description = "ClawsNext browser automation core (CDP, chromiumoxide)"
+authors = ["ClawsNext Team"]
 
 [lints]
 workspace = true

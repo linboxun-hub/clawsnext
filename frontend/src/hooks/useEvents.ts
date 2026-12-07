@@ -1,4 +1,4 @@
-// useEvents.ts — Event listener (nuphus-event + toolbar:action)
+// useEvents.ts — Event listener (clawsnext-event + toolbar:action)
 import { useCallback, useEffect, useRef } from 'react'
 import { invoke, listen } from '../core/bridge'
 import { debugEnabled } from '../core/debug'
@@ -124,7 +124,6 @@ export interface EventHandlers {
   /** ExecAgent 执行生命周期快照（task 面板唯一数据源） */
   setTaskRuns: React.Dispatch<React.SetStateAction<TaskRun[]>>
   setShowReview: (v: boolean) => void
-  setShowPlannerModal: (v: boolean) => void
   setApprovalState: React.Dispatch<
     React.SetStateAction<{
       open: boolean
@@ -178,7 +177,7 @@ export function useEvents(h: EventHandlers) {
   // (fixes stale-closure bug in refine_executing that caused infinite auto-refine loop)
   const refineStateRef = useRef(h.refineState)
   refineStateRef.current = h.refineState
-  // Same stale-closure mirror for state read inside the once-registered nuphus-event /
+  // Same stale-closure mirror for state read inside the once-registered clawsnext-event /
   // mobile-user-input-resolved listeners: prompt_timeout 关闭输入弹窗（读 userInputRequest）、
   // refine_prompt 跳过累计（读 pendingRefine）、手机端回执同步关弹窗（读 userInputRequest）
   const userInputRequestRef = useRef(h.userInputRequest)
@@ -193,6 +192,10 @@ export function useEvents(h: EventHandlers) {
   const refineOutputRef = useRef('')
   const refineStartTimeRef = useRef(0)
   const refineMsgIdRef = useRef<string | null>(null)
+  // 事件监听只注册一次，不能直接读闭包里的 h.messages（会是首帧旧值）。用同步 ref
+  // 识别 handleSend 提前创建的乐观 live 气泡，避免 execution_started 再追加一条。
+  const messagesRef = useRef(h.messages ?? [])
+  messagesRef.current = h.messages ?? []
   // ── 提炼状态统一复位（四个出口共用，勿在各处复制）──
   // 出口：refine_failed 事件 / forced invoke 失败兜底 / 超时 guard / 手动关闭弹窗。
   // 复位提炼 refs（refineActiveRef 卡 true 会让后续 refine_prompt 被忽略、
@@ -226,7 +229,7 @@ export function useEvents(h: EventHandlers) {
   // 记录最近一次 mode_changed 值，execution_started 不再覆盖（防迟到旧执行事件把 mode 打回旧值）
   const lastModeChangedRef = useRef<string | null>(null)
 
-  // ── nuphus-event listener ──
+  // ── clawsnext-event listener ──
   useEffect(() => {
     let cancelled = false
     /** 连续重试计数：单次 → 瞬时脉冲；≥2 次 → 常驻 degraded（持续性问题才占位） */
@@ -335,8 +338,96 @@ export function useEvents(h: EventHandlers) {
       })
     }
 
-    listen<{ seq: number; event: NuphusEvent }>('nuphus-event', ({ seq, event }) => {
+    /**
+     * 文本 delta 合帧（2026-11-21）。
+     *
+     * 背景：后端 SSE 每出一个 chunk 就发一次 `clawsnext-event`，旧代码在事件回调里
+     * 直接 `setMessages` + `setTimeline` —— 一个 token 两轮全量 state 更新，再往下
+     * 触发整线程 runtime 消息重转换 + 流式消息整段 Markdown 重解析。实测后果：
+     * 球掉帧、执行中打字明显卡顿、长回复越到后面越慢。
+     *
+     * 这里把 delta 先入缓冲，攒到下一帧（`requestAnimationFrame`）再一次性应用。
+     * 同一帧内的连续同源 delta 预先拼成一段，状态更新次数与帧率挂钩而与 token 数脱钩。
+     *
+     * 顺序保证：任何非 delta 事件到来前先 flush —— 工具调用、执行完成等事件必须看到
+     * 已落地的文本，否则交错流（中间结论 / 工具行）会乱序。
+     */
+    let pendingDeltas: Array<{
+      text: string
+      kind: 'thinking' | 'text'
+      fromTask: boolean
+      refine: boolean
+    }> = []
+    let deltaRaf = 0
+
+    const flushDeltas = () => {
+      deltaRaf = 0
+      if (pendingDeltas.length === 0) return
+      // 相邻同源 delta 合并成一段：顺序、来源（thinking/正文、是否来自子任务）都不变
+      const runs: typeof pendingDeltas = []
+      for (const d of pendingDeltas) {
+        const last = runs[runs.length - 1]
+        if (last && last.kind === d.kind && last.fromTask === d.fromTask && last.refine === d.refine) {
+          last.text += d.text
+        } else {
+          runs.push({ ...d })
+        }
+      }
+      pendingDeltas = []
+      // 一帧内的多次 setState 由 React 18 自动批处理，这里按 run 逐个应用以保序
+      for (const run of runs) {
+        if (run.refine) {
+          // 正文 delta → 提炼气泡流式渲染（后端 RefineStreamFilter 放行 LlmTextDelta）；
+          // thinking delta 忽略——提炼思考不进执行轨迹 timeline
+          if (run.kind === 'text') {
+            refineOutputRef.current += run.text
+            const msgId = refineMsgIdRef.current
+            if (msgId) {
+              h.setMessages((prev: ChatMessage[]) =>
+                prev.map(m => (m.id === msgId ? { ...m, content: refineOutputRef.current } : m)),
+              )
+            }
+          }
+          continue
+        }
+        const s = h.refs.streamingMsgId.current
+        if (run.kind === 'text' && !run.fromTask && s) {
+          h.setMessages((prev: ChatMessage[]) =>
+            continueReplyAfterUser(prev, s).map(m =>
+              m.id === s ? { ...m, content: m.content + run.text } : m,
+            ),
+          )
+        }
+        h.setTimeline((prev: TimelineEntry[]) => {
+          const last = prev[prev.length - 1]
+          if (last && last.kind === run.kind) {
+            const updated = [...prev]
+            updated[updated.length - 1] = { ...last, text: (last.text || '') + run.text }
+            return updated
+          }
+          return [...prev, { id: crypto.randomUUID(), kind: run.kind, text: run.text }]
+        })
+      }
+      // 收到 LLM 流式文本 = 已越过暂停检查点恢复执行（原每条 delta 各设一次，幂等）
+      h.setPauseState(null)
+      h.setMood('thinking')
+    }
+
+    const scheduleDeltaFlush = () => {
+      if (deltaRaf) return
+      // 无 rAF 的环境（测试 / 老 WebView）退化为当帧同步应用，不丢文本
+      if (typeof requestAnimationFrame !== 'function') {
+        flushDeltas()
+        return
+      }
+      deltaRaf = requestAnimationFrame(flushDeltas)
+    }
+
+    listen<{ seq: number; event: NuphusEvent }>('clawsnext-event', ({ seq, event }) => {
       if (cancelled) return
+
+      // 非 delta 事件先落地缓冲，保证工具行 / 完成事件看到已写入的文本（交错流顺序）
+      if (event.type !== 'llm_text_delta') flushDeltas()
 
       if (lastEventSeq.current > 0 && seq !== lastEventSeq.current + 1) {
         console.warn(
@@ -425,6 +516,20 @@ export function useEvents(h: EventHandlers) {
               m.id === s ? { ...m, content, runtime: 'done', meta: sealTurnDuration(m.meta) } : m,
             ),
           )
+        } else if (!s && content) {
+          // 无流式目标可写：清掉本轮遗留的未封口 live 气泡（原始流式文本，
+          // 可能带迭代边界 "\n" 渲染成竖排），末尾补一条封口权威气泡。
+          // 与 execution_completed 的 else-if 同语义，见那里的长注释。
+          h.setMessages(prev => [
+            ...prev.filter(m => !(m.role === 'assistant' && m.runtime === 'live')),
+            {
+              id: crypto.randomUUID(),
+              role: 'assistant',
+              content,
+              runtime: 'done',
+              timestamp: Date.now(),
+            },
+          ])
         }
         h.refs.streamingMsgId.current = null
         h.refs.executionActiveRef.current = false
@@ -593,6 +698,7 @@ export function useEvents(h: EventHandlers) {
             h.setTimeline([])
             // 新一轮 = 新的一面墙：task 面板按「轮」归零，不与上一轮的派发混在一起
             h.setTaskRuns([])
+            h.setPlanData(null)
             h.setCompleted(false)
             h.setTotalDurationMs(0)
             h.setTotalCalls(0)
@@ -621,6 +727,9 @@ export function useEvents(h: EventHandlers) {
           h.setTimeline([])
           // 新一轮 = 新的一面墙：task 面板按「轮」归零，不与上一轮的派发混在一起
           h.setTaskRuns([])
+          // 计划卡片同理按轮归零：旧计划不挂到新回合的气泡上（内联卡片只属于
+          // 创建它的那一轮；新计划由本轮 planner_create 重新落下）
+          h.setPlanData(null)
           h.setCompleted(false)
           h.setTotalDurationMs(0)
           h.setTotalCalls(0)
@@ -634,14 +743,52 @@ export function useEvents(h: EventHandlers) {
           h.refs.lastStreamingMsgId.current = null
           // 新一轮执行开始：清除中断标记（此前中断状态已收敛）
           h.refs.interruptedRef.current = false
-          const streamId = crypto.randomUUID()
+          // handleSend 已乐观建 live 气泡时直接收养，不再追加第二条。两条连续
+          // assistant 会被 compose 合并并保留首条 id，随后 liveOwnerHidden 误判，
+          // 把工具行全部甩到尾部（2026-12-06 流式错位根因）。
+          const optimisticId = h.refs.streamingMsgId.current
+          const hasOptimisticDraft =
+            !!optimisticId &&
+            messagesRef.current.some(
+              m => m.id === optimisticId && m.role === 'assistant' && m.runtime === 'live',
+            )
+          const streamId = hasOptimisticDraft ? optimisticId! : crypto.randomUUID()
           h.refs.streamingMsgId.current = streamId
-          h.addMessage({
-            id: streamId,
-            role: 'assistant',
-            content: '',
-            runtime: 'live',
-            timestamp: Date.now(),
+          h.setMessages(prev => {
+            const exists = prev.some(
+              m => m.id === streamId && m.role === 'assistant' && m.runtime === 'live',
+            )
+            // 清理可能残留的其它 live 占位；保留当前 owner，防止旧空气泡混入本轮。
+            const base = prev.filter(
+              m => m.id === streamId || !(m.role === 'assistant' && m.runtime === 'live'),
+            )
+            if (exists) {
+              return base.map(m =>
+                m.id === streamId
+                  ? {
+                      ...m,
+                      meta: {
+                        ...(m.meta ?? {}),
+                        ...(event.started_at_ms != null
+                          ? { startedAtMs: event.started_at_ms }
+                          : {}),
+                      },
+                    }
+                  : m,
+              )
+            }
+            return [
+              ...base,
+              {
+                id: streamId,
+                role: 'assistant',
+                content: '',
+                runtime: 'live',
+                timestamp: Date.now(),
+                meta:
+                  event.started_at_ms != null ? { startedAtMs: event.started_at_ms } : undefined,
+              },
+            ]
           })
           // 起点立刻落到气泡：执行中即可用 `Date.now() - startedAtMs` 推算耗时，
           // 刷新后（durationMs 缺失）也能从 msg.meta.startedAtMs 恢复推算
@@ -721,14 +868,16 @@ export function useEvents(h: EventHandlers) {
                 : tc,
             ),
           )
-          // planner_create complete → show modal directly
+          // planner_create complete → 计划落进对话流（内联卡片，见 ChatPanel 的
+          // PlanInlineCard）。不再弹 PlannerModal 浮窗——计划与任务执行状态是回合的
+          // 一部分，跟着消息流走；完整详情仍可由卡片上的「展开」按需打开。
           if (event.tool_name === 'planner_create' && event.success) {
             try {
               const output = JSON.parse(event.output_preview)
               if (output.plan && output.plan_path) {
                 const plan = output.plan
                 h.setPlanData({
-                  project: plan.project || 'nuphus',
+                  project: plan.project || 'clawsnext',
                   topic: plan.topic || '计划详情',
                   goalType: plan.goal_type || 'code_generation',
                   requirement: plan.requirement || '',
@@ -751,7 +900,6 @@ export function useEvents(h: EventHandlers) {
                   planPath: output.plan_path,
                 })
                 h.setShowReview(false)
-                h.setShowPlannerModal(true)
               }
             } catch (e) {
               console.error('Failed to parse planner_create output:', e)
@@ -810,46 +958,15 @@ export function useEvents(h: EventHandlers) {
           break
         }
         case 'llm_text_delta':
-          // 暂停菜单打开期间收到 LLM 流式文本 = agent 已越过暂停检查点恢复执行
-          // （如手机端追加后先思考再调工具），自动关闭桌面暂停菜单
-          h.setPauseState(null)
-          h.setMood('thinking')
-          // Refine mode: route text to refineOutput instead of message bubble
-          if (refineActiveRef.current) {
-            // 正文 delta → 提炼气泡流式渲染（后端 RefineStreamFilter 放行 LlmTextDelta）；
-            // thinking delta 忽略——提炼思考不进执行轨迹 timeline（session_refined
-            // 不清 timeline，残留会一直挂到下次执行覆盖）
-            if (!event.is_thinking) {
-              refineOutputRef.current += event.text
-              const msgId = refineMsgIdRef.current
-              if (msgId) {
-                h.setMessages((prev: ChatMessage[]) =>
-                  prev.map(m => (m.id === msgId ? { ...m, content: refineOutputRef.current } : m)),
-                )
-              }
-            }
-            break
-          }
-          {
-            const s = h.refs.streamingMsgId.current
-            if (!event.is_thinking && !event.from_task && s) {
-              h.setMessages((prev: ChatMessage[]) =>
-                continueReplyAfterUser(prev, s).map(m =>
-                  m.id === s ? { ...m, content: m.content + event.text } : m,
-                ),
-              )
-            }
-            const kind = event.is_thinking ? ('thinking' as const) : ('text' as const)
-            h.setTimeline((prev: TimelineEntry[]) => {
-              const last = prev[prev.length - 1]
-              if (last && last.kind === kind) {
-                const updated = [...prev]
-                updated[updated.length - 1] = { ...last, text: (last.text || '') + event.text }
-                return updated
-              }
-              return [...prev, { id: crypto.randomUUID(), kind, text: event.text }]
-            })
-          }
+          // 合帧入缓冲（见 flushDeltas）：这里只记账，不碰 state。
+          // 来源字段按事件到达时点取值：refine 模式在缓冲期间不会翻转，逐条记最稳。
+          pendingDeltas.push({
+            text: event.text ?? '',
+            kind: event.is_thinking ? 'thinking' : 'text',
+            fromTask: !!event.from_task,
+            refine: refineActiveRef.current,
+          })
+          scheduleDeltaFlush()
           break
         case 'image_generated': {
           const s = h.refs.streamingMsgId.current
@@ -924,6 +1041,31 @@ export function useEvents(h: EventHandlers) {
                   : m,
               ),
             )
+          } else if (!s && !refineActiveRef.current && finalMsg.trim()) {
+            // 无流式目标可写（webview 重载后 streamingMsgId / lastStreamingMsgId
+            // 双空，或 execution_started 丢失）：本轮回复只存在于事件里，且可能
+            // 已有「未封口的 live 气泡」遗留——那是**未经 completion 覆盖的原始
+            // 流式文本**。后端在迭代边界插 "\n"（emit_text_break），模型逐字 /
+            // 逐短句吐输出时原文就是「一字一行」；其中任意一行以 `+`/`-`/`*` +
+            // 空格开头会把整个 markdown 块判成列表，渲染出来就是截图里那种
+            // 「带项目符号、一个字一行」的竖排（2026-11-28 实测）。
+            // 处理：清掉本轮所有未封口气泡（内容只是权威定稿的前缀，留着会在
+            // 合并显示里把竖排原文再播一遍），末尾补一条封口的权威气泡；
+            // 一条 live 都没有（重载后的历史）时就是纯补建。
+            h.setMessages(prev => {
+              const cleaned = prev.filter(m => !(m.role === 'assistant' && m.runtime === 'live'))
+              return [
+                ...cleaned,
+                {
+                  id: crypto.randomUUID(),
+                  role: 'assistant',
+                  content: finalMsg,
+                  runtime: 'done',
+                  timestamp: Date.now(),
+                  meta: completedMeta,
+                },
+              ]
+            })
           }
           // 步数一致性由后端单一来源保证（SignalState 累加 + execution_completed 下发），
           // 前端不参与计数，故不再需要「本地计数 vs 后端计数」的 mismatch 比对。
@@ -1066,7 +1208,7 @@ export function useEvents(h: EventHandlers) {
         case 'token_usage':
           // 事件级 trace：**默认静音**（见 core/debug.ts）——每个 token_usage 事件一行，
           // 与 IPC 日志叠加会把 DevTools 打满。排查：DevTools 里
-          // localStorage.setItem('nuphus:debug','1') 后刷新
+          // localStorage.setItem('clawsnext:debug','1') 后刷新
           if (debugEnabled()) {
             console.log(
               `[TRACE-TOKEN] source=${event.source}, input=${event.input_tokens}, output=${event.output_tokens}, cacheHit=${event.cache_hit_tokens}, eventCount=${eventCountRef.current}, execActive=${h.refs.executionActiveRef.current}, processing=${h.refs.processingRef.current}`,
@@ -1373,6 +1515,12 @@ export function useEvents(h: EventHandlers) {
     })
     return () => {
       cancelled = true
+      // 卸载前把缓冲里的 delta 落地：否则最后一小段文本会随 effect 一起消失
+      flushDeltas()
+      if (deltaRaf) {
+        cancelAnimationFrame(deltaRaf)
+        deltaRaf = 0
+      }
       unlistenRef.current?.()
       errorTimeoutsRef.current.forEach(clearTimeout)
       errorTimeoutsRef.current = []

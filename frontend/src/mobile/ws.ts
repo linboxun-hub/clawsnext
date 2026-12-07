@@ -152,7 +152,7 @@ export class MobileWsClient {
     // 浏览器带子协议握手要求服务器回 Sec-WebSocket-Protocol 响应头，服务器不回 →
     // 握手失败 error+close 1006 → WS 永久断开（实测定位：refine 弹窗/实时消息全失效）。
     // 判断依据：目标 host 是否私有/本机网段——私有 = mobile_server 直连，不传子协议；
-    // 公网 = 中继隧道（r.nuphus.com 等），传子协议供中继鉴权转发。token 的 query
+    // 公网 = 中继隧道（用户自建中继的域名），传子协议供中继鉴权转发。token 的 query
     // 鉴权两种通道都保留（mobile_server token_valid 读 query）。
     const hostname = (
       host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0]

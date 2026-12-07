@@ -3,9 +3,9 @@ name = "desktop-api"
 version = "2.0.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/mrpulor-gh/nuphus"
-authors = ["Nuphus Team"]
-description = "Nuphus 桌面控制核心基础设施 - 感知·查找·操作·沟通"
+repository = "https://github.com/linboxun-hub/clawsnext"
+authors = ["ClawsNext Team"]
+description = "ClawsNext desktop control infrastructure - perception, lookup, interaction"
 rust-version = "1.78"
 
 [features]

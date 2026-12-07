@@ -35,7 +35,7 @@ function setup() {
 }
 
 function dispatch(event: NuphusEvent, seq = 1) {
-  act(() => callbacks.get('nuphus-event')?.({ seq, event }))
+  act(() => callbacks.get('clawsnext-event')?.({ seq, event }))
 }
 
 describe('desktop approval event routing', () => {

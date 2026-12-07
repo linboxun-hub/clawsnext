@@ -98,6 +98,8 @@ const { readFileSync } = (await import('node:' + 'fs')) as {
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')
 const inputBarSrc = read('./ChatInputBar.tsx')
 const chatPanelSrc = read('./ChatPanel.tsx')
+const panelSrc = read('./SideChatPanel.tsx')
+const railWrapperSrc = read('../shell/panels/RailSideChatPanel.tsx')
 const mainRs = read('../../../../src-tauri/src/main.rs')
 const css = read('./side-chat.css')
 
@@ -362,7 +364,7 @@ describe('SideChatPanel 渲染行为', () => {
   it('刷新恢复：已完成但 invoke 丢失的回复按 turn_id 回填，完成事件不重复插入', async () => {
     // 模拟刷新：本地只剩用户消息，助手回复随 Promise 一起丢了
     localStorage.setItem(
-      'nuphus.sidechat.msgs.' + SESSION_KEY,
+      'clawsnext.sidechat.msgs.' + SESSION_KEY,
       JSON.stringify([{ role: 'user', text: '刷新前的问题' }]),
     )
     sideChatState.mockResolvedValue({
@@ -589,7 +591,7 @@ describe('SideChatPanel 渲染行为', () => {
     expect((sideChatSend.mock.calls[0] as unknown[])[8]).toBe(EXPLORE_PROJECT)
 
     // 偏好落盘：用户级选择，刷新（重挂）后不该被打回「跟随主会话」
-    const prefs = JSON.parse(localStorage.getItem('nuphus.sidechat.prefs') as string)
+    const prefs = JSON.parse(localStorage.getItem('clawsnext.sidechat.prefs') as string)
     expect(prefs.projectPath).toBe(EXPLORE_PROJECT)
   })
 
@@ -914,7 +916,7 @@ describe('SideChatPanel 渲染行为', () => {
 
   it('刷新续命：消息从 localStorage 恢复进气泡（webview 刷新不丢对话）', () => {
     localStorage.setItem(
-      `nuphus.sidechat.msgs.${SESSION_KEY}`,
+      `clawsnext.sidechat.msgs.${SESSION_KEY}`,
       JSON.stringify([{ role: 'assistant', text: '刷新前的结论' }]),
     )
     renderPanel()
@@ -1669,7 +1671,7 @@ describe('SideChatPanel 渲染行为', () => {
     expect(args[7]).toBe('p1')
 
     // 偏好里两个字段都在（同名模型跨提供商时只存 id 会重蹈 8317 覆辙）
-    const prefs = JSON.parse(localStorage.getItem('nuphus.sidechat.prefs') as string)
+    const prefs = JSON.parse(localStorage.getItem('clawsnext.sidechat.prefs') as string)
     expect(prefs.model).toBe('pick-me')
     expect(prefs.provider).toBe('p1')
 
@@ -1781,14 +1783,14 @@ describe('SideChatPanel 渲染行为', () => {
     expect(zoomed.style.width).not.toBe('')
     expect(zoomed.style.height).not.toBe('')
     expect(zoomed.style.bottom).toBe('auto')
-    expect(JSON.parse(localStorage.getItem('nuphus.sidechat.prefs') as string).size).not.toBeNull()
+    expect(JSON.parse(localStorage.getItem('clawsnext.sidechat.prefs') as string).size).not.toBeNull()
 
     // 按钮语义跟着切成「还原」，点回默认（内联样式清空、偏好回落 null）
     fireEvent.click(screen.getByRole('button', { name: '还原面板大小' }))
     const back = document.querySelector('.scp-panel') as HTMLElement
     expect(back.style.width).toBe('')
     expect(back.style.height).toBe('')
-    expect(JSON.parse(localStorage.getItem('nuphus.sidechat.prefs') as string).size).toBeNull()
+    expect(JSON.parse(localStorage.getItem('clawsnext.sidechat.prefs') as string).size).toBeNull()
   })
 
   it('面板尺寸：边缘拉伸把手在 DOM 中且带可访问名（命中热区存在）', () => {
@@ -2078,25 +2080,82 @@ describe('SideChatPanel 接线契约（源码断言）', () => {
     invokeMock.mockReset()
   })
 
-  it('入口按钮是 ChatPanel 左下角浮动，已移出输入栏操作组', () => {
-    // 输入栏里不再有临时伙伴按钮
+  // 2026-11-24：入口从「对话区左下角浮动钮」搬到顶栏 ⋯ 菜单，面板从
+  // 「浮在消息区上的独立面板」改为右栏 tab（id = sidechat）。
+  // 这三条契约跟着换锚点——断言的是新接线，不是旧几何。
+  it('入口是顶栏 ⋯ 菜单项，左下角浮动钮与输入栏都不再有', () => {
+    // 输入栏里从来没有
     expect(inputBarSrc).not.toContain('input-side-chat-btn')
     expect(inputBarSrc).not.toContain('onToggleSideChat')
     expect(inputBarSrc).not.toContain('IconMessageCircle')
-    // 入口改为对话窗口左下角的浮动按钮，由 ChatPanel 直接挂（图标 = Bot）
-    expect(chatPanelSrc).toContain('chat-side-chat-fab')
-    expect(chatPanelSrc).toContain('IconBot')
-    expect(chatPanelSrc).toContain('onClick={toggleSideChat}')
-    expect(chatPanelSrc).toContain("t('sideChat.title')")
+    // 旧的左下角浮动钮整套拆除（含它的 Bot 图标与状态角标）
+    expect(chatPanelSrc).not.toContain('chat-side-chat-fab')
+    expect(chatPanelSrc).not.toContain('chat-side-chat-badge')
+    expect(chatPanelSrc).not.toContain('IconBot')
+    // 新入口：⋯ 菜单里的一项，名字走 sideChat.railName
+    expect(chatPanelSrc).toContain("t('sideChat.railName')")
+    expect(chatPanelSrc).toContain('openSideChatRail')
   })
 
-  it('面板挂在 .chat-panel 内，随 sideChatKey 条件渲染', () => {
-    expect(chatPanelSrc).toContain('<div className="chat-panel">')
-    expect(chatPanelSrc).toContain('<SideChatPanel')
+  // 2026-11-26：顶栏 ⋯ 只剩 Side Chat。原先并排的四项（控制面板 / 外观 /
+  // 打开·唤出浏览器窗口 / 检查版本）移出——前两项与设置中心重复，后两项
+  // 设置中心里没有，改由侧栏那枚 ⋯ 继续提供（见 ChatPanel 菜单处注释）。
+  // 拆的是 header 那一块，所以按「headerMenuOpen 之后不再出现」来断言，
+  // 不能只查全文件——侧栏菜单里这些键仍然合法存在。
+  it('顶栏 ⋯ 菜单只剩 Side Chat，另四项已移出', () => {
+    const headerMenu = chatPanelSrc.slice(chatPanelSrc.indexOf('headerMenuOpen && ('))
+    expect(headerMenu).toContain("t('sideChat.railName')")
+    expect(headerMenu).not.toContain("t('app.settings')")
+    expect(headerMenu).not.toContain("t('app.appearance')")
+    expect(headerMenu).not.toContain("t('browser.toggleTitle')")
+    expect(headerMenu).not.toContain("t('cmd.checkUpdate')")
+    expect(headerMenu).not.toContain('sb-menu-sep')
+  })
+
+  it('侧栏 ⋯ 菜单保留外观与浏览器窗口（设置中心里没有这两项）', () => {
+    const sideMenu = chatPanelSrc.slice(chatPanelSrc.indexOf('sideMenuOpen && ('))
+    expect(sideMenu).toContain("t('app.appearance')")
+    expect(sideMenu).toContain("t('browser.toggleTitle')")
+    expect(sideMenu).toContain('showBrowserWindow()')
+    // 这两个 handler 不能变成死代码——被侧栏菜单继续引用
+    expect(chatPanelSrc).toContain('const showBrowserWindow')
+    expect(chatPanelSrc).toContain('setShowAppearance(true)')
+  })
+
+  it('面板经 registerRailPanel 注册为右栏 tab，不再挂在 .chat-panel 里', () => {
+    // 注册（无条件：没有会话也要能 openRailPanel 命中）
+    expect(chatPanelSrc).toContain("id: 'sidechat'")
+    expect(chatPanelSrc).toContain('registerRailPanel')
+    expect(chatPanelSrc).toContain('openRailPanel')
+    // 渲染交给 RailSideChatPanel，由它给 SideChatPanel 传 variant="rail"
+    expect(chatPanelSrc).toContain('<RailSideChatPanel')
     expect(chatPanelSrc).toContain('sessionKey={sideChatKey}')
+    // 旧的浮动态挂载已拆除
+    expect(chatPanelSrc).not.toContain('<SideChatPanel')
     // 主会话切换 → 关闭面板（onSessionChanged 走包装后的 handleChatReplaced）
     expect(chatPanelSrc).toContain('onSessionChanged={handleChatReplaced}')
     expect(chatPanelSrc).toContain('const handleChatReplaced')
+  })
+
+  it('rail 形态收起拖拽 / 拉伸 / 放大，几何交给 .rail-body', () => {
+    const src = panelSrc
+    expect(src).toContain("variant = 'float'")
+    expect(src).toContain('const inRail = variant ===')
+    expect(src).toContain("' is-rail'")
+    // 三个只属于浮动态的控件在 rail 下不渲染（不是 CSS 藏起来——藏了仍进可达性树）
+    expect(src).toMatch(/\{!inRail && \(\s*<IconTip text=\{t\('sideChat\.drag'\)\}/)
+    expect(src).toMatch(/\{!inRail && \(\s*<IconTip text=\{panelZoomed/)
+    expect(src).toMatch(/\{!inRail && \(\s*<button\s+type="button"\s+className="scp-resize-handle"/)
+    // 右栏覆盖：静态定位 + 吃满 + 去掉圆角阴影动画
+    expect(css).toMatch(/\.scp-panel\.is-rail\s*\{[^}]*position:\s*static/)
+    expect(css).toMatch(/\.scp-panel\.is-rail\s*\{[^}]*height:\s*100%/)
+    expect(css).toMatch(/\.scp-panel\.is-rail\s*\{[^}]*border-radius:\s*0/)
+    // 最小化在 rail 下不隐藏（tab 切换就是收起，语义重复）
+    expect(css).toMatch(/\.scp-panel\.is-rail\.is-minimized\s*\{[^}]*display:\s*flex/)
+    // 落点适配层：只转交 variant 与空态，不重实现会话逻辑
+    expect(railWrapperSrc).toContain('variant="rail"')
+    expect(railWrapperSrc).toContain('sessionKey={sessionKey}')
+    expect(railWrapperSrc).toContain('rail-sidechat-empty')
   })
 
   it('送入主对话接线：ChatPanel 传 onSendToMain，handler 构造 sidechat 引用（全文）', () => {
@@ -2183,7 +2242,7 @@ describe('SideChatPanel 接线契约（源码断言）', () => {
   })
 
   it('实时过程契约：面板监听独立频道 side-chat-event 并按 sessionKey 过滤', () => {
-    // 事件名与主会话 nuphus-event 严格分离（前端源码断言）
+    // 事件名与主会话 clawsnext-event 严格分离（前端源码断言）
     expect(chatPanelSrc).not.toContain("'side-chat-event'")
     // 面板侧：listen 独立频道 + session_key 过滤 + 白名单四类事件
     const src = read('./SideChatPanel.tsx')
@@ -2376,10 +2435,9 @@ describe('SideChatPanel 接线契约（源码断言）', () => {
     expect(css).toMatch(/\.scp-panel\.is-minimized\s*\{[^}]*display:\s*none/)
     // 「只留顶栏」的高度 / 定位特例已移除
     expect(css).not.toMatch(/\.scp-panel\.is-minimized\s*\{[^}]*bottom:\s*auto/)
-    // 恢复入口：最小化时左下角浮动按钮带状态角标（is-busy 脉冲 / is-idle 灰点）
-    expect(chatPanelSrc).toContain('chat-side-chat-badge')
-    expect(chatPanelSrc).toContain('is-busy')
-    expect(chatPanelSrc).toContain('is-idle')
+    // rail 形态例外：右栏里没有「最小化」这个动作（切 tab 就是收起），
+    // 所以即使残留 is-minimized 也不能把面板藏掉
+    expect(css).toMatch(/\.scp-panel\.is-rail\.is-minimized\s*\{[^}]*display:\s*flex/)
   })
 
   it('空态只有一种对齐方式（全左对齐）+ 标签列固定宽度', () => {

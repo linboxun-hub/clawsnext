@@ -71,7 +71,7 @@ export async function probeLanDirect(lanUrl: string, token: string): Promise<Lan
 }
 
 /** 中继配置 localStorage 键（局域网配对时缓存，外网页面兜底取桌面局域网地址） */
-const RELAY_STORAGE_KEY = 'nuphus_relay_cfg'
+const RELAY_STORAGE_KEY = 'clawsnext_relay_cfg'
 
 /** 缓存有效期：桌面 IP 可能随 WiFi 重连变化（DHCP），超过 TTL 视为过期，读取时自动丢弃。 */
 const RELAY_CACHE_TTL_MS = 24 * 60 * 60 * 1000

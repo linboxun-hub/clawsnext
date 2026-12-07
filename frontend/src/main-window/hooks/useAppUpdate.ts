@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { check, type Update } from '@tauri-apps/plugin-updater'
+import { invoke } from '@tauri-apps/api/core'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { wfGateStatus } from '../lib/api'
+import { loadUpdateSource } from '../lib/branding'
 
 /** 等主窗口就绪后再检查，避免与启动初始化争用网络；每次启动只自动检查一次。 */
 const STARTUP_DELAY_MS = 5_000
@@ -10,12 +12,29 @@ const CHECK_TIMEOUT_MS = 10_000
 /** 下载允许慢速链路，但整体等待有上限；连续十秒无进度时显示停滞提示。 */
 const DOWNLOAD_TIMEOUT_MS = 600_000
 const STALL_MS = 10_000
-const DISMISSED_VERSION_KEY = 'nuphus:update-dismissed-version'
+const DISMISSED_VERSION_KEY = 'clawsnext:update-dismissed-version'
 
-type Status = 'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'error'
+/** Rust 侧下载进度事件（累计字节）。 */
+const PROGRESS_EVENT = 'clawsnext-update-progress'
+
+type Status = 'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'error' | 'unconfigured'
+
+/**
+ * 更新信息（Rust command 返回）。
+ * `configured=false` 表示用户没有配置更新源 —— 应用**完全不检查更新**，
+ * 这不是错误，界面应引导去配置而不是显示"检查失败"。
+ */
+interface UpdateInfo {
+  configured: boolean
+  available: boolean
+  version: string
+  currentVersion: string
+  body: string
+}
+
 interface UpdateState {
   status: Status
-  update: Update | null
+  update: UpdateInfo | null
   progress: number
   stalled: boolean
   error: unknown
@@ -32,15 +51,12 @@ function readDismissedVersion(): string | null {
   }
 }
 
-/** 释放 Rust 侧的更新资源；窗口退出时 IPC 可能已经不可用。 */
-function closeUpdate(update: Update | null) {
-  if (update) void update.close().catch(() => {})
-}
-
 /**
  * 主窗口持有更新状态，启动检查、提示条和手动更新页共用同一份结果。
- * 关闭更新弹窗不会丢失下载进度，也不会允许第二次下载并发启动。
- * 自动检查只读取版本信息；只有 install 的用户点击入口可以下载和安装。
+ *
+ * 更新源是**用户自配**的（ClawsNext 没有官方更新服务器）。检查与安装都走
+ * Rust 侧 command，把 endpoint / pubkey 一并传下去 —— 编译期的 updater 端点
+ * 指向不可解析的保留域名，任何走编译期路径的调用都不会外联到别的项目。
  */
 export function useAppUpdate(ready: boolean, executionBusy = false) {
   const [state, setState] = useState<UpdateState>({
@@ -56,7 +72,7 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
   const alive = useRef(false)
   const busy = useRef(false)
   const checked = useRef(false)
-  const current = useRef<Update | null>(null)
+  const current = useRef<UpdateInfo | null>(null)
   const downloaded = useRef(false)
   const taskBusy = useRef(executionBusy)
   taskBusy.current = executionBusy
@@ -76,11 +92,7 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
     return () => {
       alive.current = false
       clearStallTimer()
-      /** 在途请求结束后自行释放，避免下载仍在使用资源时提前 close。 */
-      if (!busy.current) {
-        closeUpdate(current.current)
-        current.current = null
-      }
+      current.current = null
     }
   }, [clearStallTimer])
 
@@ -90,17 +102,23 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
     busy.current = true
     publish({ status: 'checking', error: null })
     try {
-      const found = await check({ timeout: CHECK_TIMEOUT_MS })
-      if (!alive.current) {
-        closeUpdate(found)
+      const source = loadUpdateSource()
+      if (!source.endpoint) {
+        // 未配置更新源：不检查、不报错，界面引导用户自配。
+        current.current = null
+        publish({ update: null, status: 'unconfigured', downloaded: false, installGuard: null })
         return
       }
-      closeUpdate(current.current)
+      const found = await invoke<UpdateInfo>('check_app_update', {
+        endpoint: source.endpoint,
+        pubkey: source.pubkey,
+      })
+      if (!alive.current) return
       current.current = found
       downloaded.current = false
       publish({
         update: found,
-        status: found ? 'available' : 'latest',
+        status: found.available ? 'available' : 'latest',
         downloaded: false,
         installGuard: null,
       })
@@ -109,10 +127,6 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
       publish({ status: 'error', error })
     } finally {
       busy.current = false
-      if (!alive.current) {
-        closeUpdate(current.current)
-        current.current = null
-      }
     }
   }, [publish])
 
@@ -155,8 +169,8 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
   }, [publish])
 
   const install = useCallback(async () => {
-    const update = current.current
-    if (!update || busy.current || !alive.current || taskBusy.current) return
+    if (busy.current || !alive.current || taskBusy.current) return
+    if (!current.current?.available) return
     busy.current = true
     const bump = () => {
       clearStallTimer()
@@ -164,6 +178,7 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
       publish({ stalled: false })
       stallTimer.current = setTimeout(() => publish({ stalled: true }), STALL_MS)
     }
+    let unlisten: UnlistenFn | null = null
     try {
       publish({ installGuard: null })
       if (!(await ensureIdle())) return
@@ -173,44 +188,35 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
         stalled: false,
         error: null,
       })
-      if (!downloaded.current) {
+      bump()
+
+      const source = loadUpdateSource()
+      // 进度由 Rust 侧累加后广播（累计字节），这里只负责换算百分比。
+      unlisten = await listen<{ downloaded: number; total: number | null }>(PROGRESS_EVENT, event => {
         bump()
-        let contentLength: number | undefined
-        let downloadedBytes = 0
-        await update.download(
-          event => {
-            bump()
-            if (event.event === 'Started') contentLength = event.data.contentLength
-            if (event.event === 'Progress') {
-              downloadedBytes += event.data.chunkLength
-              publish({
-                progress: contentLength
-                  ? Math.min(100, (downloadedBytes / contentLength) * 100)
-                  : 0,
-              })
-            }
-            if (event.event === 'Finished') publish({ progress: 100 })
-          },
-          { timeout: DOWNLOAD_TIMEOUT_MS },
-        )
-        downloaded.current = true
-        publish({ downloaded: true, progress: 100 })
-      }
+        const { downloaded: bytes, total } = event.payload
+        publish({
+          progress: total ? Math.min(100, (bytes / total) * 100) : 0,
+        })
+      })
+
+      await invoke('install_app_update', {
+        endpoint: source.endpoint,
+        pubkey: source.pubkey,
+      })
+      downloaded.current = true
+      publish({ downloaded: true, progress: 100 })
       clearStallTimer()
       publish({ stalled: false })
       if (!(await ensureIdle())) return
-      await update.install({ restartAfterInstall: true })
       await relaunch()
     } catch (error) {
       publish({ status: 'error', error })
     } finally {
+      if (unlisten) unlisten()
       clearStallTimer()
       publish({ stalled: false })
       busy.current = false
-      if (!alive.current) {
-        closeUpdate(current.current)
-        current.current = null
-      }
     }
   }, [publish, clearStallTimer, ensureIdle])
 

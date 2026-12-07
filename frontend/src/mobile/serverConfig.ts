@@ -1,6 +1,6 @@
 import { isPrivateHost } from './connection'
 
-const SERVER_URL_KEY = 'nuphus_mobile_server_url'
+const SERVER_URL_KEY = 'clawsnext_mobile_server_url'
 
 export type ServerUrlError = 'empty' | 'invalid'
 

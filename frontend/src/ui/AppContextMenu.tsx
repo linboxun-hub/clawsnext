@@ -118,7 +118,7 @@ export default function AppContextMenu() {
   }
 
   /** 选中/右键文本加入对话输入框（复用 nuphus:append-to-chat 通道，用户可编辑后发送） */
-  const doAskNuphus = () => {
+  const doAskClawsNext = () => {
     if (!menu) return
     window.dispatchEvent(new CustomEvent('nuphus:append-to-chat', { detail: { text: menu.text } }))
     close()
@@ -127,7 +127,7 @@ export default function AppContextMenu() {
   /**
    * 选中文本加入引用栏（ChatReference 通道，与拖选浮条同链路）。
    *
-   * 与「问问 Nuphus」的区别：那是把文本塞进输入框（可编辑的纯文本），
+   * 与「问问 ClawsNext」的区别：那是把文本塞进输入框（可编辑的纯文本），
    * 这是把文本变成结构化引用 chip —— 发送时经 resolve_references 注入 prompt，
    * 模型能明确知道「在针对这段追问」，且多条引用可并存、可去重。
    */
@@ -148,8 +148,8 @@ export default function AppContextMenu() {
   /**
    * 另存为：系统保存对话框选目标 → 后端 `copy_file_as` 复制。
    *
-   * 截图原件落在临时目录（%TEMP%/nuphus/captures），没有这个出口时用户只能
-   * 在 Nuphus 内消费；对话框的覆盖确认由 plugin-dialog 负责，后端只做复制。
+   * 截图原件落在临时目录（%TEMP%/clawsnext/captures），没有这个出口时用户只能
+   * 在 ClawsNext 内消费；对话框的覆盖确认由 plugin-dialog 负责，后端只做复制。
    */
   const doSaveAs = async () => {
     if (!menu?.filePath) return
@@ -157,7 +157,7 @@ export default function AppContextMenu() {
     close()
     try {
       const { save } = await import('@tauri-apps/plugin-dialog')
-      const base = src.split(/[\\/]/).pop() || 'nuphus-export'
+      const base = src.split(/[\\/]/).pop() || 'clawsnext-export'
       const ext = (base.split('.').pop() || '').toLowerCase()
       const dest = await save({
         defaultPath: base,
@@ -205,13 +205,13 @@ export default function AppContextMenu() {
             {t('common.revealInFolder')}
           </button>
           <div className="ctx-menu-divider" />
-          <button type="button" className="ctx-menu-item" onClick={doAskNuphus}>
-            {t('common.askNuphus')}
+          <button type="button" className="ctx-menu-item" onClick={doAskClawsNext}>
+            {t('common.askClawsNext')}
           </button>
         </>
       ) : (
-        <button type="button" className="ctx-menu-item" onClick={doAskNuphus}>
-          {t('common.askNuphus')}
+        <button type="button" className="ctx-menu-item" onClick={doAskClawsNext}>
+          {t('common.askClawsNext')}
         </button>
       )}
       <div className="ctx-menu-preview">

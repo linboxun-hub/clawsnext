@@ -51,7 +51,7 @@ describe('MarkdownContent 文件引用', () => {
   it('不识别 URL、代码块、普通句子和未知扩展名', () => {
     const content = [
       'https://example.com/files/report.pdf',
-      'github.com/mrpulor-gh/nuphus/blob/main/README.md',
+      'github.com/example/repo/blob/main/README.md',
       '这是 release notes.md 的普通句子',
       'local/path.unknown',
       'local/report.json.bak',
@@ -100,5 +100,17 @@ describe('MarkdownContent 文件引用', () => {
     expect(extractFilePaths(text).map(range => text.slice(range.start, range.end))).toEqual([
       String.raw`C:\a\b.txt`,
     ])
+  })
+
+  it('Stata 代码、数据与结果路径可直接点击预览', () => {
+    const paths = [
+      String.raw`C:\repo\analysis.do`,
+      String.raw`C:\repo\model.ado`,
+      String.raw`C:\repo\data.dta`,
+      String.raw`C:\repo\results\run.smcl`,
+    ]
+    for (const path of paths) {
+      expect(extractFilePaths(path).map(range => path.slice(range.start, range.end))).toEqual([path])
+    }
   })
 })

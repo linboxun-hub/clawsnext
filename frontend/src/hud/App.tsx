@@ -103,7 +103,7 @@ const LIGHT_COLORS: Record<HudPhase, { accent: string; bg: string; glow: string;
 
 function getTheme(): 'dark' | 'light' {
   try {
-    const t = localStorage.getItem('nuphus_theme')
+    const t = localStorage.getItem('clawsnext_theme')
     if (t === 'light') return 'light'
   } catch {}
   return 'dark'
@@ -412,9 +412,9 @@ export function HudOverlay() {
   )
 
   useEffect(() => {
-    // Channel A: global nuphus-event bus (Rust agent emits HudUpdate → emitter → here)
+    // Channel A: global clawsnext-event bus (Rust agent emits HudUpdate → emitter → here)
     const unlistenGlobal = listen<{ seq: number; event: NuphusEvent }>(
-      'nuphus-event',
+      'clawsnext-event',
       ({ seq, event }) => {
         if (event.type === 'hud_update') {
           applyHudUpdate(event.text, event.phase as HudPhase, event.step_kind, seq)
@@ -438,7 +438,7 @@ export function HudOverlay() {
   // Theme sync: listen for localStorage changes from main window
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'nuphus_theme') {
+      if (e.key === 'clawsnext_theme') {
         setTheme(e.newValue === 'light' ? 'light' : 'dark')
       }
     }

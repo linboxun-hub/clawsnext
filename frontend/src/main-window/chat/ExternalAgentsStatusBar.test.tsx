@@ -21,7 +21,17 @@ import type { ExternalAgentStatus } from '../lib/api'
  *  - 列表栏只显示「被调用过的（非 idle）」或「本轮配置中心保存过的（pin）」agent。
  */
 
-vi.mock('./PreviewOverlay', () => ({ PreviewOverlay: () => null }))
+const { openRailFileSpy } = vi.hoisted(() => ({ openRailFileSpy: vi.fn() }))
+
+vi.mock('../shell/railFilePreview', () => ({
+  openRailFile: (...args: unknown[]) => openRailFileSpy(...args),
+  closeRailFile: vi.fn(),
+  useRailFilePreview: () => null,
+}))
+
+vi.mock('./PreviewOverlay', () => ({
+  baseName: (path: string) => path.split(/[\\/]/).pop() || path,
+}))
 
 vi.mock('../lib/api', () => ({
   listAgentStatuses: vi.fn(),
@@ -59,6 +69,22 @@ afterEach(() => {
 })
 
 describe('外部 Agent 列表栏 · 移出语义（后端共享态，应用生命周期）', () => {
+  it('无 agent 时默认隐藏，悬停显示，移开立即隐藏', async () => {
+    vi.mocked(api.listAgentStatuses).mockResolvedValue([])
+    const { container } = render(<ExternalAgentsStatusBar />)
+
+    await waitFor(() => expect(api.listAgentStatuses).toHaveBeenCalled())
+    const bar = container.querySelector('.external-agents-bar')
+    const zone = container.querySelector('.ext-agents-hover-zone')
+    expect(bar).toHaveClass('concealed')
+
+    fireEvent.mouseEnter(zone!)
+    expect(bar).toHaveClass('revealed')
+
+    fireEvent.mouseLeave(zone!)
+    expect(bar).toHaveClass('concealed')
+  })
+
   it('移除 = 通知后端 + 一句提示；下一轮 poll 带回 hidden 后头像真消失', async () => {
     const onNotice = mountBar()
     // 「被调用过」（state=done）的 agent 常驻显示
@@ -108,14 +134,14 @@ describe('外部 Agent 列表栏 · 移出语义（后端共享态，应用生�
   }, 10_000)
 
   it('历史遗留的持久化隐藏/pin 记录被清理，不再产生幽灵条目', async () => {
-    localStorage.setItem('nuphus.extAgents.hiddenAgents', JSON.stringify(['opencode']))
-    localStorage.setItem('nuphus.extAgents.pinned', JSON.stringify(['opencode']))
+    localStorage.setItem('clawsnext.extAgents.hiddenAgents', JSON.stringify(['opencode']))
+    localStorage.setItem('clawsnext.extAgents.pinned', JSON.stringify(['opencode']))
     mountBar()
 
     // 被调用的 agent 照常渲染（旧 hidden 记录不生效）
     expect(await screen.findByRole('button', { name: AVATAR_LABEL })).toBeTruthy()
-    await waitFor(() => expect(localStorage.getItem('nuphus.extAgents.hiddenAgents')).toBeNull())
-    expect(localStorage.getItem('nuphus.extAgents.pinned')).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('clawsnext.extAgents.hiddenAgents')).toBeNull())
+    expect(localStorage.getItem('clawsnext.extAgents.pinned')).toBeNull()
   })
 
   it('空闲且未经配置中心保存的 agent 不占位；配置中心保存（pin）后立即显示', async () => {

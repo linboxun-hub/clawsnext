@@ -308,7 +308,7 @@ describe('Canvas save coordination', () => {
     }
   })
   it('switches menu and inspector types without losing or saving uncommitted drafts', async () => {
-    localStorage.setItem('nuphus_language', 'zh')
+    localStorage.setItem('clawsnext_language', 'zh')
     function LanguageControl() {
       const { setLang } = useLanguage()
       return <button onClick={() => setLang('en')}>Switch English</button>
@@ -342,7 +342,7 @@ describe('Canvas save coordination', () => {
       do: { script: { runtime: 'python' } },
     })
     view.unmount()
-    localStorage.removeItem('nuphus_language')
+    localStorage.removeItem('clawsnext_language')
   })
   it('saves inputs edited while awaiting the runtime gate from the latest IR', async () => {
     let resolve!: (value: unknown) => void

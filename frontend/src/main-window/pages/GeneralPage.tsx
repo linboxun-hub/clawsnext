@@ -2,7 +2,7 @@
  * GeneralPage.tsx — 通用（设置中心分区 `general`）
  *
  * 2026-10-27 由原「语言」页（LanguagePage）改造：语言链路由**原样迁入**（zh/en
- * segmented + localStorage `nuphus_language` + apiSetLanguage，一行未改），并按三组
+ * segmented + localStorage `clawsnext_language` + apiSetLanguage，一行未改），并按三组
  * 收纳通用设置（版式参照分组列表：分组标题 + 左标题/右控件行 + 组内细线）：
  *   - 界面：语言（迁移）、会话字号（chat_font_size，注入 CSS 变量仅作用消息正文，
  *     不做全局 UI 缩放）；
@@ -40,7 +40,7 @@ const LANG = [
   { id: 'en', label: 'lang.en' },
 ] as const
 
-const LS_LANG = 'nuphus_language'
+const LS_LANG = 'clawsnext_language'
 
 /** 关闭行为下拉项；id 与后端 CLOSE_ACTION_* 常量逐一对应（默认 quit 排后） */
 const CLOSE_ACTIONS = [

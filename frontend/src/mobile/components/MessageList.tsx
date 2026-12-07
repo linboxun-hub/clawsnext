@@ -57,19 +57,16 @@ export default function MessageList({
   if (messages.length === 0 && !activity.running) {
     return (
       <div className="mobile-empty" ref={listRef}>
-        {/* Nuphus 品牌字标（shell 框 + 双竖目），非语义图标 → 保留手写 SVG，不迁 lucide */}
+        {/* 狐首品牌字标，非语义图标 → 保留手写 SVG，不迁 lucide。
+            evenodd 镂空眼睛，不依赖背景色。 */}
         <svg
           className="mobile-empty-logo"
           viewBox="0 0 256 256"
           fill="none"
           role="img"
-          aria-label="Nuphus"
+          aria-label="ClawsNext"
         >
-          <g stroke="currentColor" strokeWidth={24} strokeLinecap="round" fill="none">
-            <path d="M64 20 H192 A44 44 0 0 1 236 64 V156" />
-            <path d="M200 236 H64 A44 44 0 0 1 20 192 V64 A44 44 0 0 1 64 20" />
-            <path d="M80 180 L80 76 M176 180 L176 76" />
-          </g>
+          <path fillRule="evenodd" clipRule="evenodd" fill="currentColor" d="M128 32 L157.9 86.4 L214.4 66.1 L191 131.2 L220.8 195.2 L156.8 178.1 L128 227.2 L99.2 178.1 L35.2 195.2 L65.1 131.2 L41.6 66.1 L98.1 86.4 Z M117.3 123.7 L93.9 139.7 L112 160 Z M138.7 123.7 L162.1 139.7 L144 160 Z" />
         </svg>
         <p className="mobile-empty-title">与桌面端同一对话</p>
         <p className="mobile-empty-sub">手机发的消息会在桌面同步执行</p>
@@ -81,6 +78,13 @@ export default function MessageList({
   // 新消息追加时 visibleCount 保持 → 始终看到最新会话底部，不会因历史变长而卡顿。
   const hidden = messages.length - visibleCount
   const visible = hidden > 0 ? messages.slice(hidden) : messages
+
+  // 等待 agent 首个 token 的窗口：最后一条不是 streaming assistant 时，
+  // 消息流里没有任何执行反馈（气泡要等首个 delta / 工具事件才创建）。
+  // 这里用一行「不占消息身份」的指示器补上——不写 messages，因此不进历史、
+  // 不参与折叠、没有 id、也不影响滚动跟随；气泡一创建条件自然为假。
+  const lastMessage = messages[messages.length - 1]
+  const awaitingAgent = !(lastMessage && lastMessage.role === 'assistant' && lastMessage.streaming)
 
   return (
     <div className="mobile-messages" ref={listRef} onScroll={handleScroll}>
@@ -102,7 +106,7 @@ export default function MessageList({
           onRateMessage={onRateMessage}
         />
       ))}
-      {activity.running && messages.length === 0 && (
+      {activity.running && awaitingAgent && (
         <div className="mobile-exec-line mobile-exec-line--global">
           <span className="mobile-exec-line-icon">
             <Loader2 size={12} className="mobile-spin" aria-hidden="true" />

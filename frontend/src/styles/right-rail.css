@@ -1,0 +1,1871 @@
+/* ═══════════════════════════════════════════════════════════════
+   right-rail.css — 右侧 Tab 面板（挤压布局）
+
+   视觉基线：as-harness frontend/apps/web/src/features/review/review-sidebar.tsx
+   与 empty-tab-view.tsx；harness 的 Tailwind 类名不进入本文件，只按
+   token 映射表把视觉参数复刻成手写 CSS。
+
+   两态（由 RightRail.tsx 控制挂载，CSS 只负责各自的形态）：
+     .rail-panel         Tab 栏 + 面板体（默认 460px，拖拽 360–560，全屏 100%）
+     .rail-restore-slot  28px 占位列 + 竖排恢复钮（收起左右缘常驻）
+
+   作用域：本文件只服务 .rail-* / .app-body / .rail-body 内的 .cr-*，
+   不触碰 .chat-* / .chat-sidebar。
+
+   硬约束：不新增颜色变量、不写 #xxxxxx 字面量；半透明一律
+   color-mix(in srgb, var(--token) N%, transparent)。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── App 主体行：ChatPanel 与 RightRail 的横向容器 ──
+   被 .chat-area（flex-direction: column）包着，上方的 UpdateNotice 仍独占一行。 */
+.app-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── ① 面板（Tab 栏 + 内容） ──
+   宽度由 React 内联 style 给出（数字宽度 / 全屏 100%）：
+   - width 参与 flex 基准，聊天区自然被挤压（不是覆盖）；
+   - 只有不拖拽时才挂 transition（.is-resizing 时关掉，否则跟手很差）。
+   z-index:30 与参照稿一致：DesktopToolbar（fixed，z10）在面板打开时会与右列重叠，
+   面板是实底独立一列，必须压过它。 */
+.rail-panel {
+  flex: 0 0 auto;
+  /* 宽度地板 = JS 的 MIN_WIDTH(360)：原为 min-width:0，flex 收缩时右栏能被压到
+     140px（2026-11-29 实测：用户截图里右栏只剩 884–1024），面板内容随之塌成
+     ~25px 竖列（文件 chip 的徽标宽），完全没法用。CSS 与 JS clamp 双保险。 */
+  min-width: 360px;
+  min-height: 0;
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* 与主区同底：--surface-0 (#0e0e11) 带 3 点蓝，和主区 #0f0f0f 并排会显藏青 */
+  background: var(--aui-background);
+  border-left: 1px solid var(--line-1);
+  /* 刻意不挂 transition：宽度是布局属性，动画它会让整行重排（全屏 460→1422
+     时尤其抖）。开关面板本就是挂载/卸载，没有可补间的「旧值」。 */
+}
+.rail-panel.is-resizing {
+  transition: none;
+  user-select: none;
+  cursor: col-resize;
+}
+
+/* 全屏：吃掉 .app-body 里聊天区之外的全部剩余宽度。
+   不能写 width:100% —— 那是按整行算的，会多出左侧栏那 260px 被裁到屏幕外。 */
+.rail-panel.is-fullscreen {
+  flex: 1 1 auto;
+  width: auto;
+}
+/* 全屏时聊天区让位（收起成 0 宽）；:has 在这里是唯一解：
+   兄弟关系的宽度联动没法从面板自己身上表达。 */
+.app-body:has(> .rail-panel.is-fullscreen) > .chat-shell {
+  flex: 0 0 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── ② 左缘拖拽手柄 ──
+   6px 透明热区贴左缘；hover / 拖拽中染 accent（40% 透明）。
+   is-resizing 挂在 <aside> 上，所以拖拽中手柄自身也保持高亮。 */
+.rail-resize {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 30;
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-resize:hover,
+.rail-panel.is-resizing .rail-resize {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/* ── ③ Tab 栏：高 40px，左右两组（tab 列表 / 动作按钮） ── */
+.rail-tabs {
+  flex: 0 0 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* 左内距 10：手柄压在左缘 6px 上，tab 不能贴到它下面（会吃掉点击） */
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--surface-0);
+  user-select: none;
+}
+
+/* 横向可滚的 tab 列表：窄面板 / tab 多时滚动，不换行、不挤压动作按钮 */
+.rail-tablist {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+  align-self: stretch;
+}
+.rail-tablist::-webkit-scrollbar {
+  height: 2px;
+}
+.rail-tablist::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 2px;
+}
+
+/* ── 单个 tab：图标 14px + 标题（max 120px 截断）+ 关闭 × ──
+   容器 .rail-tab 负责底色/下划线（hover 等也要整块生效），
+   主按钮 .rail-tab-main 与关闭按钮 .rail-tab-close 是并列的点击区。 */
+.rail-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  max-width: 168px;
+  min-width: 0;
+  padding: 0 2px 0 0;
+  border-radius: var(--radius-4) var(--radius-4) 0 0;
+  border-bottom: 2px solid transparent;
+  color: var(--fg-3);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rail-tab:hover {
+  background: var(--surface-1);
+  color: var(--fg-2);
+}
+.rail-tab.is-active {
+  background: var(--surface-1);
+  color: var(--fg-1);
+  border-bottom-color: var(--accent);
+}
+
+.rail-tab-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 4px 6px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+.rail-tab-main:focus-visible,
+.rail-tab-close:focus-visible,
+.rail-tab-add:focus-visible,
+.rail-tab-action:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--radius-2);
+}
+
+.rail-tab-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: inherit;
+  opacity: 0.9;
+}
+.rail-tab-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rail-tab-title {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 关闭 ×：只在 tab 数 > 1 时渲染（语义见 RightRail.tsx showClose） */
+.rail-tab-close {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-4);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rail-tab-close:hover {
+  background: var(--surface-2);
+  color: var(--fg-1);
+}
+.rail-tab-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 新建标签（+）：回到起始页 tab */
+.rail-tab-add {
+  flex: 0 0 auto;
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-3);
+  background: transparent;
+  color: var(--fg-4);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rail-tab-add:hover {
+  background: var(--surface-2);
+  color: var(--fg-1);
+}
+
+/* 右上动作组：全屏 / 收起 */
+.rail-tab-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+}
+.rail-tab-action {
+  display: inline-grid;
+  place-items: center;
+  /* 28px 盒子装 16px 图标（6px 内边距）—— 与顶栏那排 16px 图标同尺寸。
+     原来 24px 盒子 + padding 4 只装得下 14px 图标，panel-close 因此比
+     主区顶栏那枚小一圈、描边也更细，看着不像一套。 */
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-3);
+  background: transparent;
+  color: var(--fg-4);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rail-tab-action:hover {
+  background: var(--surface-2);
+  color: var(--fg-1);
+}
+
+/* 角标（注册定义里的 badge）：tab 内右上角小数字 */
+.rail-badge {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--fg-1);
+  color: var(--surface-0);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── ④ 面板体 ── */
+.rail-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+/* 直接子面板（.cr-pane / .rail-home / .rail-empty）自持滚动策略；
+   不属于任何面板定义时，退化为普通滚动容器 */
+.rail-body > * {
+  min-height: 0;
+}
+
+/* ── ⑤ 收起态：28px 占位列 + 竖排恢复钮（右缘常驻） ── */
+.rail-restore-slot {
+  /* 收起态**不占位**：换壳后右栏的入口是 header 右端的 ⤢（assistant-ui 的
+     PanelRight 位），不需要在右缘留一条 28px 的常驻竖条 —— aui 壳里没有这一列，
+     留着就是一条永久的空白。恢复条按钮本身仍保留在组件里（也可以直接调
+     openRailPanel 打开），只是这个占位容器不渲染。 */
+  display: none;
+}
+.rail-restore {
+  position: relative;
+  width: 28px;
+  padding: 8px 0 12px;
+  border-radius: var(--radius-4);
+  border: 0;
+  background: var(--surface-3);
+  color: var(--fg-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+}
+.rail-restore:hover {
+  background: var(--surface-hover);
+  color: var(--fg-1);
+}
+.rail-restore:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.rail-restore-label {
+  writing-mode: vertical-rl;
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  letter-spacing: 0.1em;
+  color: var(--fg-3);
+}
+.rail-restore:hover .rail-restore-label {
+  color: var(--fg-2);
+}
+
+/* 悬浮提示：恢复条左侧，hover 才出现，不占位 */
+.rail-tip {
+  position: absolute;
+  right: 36px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--surface-3);
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-drop);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+  z-index: 60;
+}
+.rail-restore:hover .rail-tip {
+  opacity: 1;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ⑥ 起始页（home tab）—— 复刻 empty-tab-view.tsx
+   整体在 .rail-body 内垂直水平居中，最大宽度 28rem。
+   ═══════════════════════════════════════════════════════════════ */
+.rail-home {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: none;
+}
+.rail-home-inner {
+  width: 100%;
+  max-width: 28rem;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 搜索框：36px 高，左侧 14px 放大镜，右侧 Enter 键帽。
+   底色跟随面板基底（--surface-0），浮起感只靠描边与 hover。 */
+.rail-home-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border-radius: var(--radius-3);
+  border: 1px solid var(--line-2);
+  background: var(--aui-background);
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.rail-home-search:focus-within {
+  border-color: var(--fg-4);
+}
+.rail-home-search-icon {
+  position: absolute;
+  left: 12px;
+  display: inline-flex;
+  color: var(--fg-4);
+  pointer-events: none;
+}
+.rail-home-search-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.rail-home-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 60px 0 36px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  outline: none;
+}
+.rail-home-search-input::placeholder {
+  color: var(--fg-4);
+}
+.rail-home-kbd {
+  position: absolute;
+  right: 8px;
+  padding: 2px 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-2);
+  background: var(--aui-background);
+  color: var(--fg-4);
+  font-family: var(--font-mono);
+  font-size: var(--fz-xs);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* 快捷入口卡：与面板同底（aui 主区色），描边 line-1，圆角 12，内边距 6 */
+.rail-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--radius-4);
+  border: 1px solid var(--line-1);
+  background: var(--aui-background);
+}
+
+/* 单条快捷入口行 */
+.rail-home-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-home-row:hover {
+  background: var(--surface-1);
+}
+.rail-home-row-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-2);
+  background: var(--aui-background);
+  border: 1px solid var(--line-1);
+  color: var(--fg-3);
+}
+.rail-home-row:hover .rail-home-row-icon {
+  color: var(--fg-1);
+}
+.rail-home-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rail-home-row-title {
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  font-weight: 500;
+  color: var(--fg-2);
+  line-height: 1.3;
+}
+.rail-home-row:hover .rail-home-row-title {
+  color: var(--fg-1);
+}
+.rail-home-row-desc {
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+  color: var(--fg-3);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-home-row-arrow {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--fg-3);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.rail-home-row:hover .rail-home-row-arrow {
+  opacity: 1;
+}
+.rail-home-none {
+  padding: 24px 12px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ⑦ 会话树 / Token 用量（.cr-*，从 chat-shell.css 迁入）
+   作用域限定在 .rail-body 内：这两块只在面板 tab 里渲染。
+   .cr-head 是面板内的分段标题（高 36px），不再带 border-top
+   —— 旧的「上下两块」视觉在 tab 内不需要。
+   ═══════════════════════════════════════════════════════════════ */
+.rail-body .cr-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.rail-body .cr-head {
+  height: 36px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+}
+.rail-body .cr-head svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+}
+.rail-body .cr-head > span {
+  color: var(--fg-2);
+  font-weight: 500;
+}
+.rail-body .cr-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px 12px;
+}
+.rail-body .cr-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+}
+.rail-body .cr-node .cr-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fg-5);
+  flex: 0 0 auto;
+}
+.rail-body .cr-node.is-tool_call .cr-dot {
+  background: var(--fg-3);
+}
+.rail-body .cr-node .cr-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--fz-xs);
+}
+.rail-body .cr-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+}
+.rail-body .cr-kv > b {
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.rail-body .cr-empty {
+  padding: 12px 0;
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+}
+
+/* ── ⑧ 空槽占位（RailPanelEmpty）：安静、居中、无边框卡片 ── */
+.rail-empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* 垂直居中而非贴顶：面板高 760+ 时贴顶的小字会浮在上半空，读起来像没加载完。
+     padding 只留左右与底部，底部的 96 把视觉重心略上提（避免正中显呆）。 */
+  justify-content: center;
+  padding: 24px 32px 96px;
+  text-align: center;
+  gap: 8px;
+  color: var(--fg-4);
+}
+.rail-empty-icon {
+  display: grid;
+  place-items: center;
+  color: var(--fg-4);
+  opacity: 0.9;
+}
+.rail-empty-title {
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  color: var(--fg-3);
+}
+.rail-empty-hint {
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  line-height: 1.6;
+  color: var(--fg-3);
+  max-width: 280px;
+}
+
+/* ── 窄窗：保留最小宽度 360（拖拽下限同一值），消息区仍靠 min-width:0 自行收缩 ── */
+@media (max-width: 1100px) {
+  .rail-panel {
+    /* 不覆盖内联 width：用户拖到 560 时仍尊重；只是不再有额外缩宽规则 */
+    max-width: 44vw;
+  }
+}
+
+/* ── 移动端：整个右栏不提供入口（窄窗下消息区优先） ──
+   注：App.tsx 在移动端也会挂载 RightRail（同一入口文件），但 <800px 时
+   两态容器全部 display:none —— 隐藏的 flex 项不占宽度、不参与 tab 顺序。 */
+@media (max-width: 800px) {
+  .rail-restore-slot,
+  .rail-panel {
+    display: none;
+  }
+}
+
+/* ── 动效偏好：关掉过渡（状态切换仍然即时可读） ── */
+@media (prefers-reduced-motion: reduce) {
+  /* 整棵外壳一次性关掉：逐个列举容易漏掉后加的控件（tab 关闭/加号/动作钮） */
+  .rail-panel,
+  .rail-panel *,
+  .rail-restore,
+  .rail-restore * {
+    transition: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   「文件」面板（.rail-files）—— annotree 式紧凑文件树
+
+   目录在前、图标优先、扩展名弱化、树枝引导线；体积不常驻，放入 hover title。
+   右键只弹自定义菜单，任何动作都由用户显式选择。
+   ═══════════════════════════════════════════════════════════════ */
+.rail-files {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rail-files-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-1);
+}
+.rail-files-root {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-3);
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-files-root:hover {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+.rail-files-root-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.rail-files-hidden {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fz-xs);
+  color: var(--fg-3);
+  cursor: pointer;
+  user-select: none;
+}
+.rail-files-hidden input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.rail-files-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px;
+}
+.rail-file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  color: var(--fg-2);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rail-file-row:hover,
+.rail-file-row:focus-visible {
+  background: var(--surface-1);
+  color: var(--fg-1);
+  outline: none;
+}
+.rail-file-row.is-open {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.rail-file-row.is-dir {
+  color: var(--fg-1);
+  font-weight: 500;
+}
+.rail-file-arrow {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 11px;
+  height: 11px;
+  color: var(--fg-4);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.rail-file-arrow.open {
+  transform: rotate(90deg);
+}
+.rail-file-children {
+  margin-left: 16px;
+  padding-left: 7px;
+  border-left: 1px solid var(--line-1);
+}
+.rail-file-type-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.rail-file-type-icon.is-folder {
+  background: transparent;
+}
+.rail-file-type-icon.is-file {
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.tone-code { color: var(--accent); }
+.tone-doc { color: var(--info); }
+.tone-data { color: var(--success); }
+.tone-image { color: var(--violet); }
+.tone-config { color: var(--warning); }
+.tone-test { color: var(--error); }
+.tone-archive { color: var(--warning); }
+.tone-media { color: var(--violet); }
+.tone-default,
+.tone-generic { color: var(--fg-3); }
+.rail-file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  overflow: hidden;
+}
+.rail-file-name > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-file-ext {
+  flex: 0 0 auto;
+  color: var(--fg-4);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.rail-files-msg {
+  padding: 16px 12px;
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+  line-height: 1.6;
+}
+.rail-files-msg.is-error {
+  color: var(--error);
+}
+.rail-files-foot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+  line-height: 1.5;
+}
+.rail-files-tip {
+  color: var(--fg-5);
+}
+
+.rail-file-menu {
+  position: fixed;
+  z-index: 500;
+  min-width: 196px;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-elevated);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+.rail-file-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.rail-file-menu button:hover,
+.rail-file-menu button:focus-visible {
+  background: var(--surface-2);
+  color: var(--fg-1);
+  outline: none;
+}
+.rail-file-menu button svg {
+  color: var(--fg-3);
+  flex: 0 0 auto;
+}
+
+/* Agent 面板内文件预览：替换文件树，返回后保留原展开状态。 */
+.rail-file-preview {
+  overflow: hidden;
+}
+.rail-file-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-1);
+}
+.rail-file-preview-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rail-file-preview-btn:hover {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+.rail-file-preview-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-2);
+  font-size: var(--fz-sm);
+}
+.rail-file-preview-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rail-file-preview-body .pv-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.rail-file-preview-body .pv-body:has(> .pv-iframe) {
+  padding: 0;
+}
+.rail-file-preview-path {
+  margin-top: 8px;
+  color: var(--fg-5);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   「变更 / 提交」面板（.rail-git / .rail-commit）
+
+   后端 shell 调 git（rail_git.rs），不引 git2。两个面板共用 .rail-git-bar /
+   .rail-git-list / .rail-git-msg 这套骨架，只有主体行不同。
+   ═══════════════════════════════════════════════════════════════ */
+.rail-git,
+.rail-commit {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rail-git-bar,
+.rail-commit-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-1);
+}
+.rail-git-branch,
+.rail-commit-branch {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--fz-xs);
+  color: var(--fg-3);
+}
+.rail-git-branch-name,
+.rail-commit-branch {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-commit-branch {
+  flex: 1 1 auto;
+}
+.rail-git-filter {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-2);
+  background: var(--aui-background);
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+}
+.rail-git-filter:focus {
+  outline: none;
+  border-color: var(--line-2);
+  color: var(--fg-1);
+}
+.rail-git-refresh {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-3);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-git-refresh:hover {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+
+.rail-git-list,
+.rail-commit-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+/* 变更行：状态徽标 + 路径 + 增删计数 */
+.rail-git-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--radius-2);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  color: var(--fg-2);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-git-row:hover,
+.rail-git-row.is-open {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+.rail-git-badge {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: var(--radius-1);
+  background: var(--line-1);
+  color: var(--fg-3);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+/* 已暂存的徽标提亮：一眼分得清 index 与 worktree */
+.rail-git-badge.is-staged {
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent);
+}
+.rail-git-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-git-counts {
+  flex: 0 0 auto;
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* diff 展示：等宽 + 自持滚动，长 diff 不把面板撑爆 */
+.rail-git-diff {
+  padding: 4px 8px 8px 26px;
+}
+.rail-git-diff-text {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--radius-2);
+  background: var(--aui-background);
+  border: 1px solid var(--line-1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--fg-3);
+  white-space: pre;
+  tab-size: 4;
+}
+
+/* 提交面板：勾选行 + 信息编辑 + 动作 */
+.rail-commit-group {
+  padding: 6px 8px 2px;
+  font-size: var(--fz-xs);
+  font-weight: 600;
+  color: var(--fg-4);
+}
+.rail-commit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--radius-2);
+  font-size: var(--fz-sm);
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.rail-commit-row:hover {
+  background: var(--surface-1);
+}
+.rail-commit-row.is-staged {
+  color: var(--fg-1);
+}
+.rail-commit-row input {
+  flex: 0 0 auto;
+  margin: 0;
+  cursor: pointer;
+}
+.rail-commit-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-commit-editor {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--line-1);
+}
+.rail-commit-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-2);
+  background: var(--aui-background);
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: var(--fz-sm);
+  line-height: 1.5;
+  resize: vertical;
+}
+.rail-commit-input:focus {
+  outline: none;
+  border-color: var(--line-2);
+}
+.rail-commit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rail-commit-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-commit-btn:hover:not(:disabled) {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+.rail-commit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rail-commit-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.rail-commit-btn.is-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.rail-commit-note {
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   「浏览器」面板（.rail-browser）—— 地址栏 + sandbox iframe
+
+   画面是 iframe 而不是真浏览器：Tauri 的 WebviewWindow 只能是顶层 OS 窗口，
+   面板内嵌只有 iframe 或「透明窗口覆盖」两条路，取舍见 RailBrowserPanel.tsx 顶部。
+   iframe 不给 allow-same-origin → framed 文档跑在 opaque origin，碰不到主应用。
+   ═══════════════════════════════════════════════════════════════ */
+.rail-browser {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rail-browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-1);
+  color: var(--fg-3);
+}
+.rail-browser-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-2);
+  background: var(--aui-background);
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+}
+.rail-browser-input:focus {
+  outline: none;
+  border-color: var(--line-2);
+}
+.rail-browser-btn {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-browser-btn:hover:not(:disabled) {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+.rail-browser-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rail-browser-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 画面区：占满剩余高度，iframe 自己滚 */
+.rail-browser-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--aui-background);
+}
+.rail-browser-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+/* 加载中 / 被拒嵌入的遮罩：绝对定位压在画面上，不挤动布局 */
+.rail-browser-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  background: rgba(11, 11, 13, 0.82);
+  color: var(--fg-3);
+  font-size: var(--fz-xs);
+  line-height: 1.6;
+  text-align: center;
+}
+.rail-browser-mask.is-blocked {
+  background: rgba(11, 11, 13, 0.94);
+}
+.rail-browser-blocked-title {
+  font-size: var(--fz-sm);
+  font-weight: 600;
+  color: var(--fg-1);
+}
+.rail-browser-blocked-hint {
+  max-width: 260px;
+  color: var(--fg-4);
+}
+
+.rail-browser-foot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+  line-height: 1.5;
+}
+.rail-browser-note {
+  color: var(--err, #f87171);
+  word-break: break-all;
+}
+.rail-browser-tip {
+  color: var(--fg-5);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   「终端」面板（.rail-term）—— 顶栏 + 字符网格 + 底部提示
+
+   网格不是 React 渲染的：RailTerminalPanel 直接操作 DOM（每行一个
+   .rail-term-row，按行签名 diff，脏行才重建）。60 列 × 24 行 = 1440 格，
+   走 React 每次刷屏都是一次全量协调，`cargo build` 会掉帧。
+   行容器用 white-space:pre —— 等宽字体下字符宽度天然对齐，
+   宽字符（CJK）占两列也由浏览器自己排版，不必给每格套固定宽度盒子。
+   ═══════════════════════════════════════════════════════════════ */
+.rail-term {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rail-term-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-1);
+  color: var(--fg-3);
+}
+/* 当前 shell + 工作目录。目录可能很长，单行省略，hover 看全 */
+.rail-term-shell {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: var(--fz-xs);
+  color: var(--fg-4);
+}
+.rail-term-btn {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font-ui);
+  font-size: var(--fz-xs);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.rail-term-btn:hover {
+  background: var(--surface-1);
+  color: var(--fg-1);
+}
+.rail-term-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 字符网格容器：吃掉剩余高度，自己滚。tabIndex=0 才能收键盘 */
+.rail-term-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px;
+  background: var(--term-bg);
+  color: var(--term-default);
+  font-family: var(--font-mono);
+  /* 12px/1.45：窄栏下一行能多放几个字；行高给够，中文不全被截 */
+  font-size: 12px;
+  line-height: 1.45;
+  cursor: text;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.rail-term-host:focus-visible {
+  /* 焦点态不画外框（会挤动网格），改用内阴影提示「可以敲了」 */
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.rail-term-row {
+  white-space: pre;
+  min-height: 1.45em;
+  color: inherit;
+}
+/* 光标：反色块。用 animation 而不是 JS 切 class —— 闪烁频率固定，
+   不占主线程，刷屏时也不会停。 */
+.rail-term-cursor {
+  background: var(--term-default);
+  color: var(--term-bg);
+  animation: railTermCaret 1.1s step-end infinite;
+}
+@keyframes railTermCaret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+/* 尊重系统的「减少动态效果」：光标常亮不闪 */
+@media (prefers-reduced-motion: reduce) {
+  .rail-term-cursor {
+    animation: none;
+  }
+}
+
+/* 启动中 / 失败 / 已退出：绝对定位压在整块面板上（连顶栏一起盖住），
+   不挤动布局。这些态下顶栏没有可点的东西，遮住比留一半更明确。 */
+.rail-term-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  background: rgba(11, 11, 13, 0.82);
+  color: var(--fg-3);
+  font-size: var(--fz-xs);
+  line-height: 1.6;
+  text-align: center;
+}
+.rail-term-mask.is-error {
+  background: rgba(11, 11, 13, 0.94);
+}
+.rail-term-mask-title {
+  font-size: var(--fz-sm);
+  font-weight: 600;
+  color: var(--fg-1);
+}
+.rail-term-mask-hint {
+  max-width: 280px;
+  color: var(--fg-4);
+  word-break: break-all;
+}
+
+.rail-term-foot {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--fz-xs);
+  color: var(--fg-5);
+  line-height: 1.5;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Stata 面板（stata-*）
+   布局：头（路径+chip+运行）→ 子 tab（代码/结果/产物）→ 主体 → 底状态条。
+   令牌全走语义层（--fg-* / --line-* / --accent），三套主题自动跟随。
+   ───────────────────────────────────────────────────────────── */
+
+.stata-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.stata-head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-1);
+}
+
+.stata-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stata-label {
+  flex: 0 0 32px;
+  font-size: var(--fz-xs);
+  color: var(--fg-3);
+}
+
+.stata-path {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 11px;
+  color: var(--fg-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 幽灵小按钮：边框用 --line-2（0.09 白，深色底上可见），
+   文字提到 --fg-2；hover 用 --accent-dim（主题反色的 12% 淡罩）
+   + --fg-1，与简白主题其它幽灵钮同一套手感 */
+.stata-mini {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-2);
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast, 0.15s) var(--ease-out, ease),
+    color var(--dur-fast, 0.15s) var(--ease-out, ease);
+}
+.stata-mini:hover {
+  color: var(--fg-1);
+  background: var(--accent-dim);
+}
+
+.stata-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stata-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.stata-chip.ok {
+  color: #9ecb8f;
+  background: rgba(80, 160, 80, 0.1);
+  border: 1px solid rgba(80, 160, 80, 0.28);
+}
+.stata-chip.ok i { background: #57b364; }
+.stata-chip.bad {
+  color: var(--fg-3);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line-2);
+}
+.stata-chip.bad i { background: var(--fg-4); }
+
+/* 主按钮：accent 底 + on-accent 字（本主题 accent 是近白色，
+   所以字必须是深色 --on-accent=#101013；写死 #fff 会白底白字全程隐形）。
+   hover 不换色只降不透明度——与发送键同一套交互 */
+.stata-run {
+  margin-left: auto;
+  flex: none;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--dur-fast, 0.15s) var(--ease-out, ease);
+}
+.stata-run:hover {
+  opacity: 0.88;
+}
+.stata-run.danger {
+  background: var(--error);
+  color: #fff;
+}
+
+.stata-manual,
+.stata-remote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stata-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--fg-1);
+  font-size: 11px;
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+}
+.stata-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.stata-input::placeholder {
+  color: var(--fg-4);
+}
+
+.stata-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-1);
+}
+
+.stata-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--fg-3);
+  font-size: 12px;
+  cursor: pointer;
+}
+.stata-tab:hover { color: var(--fg-2); }
+.stata-tab.on {
+  color: var(--fg-1);
+  border-bottom-color: var(--accent);
+}
+.stata-tab em {
+  font-style: normal;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  line-height: 14px;
+}
+
+.stata-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 代码预览：复用 MarkdownContent 的 Stata 语法高亮与复制按钮 */
+.stata-code-pane {
+  min-height: 100%;
+  padding: 8px;
+}
+
+.stata-code-pane .markdown-code-block {
+  margin: 0;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+
+/* 结果日志：等宽、行式、滚底 */
+.stata-log {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--fg-3);
+  white-space: pre;
+  word-break: normal;
+  overflow-x: auto;
+}
+
+/* 产物列表 */
+.stata-artifacts {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}
+
+.stata-artifact {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.stata-artifact:hover { background: var(--muted, rgba(255, 255, 255, 0.05)); }
+
+.stata-ext {
+  flex: none;
+  width: 38px;
+  padding: 2px 0;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  background: rgba(47, 111, 208, 0.15);
+  color: #7aa7e8;
+}
+.stata-ext.e-svg,
+.stata-ext.e-png { background: rgba(120, 80, 180, 0.16); color: #b092dd; }
+.stata-ext.e-smcl,
+.stata-ext.e-log,
+.stata-ext.e-txt { background: rgba(255, 255, 255, 0.07); color: var(--fg-4); }
+
+.stata-aname {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg-2);
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stata-asize {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--fg-4);
+}
+
+.stata-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--fg-4);
+  line-height: 1.7;
+}
+
+/* 产物预览：HTML 表格 / 图 / 文本 */
+.stata-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.stata-preview-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-1);
+  font-size: 11px;
+  color: var(--fg-3);
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+}
+.stata-preview-bar span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 白底内容区：Stata 导出的 HTML/SVG 本身就是浅色主题，
+   直接铺白，不做暗色反转（反转会让表格边框发灰、失真） */
+.stata-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.stata-img {
+  display: block;
+  width: 100%;
+  background: #fff;
+}
+
+.stata-text {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--fg-3);
+  white-space: pre;
+  word-break: normal;
+  overflow-x: auto;
+}
+
+.stata-external {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--fg-4);
+}
+
+.stata-foot {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 10px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line-1);
+  font-size: 10.5px;
+  color: var(--fg-4);
+}
+.stata-foot .stata-mode {
+  margin-left: auto;
+  color: var(--fg-3);
+}

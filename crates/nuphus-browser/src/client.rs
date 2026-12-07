@@ -6,8 +6,14 @@
 //! - Login state persistence (--user-data-dir)
 
 use chromiumoxide::browser::{Browser, BrowserConfig};
-use chromiumoxide::cdp::browser_protocol::dom::GetContentQuadsParams;
-use chromiumoxide::cdp::js_protocol::runtime::RemoteObjectId;
+use chromiumoxide::cdp::browser_protocol::dom::{
+    GetContentQuadsParams, ScrollIntoViewIfNeededParams,
+};
+use chromiumoxide::cdp::browser_protocol::page::{
+    CaptureScreenshotFormat, CaptureScreenshotParams, CreateIsolatedWorldParams, FrameId,
+    Viewport as ClipViewport,
+};
+use chromiumoxide::cdp::js_protocol::runtime::{EvaluateParams, RemoteObjectId};
 use chromiumoxide::handler::viewport::Viewport;
 use chromiumoxide::handler::{HandlerConfig, RuntimeExecutionMode};
 use chromiumoxide::page::ScreenshotParams;
@@ -2136,6 +2142,15 @@ impl BrowserClient {
         Ok(lines.join("\n"))
     }
 
+    /// Frame ids in document order, main frame first. CAPTCHA detection uses
+    /// this to inspect child frames without assuming same-origin access.
+    pub async fn frame_ids(&self) -> Result<Vec<String>, BrowserError> {
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        let frames = self.collect_frame_infos(&page_guard).await?;
+        Ok(frames.into_iter().map(|frame| frame.id).collect())
+    }
+
     /// Enumerate the page's frames via CDP `Page.getFrameTree`.
     ///
     /// Returns document order: the main frame first, then child frames
@@ -2579,6 +2594,445 @@ impl BrowserClient {
             BrowserError::Execution(format!("element_center: bad y in '{}'", coords))
         })?;
         Ok((x, y))
+    }
+
+    /// Resolve an element's bounds in main-viewport CSS pixels.
+    ///
+    /// Supports the same selector forms as `click` (`@N`, `@eN`, CSS). The
+    /// element is scrolled into view before measurement. CAPTCHA automation uses
+    /// this instead of fixed screen coordinates.
+    pub async fn element_bounds(&self, selector: &str) -> Result<ElementRect, BrowserError> {
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        self.resolve_element_bounds(&page_guard, selector).await
+    }
+
+    async fn resolve_element_bounds(
+        &self,
+        page: &Page,
+        selector: &str,
+    ) -> Result<ElementRect, BrowserError> {
+        const RECT_EXPR: &str = "const r = el.getBoundingClientRect(); return {x:r.left,y:r.top,width:r.width,height:r.height};";
+
+        let value = if let Some(rest) = selector.strip_prefix('@') {
+            if let Ok(idx) = rest.parse::<usize>() {
+                let (backend_id, frame_label) = self.ax_ref(idx)?;
+                let object_id = self
+                    .resolve_backend_node(page, backend_id, frame_label)
+                    .await?;
+                page.execute(
+                    ScrollIntoViewIfNeededParams::builder()
+                        .object_id(object_id.clone())
+                        .build(),
+                )
+                .await
+                .map_err(|e| cdp_err_ctx("element_bounds: scroll failed", e))?;
+                let quads = page
+                    .execute(
+                        GetContentQuadsParams::builder()
+                            .object_id(object_id)
+                            .build(),
+                    )
+                    .await
+                    .map_err(|e| cdp_err_ctx("element_bounds: content quads failed", e))?;
+                let quad = quads
+                    .result
+                    .quads
+                    .first()
+                    .map(|q| q.inner())
+                    .filter(|q| q.len() == 8)
+                    .ok_or_else(|| {
+                        BrowserError::Execution(format!(
+                            "element_bounds: no visible content quad for {selector}"
+                        ))
+                    })?;
+                let xs = [quad[0], quad[2], quad[4], quad[6]];
+                let ys = [quad[1], quad[3], quad[5], quad[7]];
+                serde_json::json!({
+                    "x": xs.iter().cloned().fold(f64::INFINITY, f64::min),
+                    "y": ys.iter().cloned().fold(f64::INFINITY, f64::min),
+                    "width": xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max)
+                        - xs.iter().cloned().fold(f64::INFINITY, f64::min),
+                    "height": ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max)
+                        - ys.iter().cloned().fold(f64::INFINITY, f64::min),
+                })
+            } else if let Some(idx_str) = rest.strip_prefix('e') {
+                let idx: usize = idx_str.parse().map_err(|_| {
+                    BrowserError::ElementNotFound(
+                        selector.to_string(),
+                        "@e ref index must be a non-negative integer".to_string(),
+                    )
+                })?;
+                let js = format!(
+                    r#"(function() {{
+                        const els = document.querySelectorAll('a, button, input, textarea, select, [onclick]');
+                        const el = els[{idx}];
+                        if (!el) throw new Error('Element @e{idx} not found on page');
+                        el.scrollIntoViewIfNeeded();
+                        {RECT_EXPR}
+                    }})()"#,
+                    idx = idx,
+                    RECT_EXPR = RECT_EXPR
+                );
+                page.evaluate(js)
+                    .await
+                    .map_err(|e| cdp_err_ctx("element_bounds: evaluate failed", e))?
+                    .into_value()
+                    .map_err(|_| {
+                        BrowserError::Execution(format!(
+                            "element_bounds: unexpected return type for {selector}"
+                        ))
+                    })?
+            } else {
+                return Err(BrowserError::ElementNotFound(
+                    selector.to_string(),
+                    "unrecognized ref format (expected @N or @eN)".to_string(),
+                ));
+            }
+        } else {
+            let js = Self::actionability_script(selector, RECT_EXPR);
+            page.evaluate(js)
+                .await
+                .map_err(|e| cdp_err_ctx("element_bounds: evaluate failed", e))?
+                .into_value()
+                .map_err(|_| {
+                    BrowserError::Execution(format!(
+                        "element_bounds: unexpected return type for {selector}"
+                    ))
+                })?
+        };
+
+        let rect: ElementRect = serde_json::from_value(value)
+            .map_err(|e| BrowserError::Execution(format!("element_bounds: bad rect: {e}")))?;
+        if rect.width <= 0.0 || rect.height <= 0.0 {
+            return Err(BrowserError::Execution(format!(
+                "element_bounds: empty rect for {selector}"
+            )));
+        }
+        Ok(rect)
+    }
+
+    /// Evaluate JavaScript in a specific frame, including cross-origin child
+    /// frames. A named isolated world is reused so repeated CAPTCHA checks do
+    /// not accumulate execution contexts.
+    pub async fn evaluate_in_frame(
+        &self,
+        frame_id: &str,
+        script: &str,
+    ) -> Result<serde_json::Value, BrowserError> {
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        let world = page_guard
+            .execute(
+                CreateIsolatedWorldParams::builder()
+                    .frame_id(FrameId::new(frame_id.to_string()))
+                    .world_name("nuphus-captcha".to_string())
+                    .grant_univeral_access(false)
+                    .build()
+                    .map_err(BrowserError::Execution)?,
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("evaluate_in_frame: create world failed", e))?;
+        let expression = if script.contains("await") {
+            format!("(async () => {{\n{script}\n}})()")
+        } else {
+            script.to_string()
+        };
+        let response = page_guard
+            .execute(
+                EvaluateParams::builder()
+                    .expression(expression)
+                    .context_id(world.result.execution_context_id.clone())
+                    .return_by_value(true)
+                    .await_promise(true)
+                    .build()
+                    .map_err(BrowserError::Execution)?,
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("evaluate_in_frame: evaluate failed", e))?;
+        if let Some(details) = response.result.exception_details {
+            return Err(BrowserError::Execution(format!(
+                "evaluate_in_frame: script failed: {details:?}"
+            )));
+        }
+        Ok(response
+            .result
+            .result
+            .value
+            .unwrap_or(serde_json::Value::Null))
+    }
+
+    /// Resolve element bounds inside a specific frame. Content quads convert
+    /// frame-relative coordinates to main-viewport coordinates, so the result is
+    /// safe for CDP mouse dispatch and screenshot clips.
+    pub async fn element_bounds_in_frame(
+        &self,
+        frame_id: &str,
+        selector: &str,
+    ) -> Result<ElementRect, BrowserError> {
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        self.resolve_element_bounds_in_frame(&page_guard, frame_id, selector)
+            .await
+    }
+
+    async fn resolve_element_bounds_in_frame(
+        &self,
+        page: &Page,
+        frame_id: &str,
+        selector: &str,
+    ) -> Result<ElementRect, BrowserError> {
+        let quoted = serde_json::to_string(selector)
+            .map_err(|e| BrowserError::Execution(format!("selector encode failed: {e}")))?;
+        let expression = format!(
+            "(() => {{ const el = document.querySelector({quoted}); if (!el) return null; el.scrollIntoViewIfNeeded(); return el; }})()"
+        );
+        let world = page
+            .execute(
+                CreateIsolatedWorldParams::builder()
+                    .frame_id(FrameId::new(frame_id.to_string()))
+                    .world_name("nuphus-captcha".to_string())
+                    .grant_univeral_access(false)
+                    .build()
+                    .map_err(BrowserError::Execution)?,
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("element_bounds_in_frame: create world failed", e))?;
+        let response = page
+            .execute(
+                EvaluateParams::builder()
+                    .expression(expression)
+                    .context_id(world.result.execution_context_id.clone())
+                    .return_by_value(false)
+                    .build()
+                    .map_err(BrowserError::Execution)?,
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("element_bounds_in_frame: evaluate failed", e))?;
+        let object_id = response.result.result.object_id.ok_or_else(|| {
+            BrowserError::ElementNotFound(
+                selector.to_string(),
+                format!("element not found in frame {frame_id}"),
+            )
+        })?;
+        page.execute(
+            ScrollIntoViewIfNeededParams::builder()
+                .object_id(object_id.clone())
+                .build(),
+        )
+        .await
+        .map_err(|e| cdp_err_ctx("element_bounds_in_frame: scroll failed", e))?;
+        let quads = page
+            .execute(
+                GetContentQuadsParams::builder()
+                    .object_id(object_id)
+                    .build(),
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("element_bounds_in_frame: content quads failed", e))?;
+        let quad = quads
+            .result
+            .quads
+            .first()
+            .map(|q| q.inner())
+            .filter(|q| q.len() == 8)
+            .ok_or_else(|| {
+                BrowserError::Execution(format!(
+                    "element_bounds_in_frame: no visible quad for {selector} in frame {frame_id}"
+                ))
+            })?;
+        let xs = [quad[0], quad[2], quad[4], quad[6]];
+        let ys = [quad[1], quad[3], quad[5], quad[7]];
+        let x = xs.iter().cloned().fold(f64::INFINITY, f64::min);
+        let y = ys.iter().cloned().fold(f64::INFINITY, f64::min);
+        let rect = ElementRect {
+            x,
+            y,
+            width: xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - x,
+            height: ys.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - y,
+        };
+        if rect.width <= 0.0 || rect.height <= 0.0 {
+            return Err(BrowserError::Execution(format!(
+                "element_bounds_in_frame: empty rect for {selector} in frame {frame_id}"
+            )));
+        }
+        Ok(rect)
+    }
+
+    async fn capture_rect(&self, page: &Page, rect: ElementRect) -> Result<Vec<u8>, BrowserError> {
+        let metrics = page
+            .layout_metrics()
+            .await
+            .map_err(|e| cdp_err_ctx("capture_rect: layout metrics failed", e))?;
+        let viewport = metrics.css_layout_viewport;
+        let clip = ClipViewport {
+            x: viewport.page_x as f64 + rect.x,
+            y: viewport.page_y as f64 + rect.y,
+            width: rect.width,
+            height: rect.height,
+            scale: if rect.width > 1600.0 {
+                1600.0 / rect.width
+            } else {
+                1.0
+            },
+        };
+        page.screenshot(ScreenshotParams {
+            full_page: None,
+            omit_background: None,
+            cdp_params: CaptureScreenshotParams::builder()
+                .format(CaptureScreenshotFormat::Png)
+                .clip(clip)
+                .build(),
+        })
+        .await
+        .map_err(cdp_err)
+    }
+
+    /// Screenshot one element by selector, without fixed screen coordinates.
+    pub async fn screenshot_element(&self, selector: &str) -> Result<Vec<u8>, BrowserError> {
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        let rect = self.resolve_element_bounds(&page_guard, selector).await?;
+        self.capture_rect(&page_guard, rect).await
+    }
+
+    /// Screenshot one element inside a specific frame.
+    pub async fn screenshot_element_in_frame(
+        &self,
+        frame_id: &str,
+        selector: &str,
+    ) -> Result<Vec<u8>, BrowserError> {
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        let rect = self
+            .resolve_element_bounds_in_frame(&page_guard, frame_id, selector)
+            .await?;
+        self.capture_rect(&page_guard, rect).await
+    }
+
+    /// Trusted click at main-viewport CSS coordinates.
+    pub async fn click_coordinates(&self, x: f64, y: f64) -> Result<String, BrowserError> {
+        use chromiumoxide::cdp::browser_protocol::input::{
+            DispatchMouseEventParams, DispatchMouseEventType, MouseButton,
+        };
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        page_guard
+            .execute(DispatchMouseEventParams::new(
+                DispatchMouseEventType::MouseMoved,
+                x,
+                y,
+            ))
+            .await
+            .map_err(|e| cdp_err_ctx("click_coordinates: mouseMoved failed", e))?;
+        let press = DispatchMouseEventParams::builder()
+            .x(x)
+            .y(y)
+            .button(MouseButton::Left)
+            .click_count(1)
+            .r#type(DispatchMouseEventType::MousePressed)
+            .buttons(1)
+            .build()
+            .map_err(|e| BrowserError::Execution(format!("mousePressed build: {e}")))?;
+        page_guard
+            .execute(press)
+            .await
+            .map_err(|e| cdp_err_ctx("click_coordinates: mousePressed failed", e))?;
+        page_guard
+            .execute(
+                DispatchMouseEventParams::builder()
+                    .x(x)
+                    .y(y)
+                    .button(MouseButton::Left)
+                    .click_count(1)
+                    .r#type(DispatchMouseEventType::MouseReleased)
+                    .buttons(0)
+                    .build()
+                    .map_err(|e| BrowserError::Execution(format!("mouseReleased build: {e}")))?,
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("click_coordinates: mouseReleased failed", e))?;
+        Ok(format!("Clicked coordinates: {x:.1},{y:.1}"))
+    }
+
+    /// Trusted drag from a main-viewport point by a relative delta. Used by
+    /// slider CAPTCHA adapters after the handle and target are measured.
+    pub async fn drag_coordinates(
+        &self,
+        x: f64,
+        y: f64,
+        delta_x: f64,
+        delta_y: f64,
+        steps: u32,
+        step_delay_ms: u64,
+    ) -> Result<String, BrowserError> {
+        use chromiumoxide::cdp::browser_protocol::input::{
+            DispatchMouseEventParams, DispatchMouseEventType, MouseButton,
+        };
+        let steps = steps.clamp(1, 200);
+        let page = self.get_page().await?;
+        let page_guard = page.lock().await;
+        page_guard
+            .execute(DispatchMouseEventParams::new(
+                DispatchMouseEventType::MouseMoved,
+                x,
+                y,
+            ))
+            .await
+            .map_err(|e| cdp_err_ctx("drag_coordinates: mouseMoved failed", e))?;
+        page_guard
+            .execute(
+                DispatchMouseEventParams::builder()
+                    .x(x)
+                    .y(y)
+                    .button(MouseButton::Left)
+                    .click_count(1)
+                    .r#type(DispatchMouseEventType::MousePressed)
+                    .buttons(1)
+                    .build()
+                    .map_err(|e| BrowserError::Execution(format!("mousePressed build: {e}")))?,
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("drag_coordinates: mousePressed failed", e))?;
+        for i in 1..=steps {
+            let t = i as f64 / steps as f64;
+            let eased = t * t * (3.0 - 2.0 * t);
+            let nx = x + delta_x * eased;
+            let ny = y + delta_y * eased;
+            page_guard
+                .execute(
+                    DispatchMouseEventParams::builder()
+                        .x(nx)
+                        .y(ny)
+                        .button(MouseButton::Left)
+                        .buttons(1)
+                        .r#type(DispatchMouseEventType::MouseMoved)
+                        .build()
+                        .map_err(|e| BrowserError::Execution(format!("mouseMoved build: {e}")))?,
+                )
+                .await
+                .map_err(|e| cdp_err_ctx("drag_coordinates: mouseMoved failed", e))?;
+            if step_delay_ms > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(step_delay_ms)).await;
+            }
+        }
+        page_guard
+            .execute(
+                DispatchMouseEventParams::builder()
+                    .x(x + delta_x)
+                    .y(y + delta_y)
+                    .button(MouseButton::Left)
+                    .click_count(1)
+                    .r#type(DispatchMouseEventType::MouseReleased)
+                    .buttons(0)
+                    .build()
+                    .map_err(|e| BrowserError::Execution(format!("mouseReleased build: {e}")))?,
+            )
+            .await
+            .map_err(|e| cdp_err_ctx("drag_coordinates: mouseReleased failed", e))?;
+        Ok(format!(
+            "Dragged {delta_x:.1},{delta_y:.1} over {steps} steps"
+        ))
     }
 
     /// Type text into element (via @N ref from AX snapshot, @eN legacy ref, or CSS selector)
@@ -4413,6 +4867,21 @@ impl BrowserClient {
 
     async fn get_page(&self) -> Result<Arc<Mutex<Page>>, BrowserError> {
         self.page.clone().ok_or(BrowserError::NoPage)
+    }
+}
+
+/// Element bounds in main-viewport CSS pixels.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ElementRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl ElementRect {
+    pub fn center(self) -> (f64, f64) {
+        (self.x + self.width / 2.0, self.y + self.height / 2.0)
     }
 }
 

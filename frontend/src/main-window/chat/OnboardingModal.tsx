@@ -70,10 +70,10 @@ export function OnboardingModal({ onComplete, onSkip }: OnboardingModalProps) {
     setError('')
     try {
       await configureLlm(apiKey.trim(), model.trim(), selected.id, resolvedBaseUrl)
-      localStorage.setItem('nuphus_onboarding_done', 'true')
+      localStorage.setItem('clawsnext_onboarding_done', 'true')
       // 同步当前 provider 的 model 到 localStorage，供快捷切换弹窗读取
       try {
-        localStorage.setItem(`nuphus_current_model_${selected.id}`, model.trim())
+        localStorage.setItem(`clawsnext_current_model_${selected.id}`, model.trim())
       } catch {
         /* localStorage 写入失败不阻塞首装 */
       }
@@ -97,8 +97,9 @@ export function OnboardingModal({ onComplete, onSkip }: OnboardingModalProps) {
         {step === 'select' ? (
           <>
             <div className="onboarding-header">
-              <h2>欢迎使用 Nuphus</h2>
-              <p>请选择一个模型厂商开始</p>
+              {/* 去掉品牌露出：外壳换成工作台形态后，首次配置弹窗只说明「要做什么」 */}
+              <h2>连接模型</h2>
+              <p>选择一个厂商，填入 API Key 即可开始</p>
             </div>
             <div className="onboarding-provider-list">
               {providers.map(p => (

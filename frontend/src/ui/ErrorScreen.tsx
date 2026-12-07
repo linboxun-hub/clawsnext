@@ -30,7 +30,7 @@ const ERROR_META: Record<
 > = {
   backend_unavailable: {
     title: '后端服务未响应',
-    desc: '无法连接到 Nuphus 核心服务，我的「大脑」暂时离线了。请检查进程是否正常运行。',
+    desc: '无法连接到 ClawsNext 核心服务，我的「大脑」暂时离线了。请检查进程是否正常运行。',
     icon: 'plug',
     actions: ['retry', 'exit'],
   },
@@ -48,7 +48,7 @@ const ERROR_META: Record<
   },
   port_in_use: {
     title: '端口被占用',
-    desc: 'Nuphus 所需的通信端口已被其他程序占用，我找不到我的「座位」了。',
+    desc: 'ClawsNext 所需的通信端口已被其他程序占用，我找不到我的「座位」了。',
     icon: 'port',
     actions: ['retry', 'settings', 'exit'],
   },

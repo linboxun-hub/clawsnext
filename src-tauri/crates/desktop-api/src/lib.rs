@@ -1,4 +1,4 @@
-// desktop-api v2.0 - Nuphus 核心基础设施
+// desktop-api v2.0 - ClawsNext 核心基础设施
 // 感知 · 查找 · 操作 · 沟通
 
 #[cfg(feature = "http-server")]

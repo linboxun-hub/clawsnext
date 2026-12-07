@@ -11,6 +11,7 @@ import {
   browserOpenUrl,
   getGeneralSettings,
   getShortcutOverrides,
+  backendErrorMessage,
 } from './lib/api'
 import { applyChatFontSize } from './lib/chatFontSize'
 import { handleExternalAnchorClick } from './lib/externalLink'
@@ -22,8 +23,9 @@ import { TenetsDialog } from './dialogs/TenetsDialog'
 import { AnnotationsDialog } from './dialogs/AnnotationsDialog'
 import { WorkflowRunModal } from './workflow/WorkflowRunModal'
 import { CanvasWorkbenchLoading } from './workflow/CanvasWorkbenchLoading'
-import { TitleBar } from './layout/TitleBar'
 import { ChatPanel } from './chat/ChatPanel'
+import { ClawsHerdrPanel } from './chat/ClawsHerdrPanel'
+import { RightRail } from './shell/RightRail'
 import AppContextMenu from '../ui/AppContextMenu'
 import { AppIsland } from '../ui/AppIsland'
 import { useIslandHostAnchor } from '../ui/islandChannel'
@@ -52,6 +54,7 @@ import {
   IconGrid,
   IconCpu,
   IconRefresh,
+  IconExternalLink,
 } from '../ui/Icons'
 import { CommandPalette } from '../ui/CommandPalette'
 import { routePrimaryF, routePrimaryK } from './shortcutRouting'
@@ -64,7 +67,6 @@ import { ErrorScreen } from '../ui/ErrorScreen'
 import { TaskBubble } from './chat/TaskBubble'
 import { ExecIndicator } from './chat/ExecIndicator'
 import { WorkflowTaskPanel } from './layout/WorkflowTaskPanel'
-import { BackgroundTasksPanel } from './layout/BackgroundTasksPanel'
 import { UserInputPrompt } from './layout/UserInputPrompt'
 import { RegionPicker } from './tools/RegionPicker'
 import { ScreenCaptureTool } from './tools/ScreenCaptureTool'
@@ -121,7 +123,7 @@ const CanvasWorkbenchPage = lazy(() =>
 )
 // 内置工具页：独立全屏界面（从画布移出；入口在桌面工具条末尾）
 const ToolsPage = lazy(() => import('./tools/ToolsPage').then(m => ({ default: m.ToolsPage })))
-// ── 插件市场体系不开源阶段：入口改为 GitHub 贡献者页（GithubPage，原筹备页已下线）。
+// ── 插件市场体系不开源阶段：入口改为品牌与链接页（GithubPage，原筹备页已下线）。
 //    市场 ready 后恢复下面两个 lazy 声明与挂载块即可（可逆）。
 // const PluginAppsPage = lazy(() =>
 //   import('./pages/PluginAppsPage').then(m => ({ default: m.PluginAppsPage })),
@@ -266,6 +268,7 @@ export default function App() {
   }, [])
   // ── 应用插件全屏宿主（App Plugin 体系；打开即关闭列表弹窗，仿画布模式）──
   const [runningPluginId, setRunningPluginId] = useState<string | null>(null)
+  const [showClawsHerdr, setShowClawsHerdr] = useState(false)
   // ── 宿主最小化态：true 时 AppShellPage 保持挂载但 visibility 隐藏（iframe 保活），
   //    主窗口输入框 dock 左侧悬浮 PluginRestoreFab 点击恢复 ──
   const [pluginMinimized, setPluginMinimized] = useState(false)
@@ -429,13 +432,13 @@ export default function App() {
   useEffect(() => {
     let disposed = false
     let unlisten: (() => void) | undefined
-    void listen<{ seq: number; event: { type: string } }>('nuphus-event', ({ event }) => {
+    void listen<{ seq: number; event: { type: string } }>('clawsnext-event', ({ event }) => {
       if (disposed) return
       if (event.type === 'new_chat_broadcast') void reloadFromBackendRef.current()
     }).then(u => {
       // 卸载竞态：listen 的 promise 还没回来就清理时，unlisten 仍是 undefined，
       // 只写 unlisten?.() 会空转 → 监听器在 JS/Rust 两侧都留着（dev 双挂载、
-      // HMR 必现），此后每个 nuphus-event 帧被**重复处理 N 次**。
+      // HMR 必现），此后每个 clawsnext-event 帧被**重复处理 N 次**。
       // 与 useEvents.ts 的事件订阅写法对齐。
       if (disposed) u()
       else unlisten = u
@@ -534,11 +537,6 @@ export default function App() {
       {/* ── Main UI: ready state ── */}
       {s.appState === 'ready' && (
         <ErrorBoundary>
-          <TitleBar
-            onNewChat={s.handleNewChat}
-            agentState={s.isProcessing ? 'working' : 'idle'}
-            onOpenUpdate={() => s.setShowUpdate(true)}
-          />
           <MacosPermissionNotice mode={s.mode} onOpenSettings={() => s.setShowSecurity(true)} />
           <div className="chat-area">
             <UpdateNotice updater={updater} onOpen={() => s.setShowUpdate(true)} />
@@ -551,153 +549,178 @@ export default function App() {
               令流式光标与 last 判定失真——实测会让用户看到 agent 输出被隔断。
               反馈一律走轻提示通道（s.showToast → island/HUD 分流），与「已保存」「已中断」同通道。
             */}
-            <ChatPanel
-              messages={s.messages}
-              timeline={s.timeline}
-              // 唯一执行态（后端 ExecutionStage + 事件推送）：ChatPanel 内部派生
-              // 「主循环在迭代中」与「后端仍占用」两个谓词，不再各自订阅不同来源
-              executionStage={s.executionStage}
-              onSend={(input, images, references, sendId) =>
-                s.handleSend(input, images, undefined, references, sendId)
-              }
-              startupStats={s.startupStats}
-              onGracefulStop={s.handleGracefulStop}
-              onInterrupt={s.handleInterrupt}
-              onRetry={s.handleRetryAgent}
-              focusSignal={s.focusSignal}
-              onNewChat={s.handleNewChat}
-              onChatReplaced={() => void s.reloadChatFromBackend()}
-              onModeSwitched={m => s.setMode(m)}
-              onResumeLast={() => void s.resumeLastSession()}
-              onOpenPrinciples={() => setMemoryDialog('tenets')}
-              onOpenAnnotations={() => setMemoryDialog('annotations')}
-              tokenUsage={s.displayTokenUsage}
-              mood={s.mood}
-              goalType={s.goalType}
-              security={s.security}
-              pauseState={s.pauseState}
-              onContinue={s.handleContinue}
-              onAppendInstruction={s.handleAppendInstruction}
-              appendQueue={s.appendQueue}
-              onTerminate={s.handleTerminate}
-              onApproveSecurity={() => s.setSecurity(null)}
-              onRejectSecurity={() => s.setSecurity(null)}
-              modelName={s.modelName}
-              mainTokenUsage={s.mainTokenUsage}
-              execTokenUsage={s.execTokenUsage}
-              totalDurationMs={s.totalDurationMs}
-              totalCalls={s.liveCalls}
-              turnMeta={s.turnMeta}
-              contextLimit={s.contextLimit}
-              apiHealth={s.apiHealth}
-              onModelChanged={s.refreshModelInfo}
-              /* 贴底跟随 followReset 的下行 ref：useEvents 在本组件之上，execution_started /
-                 execution_completed 要拉回底部就得经它回填 ChatPanel 内 useStickyScroll 的
-                 followReset（见 useSession.refs.stickyFollowResetRef） */
-              followResetRef={s.refs.stickyFollowResetRef}
-              mode={s.mode}
-              onSetMode={s.handleSetMode}
-              onManageCustomAgents={() => s.setShowCustomAgents(true)}
-              onManageExternalAgents={() => s.setShowExternalAgents(true)}
-              onExternalAgentNotice={text => s.showToast(text, 'info')}
-              onToggleWorkAgentMode={s.toggleWorkAgentMode}
-              refineState={s.refineState}
-              pendingRefine={s.pendingRefine}
-              setPendingRefine={s.setPendingRefine}
-              forceDraft={s.forceDraft}
-              setForceDraft={s.setForceDraft}
-              onRefine={s.handleRefine}
-              onSkipRefine={s.handleSkipRefine}
-              refining={s.refining}
-              setRefining={s.setRefining}
-              onDismissRefine={() => {
-                // 复位提炼 UI + 追踪 refs（后台提炼不中断）；toast 明示后台仍在跑
-                dismissRefine()
-                s.showToast(t('refine.dismissHint'), 'info')
-              }}
-              isWorkflowRunning={s.workflowRunSteps.length > 0}
-              onOpenSettings={() => setShowSettingsCenter(true)}
-              /* 外观浮窗的全局打开请求（Ctrl+K → 外观）：开关 state 在
-                 ChatPanel 内，这里只喂请求 + 在收起时收回 */
-              appearanceOpen={s.showThemes}
-              onAppearanceDismiss={() => s.setShowThemes(false)}
-              onRate={s.handleRate}
-              /* 聊天区左上角常驻「Exec 执行指示器」：数据源 = 本轮 task_runs 台账
-                 （与 TaskBubble 同一份快照），点击沿用本层既有的 showExecTrace 开关
-                 （不动 execTraceOverride → 面板展示全局 timeline，而非某轮历史回溯）。 */
-              execIndicator={
-                <ExecIndicator runs={s.taskRuns} onOpenTrace={() => s.setShowExecTrace(true)} />
-              }
-              /* 临时伙伴面板的「主会话执行中」细提示：与 ExecIndicator **同一份**
-                 task_runs 快照（零新订阅 / 零轮询），取第一个 running 条目的标题。
-                 Nuphus 串行派发是铁律，同时 running 至多一笔，find 即等价于
-                 「当前在跑的那笔」。无在途 → null，侧边整条不渲染。 */
-              mainExecTitle={s.taskRuns.find(r => r.state === 'running')?.title ?? null}
-              onShowExecTrace={trace => {
-                s.setExecTraceOverride(trace)
-                s.setShowExecTrace(true)
-              }}
-              onCommand={id => {
-                switch (id) {
-                  case 'workflows':
-                    s.setShowWorkflow(true)
-                    break
-                  case 'canvas':
-                    s.setShowCanvas(true)
-                    break
-                  case 'memories':
-                    s.setShowMemories(true)
-                    break
-                  case 'skills':
-                    s.setShowSkills(true)
-                    break
-                  case 'knowledge':
-                    s.setShowKnowledge(true)
-                    break
-                  case 'mcp':
-                    s.setShowMcp(true)
-                    break
-                  case 'plugins':
-                    s.setShowPlugins(true)
-                    break
-                  case 'models':
-                    s.setShowModels(true)
-                    break
-                  case 'themes':
-                    /* 外观浮窗（非模态、常驻于 ChatPanel）—— 这里只置位全局打开
-                       请求，由 ChatPanel 同步展开；不再开任何模态 */
-                    s.setShowThemes(true)
-                    break
-                  case 'security':
-                    s.setShowSecurity(true)
-                    break
-                  case 'mobile':
-                    s.setShowMobile(true)
-                    break
-                  case 'browser':
-                    s.setShowBrowser(true)
-                    break
-                  case 'soul':
-                    s.setShowSoul(true)
-                    break
-                  case 'help':
-                    s.setShowHelp(true)
-                    break
-                  case 'new-chat':
-                    s.handleNewChat()
-                    break
-                  case 'force-reset':
-                    s.forceReset()
-                    break
-                  case 'snake-game':
-                    s.setShowSnakeGame(true)
-                    break
-                  case 'external-agents':
-                    s.setShowExternalAgents(true)
-                    break
+            <div className="app-body">
+              <ChatPanel
+                messages={s.messages}
+                timeline={s.timeline}
+                // 唯一执行态（后端 ExecutionStage + 事件推送）：ChatPanel 内部派生
+                // 「主循环在迭代中」与「后端仍占用」两个谓词，不再各自订阅不同来源
+                executionStage={s.executionStage}
+                onSend={(input, images, references, sendId) =>
+                  s.handleSend(input, images, undefined, references, sendId)
                 }
-              }}
-            />
+                startupStats={s.startupStats}
+                onGracefulStop={s.handleGracefulStop}
+                onInterrupt={s.handleInterrupt}
+                onRetry={s.handleRetryAgent}
+                focusSignal={s.focusSignal}
+                onNewChat={s.handleNewChat}
+                onChatReplaced={() => void s.reloadChatFromBackend()}
+                onModeSwitched={m => s.setMode(m)}
+                onResumeLast={() => void s.resumeLastSession()}
+                onOpenPrinciples={() => setMemoryDialog('tenets')}
+                onOpenAnnotations={() => setMemoryDialog('annotations')}
+                tokenUsage={s.displayTokenUsage}
+                mood={s.mood}
+                goalType={s.goalType}
+                security={s.security}
+                pauseState={s.pauseState}
+                onContinue={s.handleContinue}
+                onAppendInstruction={s.handleAppendInstruction}
+                appendQueue={s.appendQueue}
+                onTerminate={s.handleTerminate}
+                onApproveSecurity={() => s.setSecurity(null)}
+                onRejectSecurity={() => s.setSecurity(null)}
+                modelName={s.modelName}
+                mainTokenUsage={s.mainTokenUsage}
+                execTokenUsage={s.execTokenUsage}
+                totalDurationMs={s.totalDurationMs}
+                totalCalls={s.liveCalls}
+                turnMeta={s.turnMeta}
+                contextLimit={s.contextLimit}
+                apiHealth={s.apiHealth}
+                onModelChanged={s.refreshModelInfo}
+                /* 贴底跟随 followReset 的下行 ref：useEvents 在本组件之上，execution_started /
+                   execution_completed 要拉回底部就得经它回填 ChatPanel 内 useStickyScroll 的
+                   followReset（见 useSession.refs.stickyFollowResetRef） */
+                followResetRef={s.refs.stickyFollowResetRef}
+                mode={s.mode}
+                onSetMode={s.handleSetMode}
+                onModeSwitchError={error => s.showToast(backendErrorMessage(error), 'error')}
+                onManageCustomAgents={() => s.setShowCustomAgents(true)}
+                onOpenResearch={() => setShowClawsHerdr(true)}
+                onManageExternalAgents={() => s.setShowExternalAgents(true)}
+                onExternalAgentNotice={text => s.showToast(text, 'info')}
+                onToggleWorkAgentMode={s.toggleWorkAgentMode}
+                refineState={s.refineState}
+                pendingRefine={s.pendingRefine}
+                setPendingRefine={s.setPendingRefine}
+                forceDraft={s.forceDraft}
+                setForceDraft={s.setForceDraft}
+                onRefine={s.handleRefine}
+                onSkipRefine={s.handleSkipRefine}
+                refining={s.refining}
+                setRefining={s.setRefining}
+                onDismissRefine={() => {
+                  // 复位提炼 UI + 追踪 refs（后台提炼不中断）；toast 明示后台仍在跑
+                  dismissRefine()
+                  s.showToast(t('refine.dismissHint'), 'info')
+                }}
+                isWorkflowRunning={s.workflowRunSteps.length > 0}
+                onOpenSettings={() => setShowSettingsCenter(true)}
+                onOpenPalette={() => s.setCmdPaletteOpen(true)}
+                onOpenUpdate={() => s.setShowUpdate(true)}
+                updateAvailable={!!updater.update && !updater.noticeDismissed}
+                /* 外观浮窗的全局打开请求（Ctrl+K → 外观）：开关 state 在
+                   ChatPanel 内，这里只喂请求 + 在收起时收回 */
+                appearanceOpen={s.showThemes}
+                onAppearanceDismiss={() => s.setShowThemes(false)}
+                onRate={s.handleRate}
+                /* 聊天区左上角常驻「Exec 执行指示器」：数据源 = 本轮 task_runs 台账
+                   （与 TaskBubble 同一份快照），点击沿用本层既有的 showExecTrace 开关
+                   （不动 execTraceOverride → 面板展示全局 timeline，而非某轮历史回溯）。 */
+                execIndicator={
+                  <ExecIndicator runs={s.taskRuns} onOpenTrace={() => s.setShowExecTrace(true)} />
+                }
+                /* 临时伙伴面板的「主会话执行中」细提示：与 ExecIndicator **同一份**
+                   task_runs 快照（零新订阅 / 零轮询），取第一个 running 条目的标题。
+                   Nuphus 串行派发是铁律，同时 running 至多一笔，find 即等价于
+                   「当前在跑的那笔」。无在途 → null，侧边整条不渲染。 */
+                mainExecTitle={s.taskRuns.find(r => r.state === 'running')?.title ?? null}
+                /* 本轮计划 + task_runs 台账快照：喂给 ChatPanel 内的 PlanInlineCard
+                   （plan 流式记录家住对话流）。PlannerModal 不再自动弹——只由卡片上的
+                   「展开」按需打开。 */
+                planData={s.planData}
+                taskRuns={s.taskRuns}
+                workflowStepCount={s.workflowRunSteps.length}
+                workflowPanelOpen={
+                  s.workflowRunSteps.length > 0 && !s.workflowPanelDismissed
+                }
+                workflowPaused={s.isWorkflowPaused}
+                onToggleWorkflowPanel={() => {
+                  if (s.workflowPanelDismissed) s.showWorkflowPanel()
+                  else s.dismissWorkflowPanel()
+                }}
+                onOpenPlanDetails={() => s.setShowPlannerModal(true)}
+                onShowExecTrace={trace => {
+                  s.setExecTraceOverride(trace)
+                  s.setShowExecTrace(true)
+                }}
+                onCommand={id => {
+                  switch (id) {
+                    case 'workflows':
+                      s.setShowWorkflow(true)
+                      break
+                    case 'canvas':
+                      s.setShowCanvas(true)
+                      break
+                    case 'memories':
+                      s.setShowMemories(true)
+                      break
+                    case 'skills':
+                      s.setShowSkills(true)
+                      break
+                    case 'knowledge':
+                      s.setShowKnowledge(true)
+                      break
+                    case 'mcp':
+                      s.setShowMcp(true)
+                      break
+                    case 'plugins':
+                      s.setShowPlugins(true)
+                      break
+                    case 'models':
+                      s.setShowModels(true)
+                      break
+                    case 'themes':
+                      /* 外观浮窗（非模态、常驻于 ChatPanel）—— 这里只置位全局打开
+                         请求，由 ChatPanel 同步展开；不再开任何模态 */
+                      s.setShowThemes(true)
+                      break
+                    case 'security':
+                      s.setShowSecurity(true)
+                      break
+                    case 'mobile':
+                      s.setShowMobile(true)
+                      break
+                    case 'browser':
+                      s.setShowBrowser(true)
+                      break
+                    case 'soul':
+                      s.setShowSoul(true)
+                      break
+                    case 'help':
+                      s.setShowHelp(true)
+                      break
+                    case 'new-chat':
+                      s.handleNewChat()
+                      break
+                    case 'force-reset':
+                      s.forceReset()
+                      break
+                    case 'snake-game':
+                      s.setShowSnakeGame(true)
+                      break
+                    case 'external-agents':
+                      s.setShowExternalAgents(true)
+                      break
+                  }
+                }}
+              />
+              {/* 右侧 tab 面板：会话树 / Token 用量两块数据从会话状态注入，
+                  聊天区里不再自己渲染第三列（已迁移到面板 tab）。 */}
+              <RightRail timeline={s.timeline} tokenUsage={s.displayTokenUsage} />
+            </div>
             {/* 过程流（StatG 式行式过程流）已移入消息流 —— 见 ChatPanel 内
                 messages.map 的 assistant 分支。此处不再挂浮层卡片。 */}
 
@@ -765,27 +788,7 @@ export default function App() {
             }}
           />
 
-          {/* 面板被收起但仍有运行数据时的恢复入口——同时也是暂停/终止的找回入口。
-              旧实现把面板 ✕ 直接接到 setWorkflowRunSteps([])，一旦误关就既丢数据、
-              又没有任何入口能把它找回来（面板可见性只由该数组驱动，且只由运行事件写入）。 */}
-          {s.workflowRunSteps.length > 0 && s.workflowPanelDismissed && (
-            <button
-              className="wfst-restore-pill"
-              onClick={() => s.showWorkflowPanel()}
-              title="展开工作流步骤面板 (Ctrl+Shift+W)"
-            >
-              <IconWorkflow size={13} />
-              <span>工作流 · {s.workflowRunSteps.length} 步</span>
-              {s.isWorkflowPaused && <span className="wfst-restore-paused">已暂停</span>}
-            </button>
-          )}
-
-          {/* ── 后台任务账本（跨工具调用存活的子进程）──
-              与工作流面板同层挂载：入口/面板都是**只在有保留任务时**才出现的
-              fixed 浮层，两者纵向错开（bottom 204 / 244 vs 160），互不遮挡。
-              executionStage 供它在「一轮执行转空闲」时刷新保留项数量——
-              长任务超时那一刻没有任何事件推给前端，这是唯一可靠的触发点。 */}
-          <BackgroundTasksPanel executionStage={s.executionStage} />
+          {/* 工作流面板的恢复入口已移到顶栏「工作流」按钮；此处不再占右下角。 */}
 
           {/* ── Command Palette（Ctrl+K） ── */}
           <CommandPalette
@@ -1098,7 +1101,7 @@ export default function App() {
             open={s.showPlugins}
             onClose={() => s.setShowPlugins(false)}
             title={t('app.github')}
-            icon={<IconPuzzle size={14} />}
+            icon={<IconExternalLink size={14} />}
             size="md"
           >
             <Suspense fallback={null}>
@@ -1207,6 +1210,9 @@ export default function App() {
             </Suspense>
           )}
           {/* ── 应用插件宿主：全屏覆盖层（App Plugin 体系 §4.2）── */}
+          {showClawsHerdr && (
+            <ClawsHerdrPanel onClose={() => setShowClawsHerdr(false)} />
+          )}
           {runningPluginId && (
             <Suspense fallback={null}>
               <AppShellPage

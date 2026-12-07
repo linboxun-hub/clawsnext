@@ -13,10 +13,10 @@
  * 不阻断主流程。
  */
 
-const KEY = 'nuphus.sidechat.key'
-const MIN = 'nuphus.sidechat.min'
+const KEY = 'clawsnext.sidechat.key'
+const MIN = 'clawsnext.sidechat.min'
 
-const messagesKey = (key: string) => `nuphus.sidechat.msgs.${key}`
+const messagesKey = (key: string) => `clawsnext.sidechat.msgs.${key}`
 
 export function loadSideChatKey(): string | null {
   try {
@@ -112,7 +112,7 @@ export interface SideChatPrefs {
   size: { w: number; h: number } | null
 }
 
-const PREFS = 'nuphus.sidechat.prefs'
+const PREFS = 'clawsnext.sidechat.prefs'
 
 const DEFAULT_PREFS: SideChatPrefs = {
   model: '',

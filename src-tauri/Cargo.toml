@@ -1,11 +1,11 @@
 [package]
-name = "nuphus-desktop"
+name = "clawsnext-desktop"
 version = "0.1.1"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/mrpulor-gh/nuphus"
-description = "Nuphus - 协同共生桌面助手 (Tauri Desktop)"
-authors = ["Nuphus Team"]
+repository = "https://github.com/linboxun-hub/clawsnext"
+description = "ClawsNext - local-first AI desktop companion (Tauri Desktop)"
+authors = ["ClawsNext Team"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -61,6 +61,9 @@ http = "1"
 reqwest = { version = "0.12", features = ["blocking", "multipart"] }
 
 
+# 网页/文本字符集解码（UTF-8、GBK/GB18030、UTF-16 BOM）
+encoding_rs = "0.8"
+
 # TOML
 toml = "0.8"
 
@@ -114,6 +117,7 @@ tauri-plugin-process = "2.3.1"
 # 必须作为**第一个** plugin 注册——插件按注册顺序执行，第二实例必须在其余 setup 之前被裁掉
 # （否则会先建 splash/主窗、抢热键、抢 18771 门铃）。见 main.rs 注册处。
 tauri-plugin-single-instance = "2"
+portable-pty = "0.9.0"
 
 # Windows API（emitter.rs 置前不抢焦点：SetWindowPos + SWP_NOACTIVATE）
 # 用 windows-sys 而非 windows crate——tauri 内部依赖 windows-sys，
@@ -169,7 +173,7 @@ tauri = { version = "2", features = ["test"] }
 tracing-subscriber = "0.3"
 
 [[bin]]
-name = "nuphus"
+name = "clawsnext"
 path = "src/main.rs"
 
 # 可选特性：插件市场（默认关闭）。开启后编译 plugin_market_install 命令；
@@ -177,3 +181,7 @@ path = "src/main.rs"
 [features]
 default = []
 market = []
+# 独立构建（内嵌 frontend/dist，运行时不再依赖 vite dev server）。
+# 不加这个 feature 时 tauri-build 会判定 is_dev()=true，前端从 devUrl 加载 —— 那是
+# 「开发机专属」形态，dev server 一停应用就起不来。发布/交付必须带它构建。
+custom-protocol = ["tauri/custom-protocol"]

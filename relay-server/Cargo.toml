@@ -2,9 +2,9 @@
 name = "relay-server"
 version = "0.1.0"
 edition = "2021"
-description = "Nuphus 中继服务端 — 薄转发：设备出站 WS + 外部任务转发"
+description = "ClawsNext relay server - thin forwarding for device outbound WebSocket and external tasks"
 license = "Apache-2.0"
-repository = "https://github.com/mrpulor-gh/nuphus"
+repository = "https://github.com/linboxun-hub/clawsnext"
 
 # 独立项目，不属于根 workspace（单独编译，不污染主构建）
 [workspace]

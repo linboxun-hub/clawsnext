@@ -1,17 +1,18 @@
 /**
- * header 右侧三按钮的 hover 名称浮层（仿桌面工具条 .desktop-toolbar-label）。
+ * 聊天 header 右侧按钮的外观契约（2026-11-18 换壳后）。
  *
- * 为什么钉源码：jsdom 不做布局与级联计算，浮层的显隐/定位无法在测试里
- * 真实触发。项目既有先例：opacity-system.test.ts 与
- * ChatInputBar.enhancedStatus.test.ts 都对 CSS/TSX 做源码级断言。
+ * 背景：旧设计是「设置齿轮 / 外观调色板 / 浏览器」三枚磨砂圆钮 + 自绘 hover
+ * 浮层（.chat-header-btn-label），本文件当时用来防止「自定义浮层 + 原生 title
+ * 双提示」。换成 assistant-ui 的 Thread header 后，右侧只剩 ⋯ 与 ⤢ 两枚
+ * 图标按钮，**没有自绘浮层**，因此原生 title 反而成为唯一提示来源。
  *
- * 钉四件事：
- * ① 三个按钮都挂了 .chat-header-btn-label，且浮层文案走 i18n（不是硬编码中文）；
- * ② 原生 title 已移除 —— 否则浏览器灰底方框与自定义浮层会同时出现（双提示）；
- * ③ 三个按钮本体都有 position:relative —— 否则浮层的包含块是
- *    .chat-header-right（position:relative），三个浮层会重叠在同一位置；
- * ④ 浮层配方与工具条 .desktop-toolbar-label 同源，且未合并进三条本体规则
- *    （合并会让 opacity-system.test.ts:236 的单选择器断言静默落空）。
+ * 所以这里改为钉住新契约（jsdom 不做布局，故按源码/CSS 级断言，与
+ * opacity-system.test.ts、turn-meta-status.test.ts 同法）：
+ * ① 右侧恰好两枚 .chat-header-btn，且都带 aria-label + title（都走 i18n）；
+ * ② ⤢ 用的是右侧面板的文案，不能错用侧栏的（语义串位是最容易犯的复制粘贴错误）；
+ * ③ 旧的三枚磨砂按钮与其浮层配方已从 CSS 移除，防止死样式回流；
+ * ④ 两个按钮的 label 不能相同 —— 否则 Testing Library 按无障碍名查询时会歧义，
+ *    真实用户读到同样的名字也分不清。
  */
 import { describe, expect, it } from 'vitest'
 
@@ -25,118 +26,109 @@ const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const panelTsx = read('../main-window/chat/ChatPanel.tsx')
 const messagesCss = stripComments(read('./chat-messages.css'))
-const toolbarCss = stripComments(read('./desktop-toolbar.css'))
+const zh = read('../locales/zh.ts')
 
 /** 取一条顶层规则的声明块（首个匹配），与 opacity-system.test.ts 同法 */
-const ruleBody = (css: string, selector: string): string => {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const re = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, 's')
-  return re.exec(css)?.[1] ?? ''
+function ruleBody(css: string, selector: string): string {
+  const i = css.indexOf(selector + ' {')
+  if (i < 0) return ''
+  const start = css.indexOf('{', i)
+  const end = css.indexOf('}', start)
+  return css.slice(start + 1, end)
 }
 
-const HEADER_BTNS = [
-  {
-    cls: '.chat-header-settings-btn',
-    bare: 'chat-header-settings-btn',
-    label: "t('app.settings')",
-  },
-  {
-    cls: '.chat-header-appearance-btn',
-    bare: 'chat-header-appearance-btn',
-    label: "t('app.appearance')",
-  },
-  {
-    cls: '.chat-header-browser-btn',
-    bare: 'chat-header-browser-btn',
-    label: "t('browser.toggleTitle')",
-  },
-]
+/**
+ * header 右组里每枚按钮的**完整** JSX 元素（含子节点）。
+ * 只截开标签不够 —— 图标组件名（MoreHorizontal / IconPanelToggle）是子节点，
+ * 测试要按图标区分「哪一枚是 ⋯、哪一枚是 ⤢」。
+ */
+function headerRightButtons(): string[] {
+  const start = panelTsx.indexOf('<div className="chat-header-right">')
+  expect(start).toBeGreaterThan(-1)
+  const region = panelTsx.slice(start, panelTsx.indexOf('{pendingRefine', start))
+  const out: string[] = []
+  let i = 0
+  while ((i = region.indexOf('<button', i)) !== -1) {
+    const end = region.indexOf('</button>', i)
+    const selfClose = region.indexOf('/>', i)
+    // 自闭合按钮没有 </button>，用 '/>' 收尾
+    if (end !== -1 && (selfClose === -1 || end < selfClose)) {
+      out.push(region.slice(i, end + '</button>'.length))
+      i = end + '</button>'.length
+    } else {
+      out.push(region.slice(i, selfClose + 2))
+      i = selfClose + 2
+    }
+  }
+  return out
+}
 
-describe('header 右列按钮的 hover 名称浮层', () => {
-  it('三个按钮各挂一个 label span，文案走 i18n', () => {
-    const spans =
-      panelTsx.match(/<span className="chat-header-btn-label">\{([^}]+)\}<\/span>/g) ?? []
-    expect(spans).toHaveLength(3)
-    for (const s of spans) expect(s).toMatch(/\{t\('[^']+'\)\}/)
-    // 设置 / 外观用短名，浏览器用带说明的 toggleTitle
-    expect(panelTsx).toContain(`<span className="chat-header-btn-label">{t('app.settings')}</span>`)
-    expect(panelTsx).toContain(
-      `<span className="chat-header-btn-label">{t('app.appearance')}</span>`,
-    )
-    expect(panelTsx).toContain(
-      `<span className="chat-header-btn-label">{t('browser.toggleTitle')}</span>`,
-    )
-  })
+describe('聊天 header 右侧按钮（assistant-ui Thread header 形态）', () => {
+  it('右侧恰好两枚 .chat-header-btn，且都同时带 title 与 aria-label', () => {
+    const btns = headerRightButtons()
+    expect(btns).toHaveLength(2)
 
-  it('原生 title 已从三个按钮移除（避免与自定义浮层双提示）', () => {
-    for (const { bare, label } of HEADER_BTNS) {
-      // 浏览器按钮的 className 是模板串（chat-header-browser-btn${browserOpening ? …}），
-      // 故按裸类名定位，不匹配 `className="…"` 整串。
-      const idx = panelTsx.indexOf(bare)
-      expect(idx).toBeGreaterThan(-1)
-      const block = panelTsx.slice(idx, panelTsx.indexOf('</button>', idx))
-      expect(block).not.toContain('title=')
-      expect(block).toContain('aria-label=')
-      expect(block).toContain(label)
+    for (const b of btns) {
+      expect(b).toContain('chat-header-btn')
+      // 无自绘浮层时，原生 title 是唯一提示来源，两个属性都必须有
+      expect(b).toContain('title={')
+      expect(b).toContain('aria-label={')
+      // 允许条件文案：t(railOpen ? 'rail.hidePanel' : 'rail.showPanel')
+      expect(b).toMatch(/t\([^)]*'[^']+'[^)]*\)/)
     }
   })
 
-  it('三个按钮本体都有 position:relative（浮层各自贴自己的按钮）', () => {
-    const body = ruleBody(messagesCss, HEADER_BTNS.map(b => b.cls).join(',\n'))
-    expect(body).toMatch(/position:\s*relative/)
-    // 逐条单选择器再确认一次（防合并规则把某按钮漏掉）
-    for (const { cls } of HEADER_BTNS) {
-      expect(ruleBody(messagesCss, cls)).not.toBe('')
-    }
+  it('⤢ 用右侧面板的文案，不复用侧栏的（语义串位最容易犯）', () => {
+    const btns = headerRightButtons()
+    // 面板图标 2026-11-19 起是自绘 16 网格的 IconPanelToggle，且文案随真实
+    // 开合状态在 showPanel / hidePanel 之间切换。这里按 IconPanelToggle 匹配。
+    const expand = btns.find(b => b.includes('IconPanelToggle')) ?? ''
+    expect(expand).toContain("'rail.showPanel'")
+    expect(expand).toContain("'rail.hidePanel'")
+    expect(expand).not.toContain("'sidebar.expand'")
+    expect(expand).not.toContain("'sidebar.collapse'")
   })
 
-  it('浮层配方与工具条 .desktop-toolbar-label 同源', () => {
-    const tip = ruleBody(messagesCss, '.chat-header-btn-label')
-    const src = ruleBody(toolbarCss, '.desktop-toolbar-label')
-    for (const prop of [
-      'position: absolute',
-      'right: calc(100% + 8px)',
-      'transform: translateY(-50%)',
-      'border-radius: 6px',
-      'backdrop-filter: blur(8px) saturate(1.2)',
-      'color: var(--fg-1)',
-      'font-size: var(--fz-xs)',
-      'opacity: 0',
-      'visibility: hidden',
-      'pointer-events: none',
+  it('两枚按钮的无障碍名不同（同名的按钮会让查询歧义、用户也分不清）', () => {
+    const exprs = headerRightButtons()
+      .map(b => b.match(/aria-label=\{t\(([^}]+)\)\}/)?.[1] ?? '')
+      .filter(Boolean)
+    expect(exprs).toHaveLength(2)
+    // ⋯ 与右栏开关不能共用一个 key（右栏开关按状态取两个，均属 rail.*）
+    expect(exprs[0]).toContain("'chat.more'")
+    expect(exprs[1]).toContain("'rail.showPanel'")
+    expect(exprs[1]).toContain("'rail.hidePanel'")
+    // 所有 key 都必须在中文包里真实存在（不是拼错就静默回退成 key 本身）
+    const keys = exprs.join(' ').match(/'[^']+'/g) ?? []
+    expect(keys.length).toBeGreaterThanOrEqual(3)
+    for (const key of keys) expect(zh).toContain(`${key}:`)
+  })
+
+  it('⋯ 是菜单触发器：aria-haspopup="menu" + 有展开态', () => {
+    const more = headerRightButtons().find(b => b.includes('MoreHorizontal')) ?? ''
+    expect(more).toContain('aria-haspopup="menu"')
+    expect(more).toContain('aria-expanded={headerMenuOpen}')
+  })
+
+  it('旧的三枚磨砂按钮及其浮层配方已从 CSS 移除（防死样式回流）', () => {
+    for (const dead of [
+      '.chat-header-settings-btn',
+      '.chat-header-appearance-btn',
+      '.chat-header-browser-btn',
+      '.chat-header-btn-label',
     ]) {
-      expect(tip).toContain(prop)
-      // 工具条侧必须同样具备（配方同源的另一半）
-      expect(src).toContain(prop)
+      expect(ruleBody(messagesCss, dead)).toBe('')
     }
-    // 磨砂底色档位与工具条一致（85% 而非 header 按钮本体的 62%）
-    expect(tip).toContain('color-mix(in srgb, var(--panel-bg) 85%, transparent)')
-    expect(tip).toContain('--border')
   })
 
-  it('hover / focus-visible 均能唤出浮层，三个按钮都覆盖', () => {
-    const block = ruleBody(
-      messagesCss,
-      [
-        '.chat-header-settings-btn:hover > .chat-header-btn-label',
-        '.chat-header-appearance-btn:hover > .chat-header-btn-label',
-        '.chat-header-browser-btn:hover > .chat-header-btn-label',
-        '.chat-header-settings-btn:focus-visible > .chat-header-btn-label',
-        '.chat-header-appearance-btn:focus-visible > .chat-header-btn-label',
-        '.chat-header-browser-btn:focus-visible > .chat-header-btn-label',
-      ].join(',\n'),
-    )
-    expect(block).toContain('opacity: 1')
-    expect(block).toContain('visibility: visible')
-  })
-
-  it('三条本体规则未被合并（opacity-system.test.ts 的单选择器断言仍可取块）', () => {
-    for (const { cls } of HEADER_BTNS) {
-      const body = ruleBody(messagesCss, cls)
-      // 本体块里必须仍是完整的 header 配方（30x30 + 62% 磨砂）
-      expect(body).toContain('width: 30px')
-      expect(body).toContain('color-mix(in srgb, var(--panel-bg) 62%, transparent)')
-      expect(body).toContain('border-radius: 8px')
-    }
+  it('.chat-header-btn 本体：静态尺寸 + hover 取 accent 底（aui 的 header icon button）', () => {
+    const body = ruleBody(messagesCss, '.chat-header-btn')
+    expect(body).not.toBe('')
+    expect(body).toMatch(/width:\s*28px/)
+    expect(body).toMatch(/height:\s*28px/)
+    expect(body).toMatch(/border-radius:\s*var\(--aui-radius|border-radius:\s*8px/)
+    // hover 用 aui 的 accent 底，不引旧 token
+    const hover = ruleBody(messagesCss, '.chat-header-btn:hover')
+    expect(hover).toMatch(/background:\s*var\(--aui-accent\)/)
   })
 })

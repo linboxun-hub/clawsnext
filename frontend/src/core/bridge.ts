@@ -41,8 +41,8 @@ async function ensureWs(): Promise<WebSocket | null> {
           // Dispatch by event type
           const typeListeners = wsListeners.get(data.type)
           if (typeListeners) typeListeners.forEach(fn => fn(data))
-          // Also wrap in nuphus-event format
-          const nuphusListeners = wsListeners.get('nuphus-event')
+          // Also wrap in clawsnext-event format
+          const nuphusListeners = wsListeners.get('clawsnext-event')
           if (nuphusListeners) {
             nuphusListeners.forEach(fn => fn({ seq: ++wsSeq, event: data }))
           }
@@ -113,7 +113,7 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
       const rawResult = await tauriInvoke(cmd, args)
       // 结果体日志：**默认静音**（见 core/debug.ts）。每次 IPC 都打会把 DevTools 打满，
       // 且序列化本身要花主线程时间——整块（含 stringify 与体积判断）都在开关内，
-      // 关闭时零开销。排查：localStorage.setItem('nuphus:debug','1') 后刷新。
+      // 关闭时零开销。排查：localStorage.setItem('clawsnext:debug','1') 后刷新。
       if (debugEnabled()) {
         try {
           const json = JSON.stringify(rawResult)
@@ -167,7 +167,7 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
   // Non-Tauri environment — use mock data
   if (!tauriAvail) {
     if (cmd === 'get_session_info') {
-      return { version: 'mobile', name: 'Nuphus', description: 'Nuphus Mobile' } as T
+      return { version: 'mobile', name: 'ClawsNext', description: 'ClawsNext Mobile' } as T
     }
     if (cmd === 'get_current_config') {
       return { api_key: '', model: '', provider: '', base_url: '' } as T
@@ -294,7 +294,7 @@ const MOCK_SESSIONS: SessionSummary[] = [
 
 const MOCK_SESSION_INFO: SessionInfo = {
   version: '4.0.0',
-  name: 'Nuphus',
+  name: 'ClawsNext',
   description: 'AI Desktop Assistant',
 }
 
@@ -530,9 +530,9 @@ interface MockBackendStep {
 
 let mockWorkflows: MockBackendWorkflow[] = [
   {
-    id: 'nuphus-tour-v3',
-    name: 'nuphus-tour-v3',
-    doc: 'Nuphus 功能面板巡览',
+    id: 'clawsnext-tour-v3',
+    name: 'clawsnext-tour-v3',
+    doc: 'ClawsNext 功能面板巡览',
     status: 'Ready',
     created_at: new Date(Date.now() - 86400000 * 7).toISOString(),
     updated_at: new Date(Date.now() - 3600000).toISOString(),

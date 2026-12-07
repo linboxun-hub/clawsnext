@@ -38,7 +38,7 @@ export const MoodFace: React.FC<MoodFaceProps> = ({ mood, size = 16 }) => {
         style={{ width: size, height: size }}
       >
         {mood === 'idle' && (
-          <g className="nuphus-idle">
+          <g className="clawsnext-idle">
             <g className="idle-bubble">
               {/* 圆角对话气泡 + 左下小尾巴：等你说话 */}
               <path

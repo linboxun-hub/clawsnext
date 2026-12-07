@@ -12,7 +12,8 @@ import {
   type AgentDeliverable,
 } from '../lib/api'
 import { AgentIconAuto } from '../components/AgentIconAuto'
-import { baseName, PreviewOverlay } from './PreviewOverlay'
+import { baseName } from './PreviewOverlay'
+import { closeRailFile, openRailFile, useRailFilePreview } from '../shell/railFilePreview'
 import '../../styles/external-agents.css'
 
 const POLL_INTERVAL_MS = 3000
@@ -20,8 +21,8 @@ const POLL_INTERVAL_MS = 3000
 /** 旧版本遗留的持久化 key（历史「隐藏为数字」/ pin 语义）：新语义下
  *  「从列表栏移除」与 pin 均为内存态，启动时清理，避免历史隐藏记录被误当成
  *  「本轮已移出」而让 agent 复活成幽灵条目 */
-const LEGACY_HIDDEN_KEY = 'nuphus.extAgents.hiddenAgents'
-const LEGACY_PINNED_KEY = 'nuphus.extAgents.pinned'
+const LEGACY_HIDDEN_KEY = 'clawsnext.extAgents.hiddenAgents'
+const LEGACY_PINNED_KEY = 'clawsnext.extAgents.pinned'
 /** 配置中心保存成功后广播的事件名 */
 export const EXT_AGENT_PINNED_EVENT = 'nuphus:ext-agent-pinned'
 
@@ -91,12 +92,12 @@ interface ExternalAgentsStatusBarProps {
  * - 数据源：listAgentStatuses()，轻量轮询（≈3s），仅组件挂载且页面可见时拉取；
  *   切后台自动暂停，回前台立即刷新（门铃事件由后端落 status.json，轮询兜底覆盖）。
  * - 每个处于「被调用」状态的 agent 渲染为圆形头像按钮：点击弹出该 agent 的交付物列表弹窗，
- *   条目点击走 PreviewOverlay 内联预览；hover 出 tooltip 看详情。
+ *   条目点击统一走右侧 Agent 文件预览；hover 出 tooltip 看详情。
  * - 「从列表栏移除」= 把该 agent 的头像从 DOM 真移除（**显示态由后端共享态持有：
  *   应用生命周期内保持、重启即净**，遵循用户选择），并以 HUD 轻提示反馈一句
  *   （`onNotice` → showToast，**不进会话消息数组**）；撤销只有两条显式路径——
  *   时刻更晚的新门铃活动（被再次调用）或配置中心保存（用户主动纳入），均由后端判定。
- * - 末尾固定一个 "+" 配置入口，点击打开外部 Agent 配置中心（空列表时入口仍可见）。
+ * - 末尾固定一个 "+" 配置入口，点击打开外部 Agent 配置中心；默认隐藏，悬停或键盘聚焦时出现。
  * - 状态值来自 status.json 原样映射，前端只加显示层。
  *
  * ── 可见性引擎（被调用即常驻，空闲按需浮现）──
@@ -122,16 +123,10 @@ export default function ExternalAgentsStatusBar({
   const [pins, setPins] = useState<string[]>(loadPinnedAgents)
   /** hover 展开：额外（非常驻）agent 可见 */
   const [revealed, setRevealed] = useState(false)
-  /** 移开鼠标后 10s 进入渐隐窗口 */
-  const [fading, setFading] = useState(false)
-  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const fadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  /** forced 的 ref 镜像（定时器回调里读取最新值，避免闭包过期） */
-  const forcedRef = useRef(false)
   const [openAgent, setOpenAgent] = useState<ExternalAgentStatus | null>(null)
   const [deliverables, setDeliverables] = useState<AgentDeliverable[] | null>(null)
   const [loadingDeliv, setLoadingDeliv] = useState(false)
-  const [previewPath, setPreviewPath] = useState<string | null>(null)
+  const previewPath = useRailFilePreview()
   /** 处于「确认删除」态的交付物路径（同时最多一行，行内二次确认防误删） */
   const [confirmDelPath, setConfirmDelPath] = useState<string | null>(null)
   /** 配置中心映射（key → icon/open/process）：头像按配置渲染真实图标，与设置页同源 */
@@ -209,42 +204,12 @@ export default function ExternalAgentsStatusBar({
     return () => window.removeEventListener(EXT_AGENT_PINNED_EVENT, onPinned)
   }, [])
 
-  // 卸载时清理渐隐定时器
-  useEffect(
-    () => () => {
-      if (leaveTimer.current) clearTimeout(leaveTimer.current)
-      if (fadeTimer.current) clearTimeout(fadeTimer.current)
-    },
-    [],
-  )
-
   const handleZoneEnter = useCallback(() => {
-    if (leaveTimer.current) {
-      clearTimeout(leaveTimer.current)
-      leaveTimer.current = null
-    }
-    if (fadeTimer.current) {
-      clearTimeout(fadeTimer.current)
-      fadeTimer.current = null
-    }
     setRevealed(true)
-    setFading(false)
   }, [])
 
   const handleZoneLeave = useCallback(() => {
-    // 有常驻条件（执行中/阻塞/错误/pin）时整条胶囊强制可见，无需渐隐
-    if (forcedRef.current) return
-    // 移开 10s 后开始 0.6s 渐隐收起
-    if (leaveTimer.current) clearTimeout(leaveTimer.current)
-    leaveTimer.current = setTimeout(() => {
-      leaveTimer.current = null
-      setFading(true)
-      fadeTimer.current = setTimeout(() => {
-        fadeTimer.current = null
-        setRevealed(false)
-        setFading(false)
-      }, 600)
-    }, 10_000)
+    setRevealed(false)
   }, [])
 
   /** 点击头像：打开交付物弹窗并拉取列表 */
@@ -287,8 +252,8 @@ export default function ExternalAgentsStatusBar({
         if (openAgentRef.current === agent) {
           // 列表即视图：本地移除条目即可，无需整表重拉
           setDeliverables(prev => (prev ? prev.filter(x => x.path !== d.path) : prev))
-          // 正在预览的就是被删文件 → 关闭预览，避免继续展示已不存在的内容
-          setPreviewPath(p => (p === d.path ? null : p))
+          // 正在预览的就是被删文件 → 关闭侧板预览，避免继续展示已不存在的内容
+          if (previewPath === d.path) closeRailFile()
         }
         setConfirmDelPath(null)
         setDelError(null)
@@ -297,7 +262,7 @@ export default function ExternalAgentsStatusBar({
         setConfirmDelPath(null)
         setDelError(String(e))
       })
-  }, [])
+  }, [previewPath])
 
   /** 从列表栏移除该 agent：后端写共享态（应用生命周期内保持、重启即净；被再次
    *  调用或配置中心保存时由后端撤销），前端纯发指令 + 提示，不自持状态。
@@ -341,14 +306,13 @@ export default function ExternalAgentsStatusBar({
   /** 恒显条件：列表栏有内容即常驻（被调用的外部 agent 就一直在，不随 hover 隐藏）；
    *  内容为空（全部已移出 / 本轮无调用）则默认隐藏，hover 感应区临时浮现 "+"。 */
   const forced = known.length > 0
-  forcedRef.current = forced
   const reports = (deliverables || []).filter(d => d.kind === 'report')
   const artifacts = (deliverables || []).filter(d => d.kind === 'artifact')
   /** The last event can predate the active task. Preserve its report path verbatim. */
   const reportPath = openAgent?.last_event?.report_path
   const latestReportPath = reportPath?.trim() ? reportPath : null
-  /** 胶囊整体可见：强制常驻 ∪ hover 展开 ∪ 渐隐中 ∪ 有弹窗 */
-  const shown = forced || revealed || fading || openAgent !== null
+  /** 胶囊整体可见：强制常驻 ∪ hover 展开 ∪ 有弹窗 */
+  const shown = forced || revealed || openAgent !== null
 
   /** 单个 agent 头像 */
   const renderAvatar = (a: ExternalAgentStatus) => {
@@ -409,7 +373,7 @@ export default function ExternalAgentsStatusBar({
         className={[
           'external-agents-bar',
           forced ? 'forced' : '',
-          shown ? (fading ? 'fading' : 'revealed') : 'concealed',
+          shown ? 'revealed' : 'concealed',
         ]
           .filter(Boolean)
           .join(' ')}
@@ -465,7 +429,10 @@ export default function ExternalAgentsStatusBar({
                 <button
                   type="button"
                   className="ext-agent-deliver-row"
-                  onClick={() => setPreviewPath(latestReportPath)}
+                  onClick={() => {
+                    openRailFile(latestReportPath)
+                    closePopover()
+                  }}
                   aria-label={t('extAgents.deliver.latestReport')}
                   title={`${t('extAgents.deliver.latestReport')}\n${latestReportPath}`}
                 >
@@ -504,7 +471,10 @@ export default function ExternalAgentsStatusBar({
                         <DeliverableRow
                           key={d.path}
                           d={d}
-                          onOpen={setPreviewPath}
+                          onOpen={path => {
+                            openRailFile(path)
+                            closePopover()
+                          }}
                           t={t}
                           confirming={confirmDelPath === d.path}
                           onAskDelete={askDeleteDeliverable}
@@ -523,7 +493,10 @@ export default function ExternalAgentsStatusBar({
                         <DeliverableRow
                           key={d.path}
                           d={d}
-                          onOpen={setPreviewPath}
+                          onOpen={path => {
+                            openRailFile(path)
+                            closePopover()
+                          }}
                           t={t}
                           confirming={confirmDelPath === d.path}
                           onAskDelete={askDeleteDeliverable}
@@ -549,7 +522,6 @@ export default function ExternalAgentsStatusBar({
           </div>
         )}
       </div>
-      {previewPath && <PreviewOverlay path={previewPath} onClose={() => setPreviewPath(null)} />}
     </>
   )
 }

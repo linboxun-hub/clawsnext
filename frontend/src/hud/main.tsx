@@ -1,6 +1,9 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { HudOverlay } from './App'
+import { migrateBrandStorage } from '../core/storageMigration'
+
+migrateBrandStorage()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

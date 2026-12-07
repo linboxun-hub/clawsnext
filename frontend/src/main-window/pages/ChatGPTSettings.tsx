@@ -201,8 +201,8 @@ export function ChatGPTSettings({
       title="ChatGPT"
       description={
         zh
-          ? '连接你的 ChatGPT 套餐，在 Nuphus 中使用账号内的模型。'
-          : 'Connect your ChatGPT plan to use your account’s models in Nuphus.'
+          ? '连接你的 ChatGPT 套餐，在 ClawsNext 中使用账号内的模型。'
+          : 'Connect your ChatGPT plan to use your account’s models in ClawsNext.'
       }
       actions={
         <Button

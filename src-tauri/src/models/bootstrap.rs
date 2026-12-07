@@ -701,7 +701,7 @@ mod tests {
     }
 
     /// Write target must be the same dir `resolve_models_dir` reads (step 2:
-    /// data_dir/Nuphus/models), otherwise downloads land where the runtime
+    /// data_dir/ClawsNext/models), otherwise downloads land where the runtime
     /// never looks.
     #[test]
     fn write_dir_matches_read_dir() {
@@ -710,7 +710,7 @@ mod tests {
             .unwrap_or_else(|e| e.into_inner());
         let dir = models_dir_for_write().expect("data_dir resolvable on dev machine");
         assert!(
-            dir.ends_with("Nuphus\\models") || dir.ends_with("Nuphus/models"),
+            dir.ends_with("ClawsNext\\models") || dir.ends_with("ClawsNext/models"),
             "unexpected dir: {}",
             dir.display()
         );

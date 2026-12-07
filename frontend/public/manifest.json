@@ -1,7 +1,7 @@
 {
-  "name": "Nuphus",
-  "short_name": "Nuphus",
-  "description": "Nuphus 桌面端的移动端第二屏",
+  "name": "ClawsNext",
+  "short_name": "ClawsNext",
+  "description": "ClawsNext 桌面端的移动端第二屏",
   "display": "standalone",
   "start_url": "./mobile.html",
   "scope": "./",

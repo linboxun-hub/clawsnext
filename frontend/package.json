@@ -1,11 +1,13 @@
 {
-  "name": "nuphus-frontend",
+  "name": "clawsnext-frontend",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.1",
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
+    "predev": "node scripts/sync-clawsherdr.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/sync-clawsherdr.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint . --ext .ts,.tsx",
@@ -14,6 +16,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\""
   },
   "dependencies": {
+    "@assistant-ui/react": "^0.15.37",
     "@dagrejs/dagre": "^3.1.1",
     "@tauri-apps/api": "^2.10.1",
     "@tauri-apps/plugin-dialog": "^2.7.1",
@@ -22,11 +25,13 @@
     "@xyflow/react": "^12.11.2",
     "lucide": "^1.14.0",
     "lucide-react": "^1.14.0",
+    "mammoth": "^1.13.0",
     "morphicons": "^1.7.1",
     "pdfjs-dist": "^6.1.200",
     "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "thinking-orbs": "^0.3.2"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.10.1",

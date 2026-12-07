@@ -74,7 +74,7 @@
   outline-offset: 2px;
 }
 
-/* ── 品牌字标（nuphus-n.svg 的三条路径；stroke=currentColor 跟随上面的 color）── */
+/* ── 品牌字标（clawsnext-n.svg 的三条路径；stroke=currentColor 跟随上面的 color）── */
 .exec-indicator-logo {
   width: 24px;
   height: 24px;

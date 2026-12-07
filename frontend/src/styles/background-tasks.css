@@ -18,23 +18,20 @@
 /* ═══════════════════════════════════════
    入口胶囊（仅在确有保留任务时由组件渲染）
    ═══════════════════════════════════════ */
-/* 锚点 = 组件里唯一的 fixed 元素，接管定位与堆叠职责：
-   · 纵向位置刻意排在 .wfst-restore-pill（bottom:160px）之上 44px：
-     两枚胶囊在同一竖列上自然叠放，互不遮挡。
-   · z-index 52（原 .bgt-panel 的层）：胶囊与面板同属锚点的堆叠上下文，
-     一起压过 .wfst-panel（z 50）——用户主动打开的面板不能被压住。
-   · 胶囊保持 right:20px（大王钦定：入口不位移）。面板在锚点内 absolute
-     定位（right: calc(100% + 10px)）向左展开，右缘 = 胶囊左缘 - 10px：
-     桌面工具条（.desktop-toolbar-dock，fixed right:20px / z 9999 /
-     30px 宽命中列）碰不到面板右上角的关闭按钮——那是 v4 时期面板与
-     胶囊同 right:20px 时的真实事故。 */
+/* 锚点挂在 ChatPanel 的输入 dock 内：入口浮在输入框左上方，左缘与输入卡对齐。
+   随主区宽度/侧栏开合移动，不再 fixed 钉在窗口右下角。
+   z-index 52：压过工作流面板（z 50），入口与面板同属锚点堆叠上下文。 */
 .bgt-anchor {
-  position: fixed;
-  right: 20px;
-  bottom: 204px;
+  position: absolute;
+  left: 16px;
+  bottom: calc(100% + 10px);
   z-index: 52;
   /* 只包住胶囊：面板 absolute 不占布局，锚点尺寸 = 胶囊尺寸 */
   width: fit-content;
+}
+/* 追加队列入口也移到左侧时，摘要向右让位，保持 8px 间距。 */
+.chat-input-dock:has(.input-append-queue-rail) .bgt-anchor {
+  left: 54px;
 }
 .bgt-entry {
   /* static → relative：为执行光影（.task-track-shimmer 派生）提供定位上下文；
@@ -111,12 +108,13 @@
    ═══════════════════════════════════════ */
 .bgt-panel {
   position: absolute;
-  /* 右缘 = 锚点（胶囊）左缘 - 10px：向左展开，整块避开右侧工具条命中区 */
-  right: calc(100% + 10px);
-  bottom: 0;
+  /* 入口在输入框左上方，面板继续向上展开；左缘对齐入口。 */
+  left: 0;
+  bottom: calc(100% + 8px);
   /* 堆叠在锚点上下文内解决（锚点 z 52 已压过 .wfst-panel z 50） */
   z-index: 1;
   width: 340px;
+  max-width: calc(100vw - 32px);
   max-height: 380px;
   display: flex;
   flex-direction: column;

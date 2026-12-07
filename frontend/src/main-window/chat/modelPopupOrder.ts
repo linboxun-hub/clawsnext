@@ -14,13 +14,13 @@
  * 后端状态。
  *
  * 为什么不按「模型设置页的顺序」排：设置页那份列表是 localStorage 的
- * `nuphus_models_<provider>`，而 `addModel`（唯一写入者）仅服务 local 段
+ * `clawsnext_models_<provider>`，而 `addModel`（唯一写入者）仅服务 local 段
  * （见 ModelsPage 注释「仅 local 列表使用」），basic 模型走「连接后点击模型」。
  * 两者不同源，设置页顺序对多数 provider 根本不存在，照它排等于多数情况下空转。
  */
 
 /** localStorage key：某 provider 的最近切换模型序（最近用的在最前）。 */
-export const RECENT_MODELS_KEY_PREFIX = 'nuphus_model_recent_'
+export const RECENT_MODELS_KEY_PREFIX = 'clawsnext_model_recent_'
 
 /** 只留最近 N 个，避免 key 无限增长。 */
 export const RECENT_MODELS_MAX = 8
@@ -66,7 +66,7 @@ export function rememberRecentModel(
  * 无历史的统一排在其后。收藏之间保持入参（= `list_models`）相对顺序。
  *
  * `favorites` 与 `recent` 是两套独立口径：前者是用户在设置页卡片上显式收藏的
- * 模型（`nuphus_favorite_models`），后者是使用痕迹。显式意图优先——否则「收藏」
+ * 模型（`clawsnext_favorite_models`），后者是使用痕迹。显式意图优先——否则「收藏」
  * 在弹窗里除了没有作用。收藏**只影响顺序，不过滤**：无收藏时行为与本函数加
  * 参数前完全一致。
  *

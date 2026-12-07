@@ -2,13 +2,13 @@
  * 移动端主题切换：亮色（品牌蓝体系）/ 深色（酷炫黑）
  *
  * - 默认深色（酷炫黑，用户当前视觉基调）
- * - localStorage 记忆（`nuphus_mobile_theme`），跨会话保持
+ * - localStorage 记忆（`clawsnext_mobile_theme`），跨会话保持
  * - 通过 `<html data-theme="dark|light">` 驱动 CSS token 切换
  */
 
 export type MobileTheme = 'dark' | 'light'
 
-const THEME_KEY = 'nuphus_mobile_theme'
+const THEME_KEY = 'clawsnext_mobile_theme'
 const DEFAULT_THEME: MobileTheme = 'dark'
 
 /** 读取当前主题（localStorage → 默认深色） */

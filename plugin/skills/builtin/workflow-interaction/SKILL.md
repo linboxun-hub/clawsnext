@@ -15,7 +15,7 @@ tags: [workflow, 交互, 探索, 语义, 增强模式, 输入]
 ### 浏览器探索与反爬预检
 
 - 网页场景直接用 `browser_*` 工具链（snapshot → click/type）；不涉及桌面语义工具。
-- 反爬预检：站点可能弹验证码/滑块/登录墙——先以普通导航探一次目标页，命中即按 workflow-recovery 的阻塞分类处置，不反复试探触发风控。
+- 反爬预检：站点可能弹验证码/滑块/登录墙——先以普通导航探一次目标页。命中图片或滑块验证码时调用 `browser_handle_captcha`；全局开关开启时浏览器动作后也会自动处理。返回 unsupported 再按 workflow-recovery 的阻塞分类处置，不反复试探触发风控。
 - 网页元素定位与提交模式（@eN ref → OCR → evaluate 降级链）见 skill: workflow-design「工具使用要点」「模式 F」。
 
 ## 二、目标绑定（桌面任务第一步）

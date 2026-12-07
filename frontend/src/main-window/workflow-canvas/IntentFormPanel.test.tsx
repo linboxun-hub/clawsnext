@@ -29,7 +29,7 @@ describe('intent form lifecycle', () => {
     expect(screen.getByPlaceholderText(/阶段名称/)).toHaveValue('')
   })
   it('renders the complete intent form in English', async () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     render(
       <LangProvider>
         <IntentFormPanel

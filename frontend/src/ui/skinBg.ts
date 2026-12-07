@@ -41,7 +41,7 @@
 import { resolveSkinImageUrl, releaseSkinImageUrl } from './assetUrl'
 
 /** localStorage 键：皮肤背景（本地文件路径；早期为 dataURL） */
-export const LS_SKIN_BG = 'nuphus_skin_bg'
+export const LS_SKIN_BG = 'clawsnext_skin_bg'
 
 /** 背景变更广播事件：detail.url 为可渲染 URL，null 表示清除。 */
 export const SKIN_CHANGE_EVENT = 'nuphus-skin-changed'

@@ -11,6 +11,8 @@
      其余 38 个 settings-* 死类删除
    - 页面级 CSS 由对应组件自行 import（Vite 代码分割）
    ═══════════════════════════════════════════ */
+/* assistant-ui 默认令牌：先于 tokens / shell 样式加载（同名映射见 aui-theme.css） */
+@import './aui-theme.css';
 @import './tokens.css';
 @import './base.css';
 @import './effects.css';

@@ -490,7 +490,7 @@ mod macos {
     fn check_permission() -> Result<()> {
         if unsafe { AXIsProcessTrusted() } == 0 {
             return Err(DesktopError::InputFailed(
-                "请在系统设置→隐私与安全性→辅助功能中授权 Nuphus 后重试".into(),
+                "请在系统设置→隐私与安全性→辅助功能中授权 ClawsNext 后重试".into(),
             ));
         }
         Ok(())

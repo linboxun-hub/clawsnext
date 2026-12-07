@@ -10,6 +10,33 @@ pub fn get_browser_cdp_url() -> Result<String, String> {
     Ok(prefs.browser_cdp_url.unwrap_or_default())
 }
 
+/// Read CAPTCHA automation preferences. The feature is disabled by default.
+#[tauri::command(async)]
+pub fn get_captcha_settings() -> Result<nuphus::config::captcha::CaptchaSettings, String> {
+    let mut settings = nuphus::config::UserPreferences::load().captcha;
+    settings.normalize();
+    Ok(settings)
+}
+
+/// Persist CAPTCHA automation preferences. Third-party credentials are not
+/// accepted here; they stay in environment variables.
+#[tauri::command(async)]
+pub fn set_captcha_settings(
+    settings: nuphus::config::captcha::CaptchaSettings,
+) -> Result<nuphus::config::captcha::CaptchaSettings, String> {
+    let mut prefs = nuphus::config::UserPreferences::load();
+    let mut applied = settings;
+    applied.normalize();
+    prefs.captcha = applied.clone();
+    prefs.save().map_err(|e| e.to_string())?;
+    tracing::info!(
+        "CAPTCHA automation enabled={}, provider={:?}",
+        applied.enabled,
+        applied.provider
+    );
+    Ok(applied)
+}
+
 /// Shared HTTP client for CDP probes: no_proxy — a CDP endpoint is an
 /// infrastructure address and must bypass the system proxy.
 fn cdp_http_client() -> Result<reqwest::blocking::Client, String> {
@@ -197,9 +224,9 @@ fn infer_browser_name(exe: &std::path::Path) -> String {
         .unwrap_or_else(|| "未知浏览器".to_string())
 }
 
-/// Whether `profile` is Nuphus's own managed browser profile.
+/// Whether `profile` is ClawsNext's own managed browser profile.
 ///
-/// Nuphus launches and manages its own Chrome with `--remote-debugging-port`
+/// ClawsNext launches and manages its own Chrome with `--remote-debugging-port`
 /// (a debug port is mandatory — it reads `DevToolsActivePort` from that same
 /// profile to locate its own instance). Such a process therefore *always*
 /// satisfies this command's detection criteria, and listing it as an external
@@ -248,7 +275,7 @@ fn is_self_managed_profile(profile: Option<&std::path::Path>) -> bool {
 /// candidate's endpoint is probed before being returned, so every entry in
 /// the result is connectable right now.
 ///
-/// Nuphus's own managed Chrome is excluded: it is not a user-operated
+/// ClawsNext's own managed Chrome is excluded: it is not a user-operated
 /// fingerprint browser, and the "内置浏览器（自动管理）" mode already owns it.
 #[tauri::command(async)]
 pub fn detect_cdp_browsers() -> Result<Vec<DetectedBrowser>, String> {
@@ -286,12 +313,12 @@ pub fn detect_cdp_browsers() -> Result<Vec<DetectedBrowser>, String> {
     let mut found = Vec::new();
     for (port, (exe, profile)) in candidates {
         let url = format!("http://127.0.0.1:{port}");
-        // Exclude Nuphus's own managed Chrome first (cheapest check, and it
+        // Exclude ClawsNext's own managed Chrome first (cheapest check, and it
         // avoids probing an endpoint we must discard anyway). Its debug port
         // is a side effect of how we launch it, not an external browser.
         if is_self_managed_profile(profile.as_deref()) {
             tracing::info!(
-                "CDP candidate at {url} excluded: Nuphus managed profile {:?}",
+                "CDP candidate at {url} excluded: ClawsNext managed profile {:?}",
                 profile
             );
             continue;
@@ -981,8 +1008,8 @@ mod tests {
         p
     }
 
-    /// 自管 profile 判据：Nuphus 自己启动的 Chrome 必须被识别为「自己」。
-    /// managed 目录 = dirs::data_dir()/Nuphus/browser_profile_v2。
+    /// 自管 profile 判据：ClawsNext 自己启动的 Chrome 必须被识别为「自己」。
+    /// managed 目录 = dirs::data_dir()/ClawsNext/browser_profile_v2。
     #[test]
     fn self_managed_profile_detection() {
         let managed = nuphus::browser::managed_profile_dir();

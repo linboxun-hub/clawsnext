@@ -39,16 +39,16 @@ ${StrTrimNewLines}
 ; 依赖检测/下载失败归因只需要「子串是否出现」：用 StrStr 包一层，
 ; 大小写不敏感（先把 haystack 转小写），返回非空 = 命中；
 ; 旧调用只做 `!= ""` 判断，不依赖位置数值，语义等价。
-!macro NuphusStrContains out haystack needle
+!macro ClawsNextStrContains out haystack needle
   ${StrCase} ${out} "${haystack}" "L"
   ${StrStr} ${out} "${out}" "${needle}"
 !macroend
-!define StrContains `!insertmacro NuphusStrContains`
+!define StrContains `!insertmacro ClawsNextStrContains`
 
 ; 去掉注册表 InstallLocation 常见的首尾双引号。
 ; 写入侧（Section Install 的 WriteRegStr）存的是 "$\"$INSTDIR$\""，读取侧若原样
 ; 使用会得到带引号的路径，FileExists / SetOutPath 都会失败。
-!macro NuphusStripQuotes VAR
+!macro ClawsNextStripQuotes VAR
   StrCpy $R9 ${VAR} 1
   ${If} $R9 == '"'
     StrCpy ${VAR} ${VAR} "" 1
@@ -203,7 +203,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 ;   · 维护/重装页 —— 已安装时直接覆盖升级（沿用上次安装目录），不再让用户
 ;                    选「卸载后再装 / 不卸载」；
 ;   · 完成页的「创建桌面快捷方式」勾选 —— 安装钩子默认创建，勾选框是重复决策。
-; 保留：目录页（用户唯一需要做的选择）、安装进度页、完成页（运行 Nuphus）。
+; 保留：目录页（用户唯一需要做的选择）、安装进度页、完成页（运行 ClawsNext）。
 ; passive/pin 更新模式仍由 SkipIfPassive 自动跳过目录页。
 
 ; 1. Choose install directory page（唯一交互页）
@@ -451,7 +451,7 @@ Function PageLeaveReinstall
 FunctionEnd
 
 ; ═══════════════════════════════════════════════════════════════════════════
-; Nuphus 自定义:运行时依赖检测函数群(2026-10-30)
+; ClawsNext 自定义:运行时依赖检测函数群(2026-10-30)
 ;
 ; 设计原则(大王验收口径):
 ;   * 检测先行 —— 必要依赖(WebView2 / VC++ 运行库)在欢迎页后即如实展示状态;
@@ -611,7 +611,7 @@ Var AppStartMenuFolder
 ; Don't auto jump to finish page after installation page,
 ; because the installation page has useful info that can be used debug any issues with the installer.
 !define MUI_FINISHPAGE_NOAUTOCLOSE
-; 完成页：只保留「运行 Nuphus」。
+; 完成页：只保留「运行 ClawsNext」。
 ; 桌面快捷方式由安装钩子默认创建，不再在完成页让用户重复勾选（2026-10-31 简化）。
 ; Show run app after installation.
 !define MUI_FINISHPAGE_RUN
@@ -685,7 +685,7 @@ LangString choowHowToInstall 0 ""
 {{/each}}
 
 ; ═══════════════════════════════════════════════════════════════════════════
-; Nuphus 自定义字符串(依赖检测页 + 失败原因人话化,2026-10-30)
+; ClawsNext 自定义字符串(依赖检测页 + 失败原因人话化,2026-10-30)
 ;
 ; 用 !ifdef LANG_* 编译期守卫:仅在对应语言已启用
 ; (bundle.windows.nsis.languages)时才注册 —— 调整语言列表不会触发
@@ -716,7 +716,7 @@ LangString depReasonWrite ${LANG_ENGLISH} "Could not write the temporary file (d
 LangString depReasonGeneric ${LANG_ENGLISH} "Network restricted or error."
 LangString depRawPrefix ${LANG_ENGLISH} "Original error: "
 LangString depRetryGuide ${LANG_ENGLISH} "Press Retry to try again, or Cancel to abort the installation."
-LangString depAbortGuide ${LANG_ENGLISH} "Setup has been aborted. Nuphus cannot run without this component - install it manually, then run this installer again."
+LangString depAbortGuide ${LANG_ENGLISH} "Setup has been aborted. ClawsNext cannot run without this component - install it manually, then run this installer again."
 LangString depManualWebview2 ${LANG_ENGLISH} "Manual download (official): https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 LangString depManualVc ${LANG_ENGLISH} "Manual download (official): https://aka.ms/vs/17/release/vc_redist.x64.exe"
 LangString depTopicWebview2 ${LANG_ENGLISH} "WebView2 Runtime"
@@ -759,7 +759,7 @@ LangString depReasonWrite ${LANG_SIMPCHINESE} "无法写入临时文件(磁盘�
 LangString depReasonGeneric ${LANG_SIMPCHINESE} "网络受限或出错。"
 LangString depRawPrefix ${LANG_SIMPCHINESE} "原始错误:"
 LangString depRetryGuide ${LANG_SIMPCHINESE} "点「重试」再试一次,或「取消」中止安装。"
-LangString depAbortGuide ${LANG_SIMPCHINESE} "安装已中止:缺少该组件 Nuphus 无法正常运行。请手动安装后重新运行本安装包。"
+LangString depAbortGuide ${LANG_SIMPCHINESE} "安装已中止:缺少该组件 ClawsNext 无法正常运行。请手动安装后重新运行本安装包。"
 LangString depManualWebview2 ${LANG_SIMPCHINESE} "手动下载(官方):https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 LangString depManualVc ${LANG_SIMPCHINESE} "手动下载(官方):https://aka.ms/vs/17/release/vc_redist.x64.exe"
 LangString depTopicWebview2 ${LANG_SIMPCHINESE} "WebView2 运行库"
@@ -873,7 +873,7 @@ Section WebView2
     ; Skip if updating
     ${If} $UpdateMode <> 1
       !if "${INSTALLWEBVIEW2MODE}" == "downloadBootstrapper"
-        ; ── Nuphus 改造:下载失败不再硬中止 ─────────────────────────
+        ; ── ClawsNext 改造:下载失败不再硬中止 ─────────────────────────
         ; 原版:NSISdl 失败 → Abort(无原因,用户一头雾水)。
         ; 现在:返回码归因成人话 + [重试/取消] 自选;
         ;       取消时明示手动获取地址与后果(缺 WebView2 应用无法运行)。
@@ -918,7 +918,7 @@ Section WebView2
       install_webview2:
         DetailPrint "$(installingWebview2)"
         ; $6 holds the path to the webview2 installer
-        ; ── Nuphus 改造 ──
+        ; ── ClawsNext 改造 ──
         ; 1) 引导器加 /silent:全自动无弹窗(退出码可判定;原版不带 /silent
         ;    会弹 WebView2 自家安装窗,与我们"安装器一把手"的口径冲突);
         ; 2) 退出码非 0 时先复核注册表 pv —— 引导器存在"提前退出"的已知
@@ -977,9 +977,9 @@ Section WebView2
 SectionEnd
 
 ; ═══════════════════════════════════════════════════════════════════════════
-; Section -vcruntime(Nuphus 自定义,2026-10-30)
+; Section -vcruntime(ClawsNext 自定义,2026-10-30)
 ;
-; 为什么需要:本体 nuphus.exe 静态链接 CRT 不依赖 VC++ 运行库,但随包的
+; 为什么需要:本体 clawsnext.exe 静态链接 CRT 不依赖 VC++ 运行库,但随包的
 ; 原生引擎 onnxruntime.dll(OCR)/ sherpa-onnx-c-api.dll(语音)在导入
 ; 表中显式依赖以下三件(VCRUNTIME140.dll / VCRUNTIME140_1.dll /
 ; MSVCP140.dll)—— 缺 VC++ 运行库的机器上这些功能会静默失败。
@@ -1336,11 +1336,11 @@ Section Uninstall
 SectionEnd
 
 ; 解析已有安装目录：升级时优先沿用用户上次选择的路径，避免静默装到
-; currentUser 默认目录（%LOCALAPPDATA%\Nuphus）而在原目录留下旧版本。
+; currentUser 默认目录（%LOCALAPPDATA%\ClawsNext）而在原目录留下旧版本。
 ; 来源按可靠性排序，全部通过「目录中确实存在主程序」校验后才采用：
 ;   1) 卸载键 InstallLocation（HKCU/HKLM × 64/32 视图，覆盖正常安装）
 ;   2) 旧版 MANUPRODUCTKEY 默认值（兼容历史写入）
-;   3) 正在运行的 Nuphus 进程路径（覆盖免安装/手动目录，应用内更新必命中）
+;   3) 正在运行的 ClawsNext 进程路径（覆盖免安装/手动目录，应用内更新必命中）
 ;   4) 常见安装位置（最后兜底）
 Function RestorePreviousInstallLocation
   StrCpy $R2 ""
@@ -1377,7 +1377,7 @@ Function RestorePreviousInstallLocation
     ${EndIf}
   ${EndIf}
 
-  !insertmacro NuphusStripQuotes $R2
+  !insertmacro ClawsNextStripQuotes $R2
 
   ${If} $R2 == ""
   ${OrIfNot} ${FileExists} "$R2\${MAINBINARYNAME}.exe"

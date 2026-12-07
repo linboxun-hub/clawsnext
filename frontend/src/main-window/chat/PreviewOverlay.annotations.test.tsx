@@ -10,6 +10,9 @@ import { hudUpdate } from '../lib/api'
 vi.mock('../lib/api', () => ({
   readFile: vi.fn(() => Promise.resolve('')),
   readFileBase64: vi.fn(() => Promise.resolve('')),
+  readDtaPreview: vi.fn(() => Promise.resolve(null)),
+  readOfficePreview: vi.fn(() => Promise.resolve({ text: '', truncated: false })),
+  getFileMetadata: vi.fn(() => Promise.resolve(null)),
   openPath: vi.fn(() => Promise.resolve()),
   revealPath: vi.fn(() => Promise.resolve()),
   hudUpdate: vi.fn(),
@@ -179,7 +182,7 @@ describe('PreviewOverlay HTML 标注回流（P1）', () => {
     dispatchMessage({ ...PAYLOAD, file: 'other.html' }, iframe.contentWindow)
     expect(document.querySelector('.pv-annot-panel')).not.toBeNull()
     expect(screen.queryByText('标题改成蓝色')).not.toBeInTheDocument()
-    expect(localStorage.getItem('nuphus:annotations:C:/work/demo.html')).toBeNull()
+    expect(localStorage.getItem('clawsnext:annotations:C:/work/demo.html')).toBeNull()
   })
 
   it('缺 file 字段的上行消息被形状校验挡掉（协议面要求 file 非空）', () => {
@@ -203,7 +206,7 @@ describe('PreviewOverlay HTML 标注回流（P1）', () => {
     }
     dispatchMessage(broken, iframe.contentWindow)
     expect(screen.queryByText('x')).not.toBeInTheDocument()
-    expect(localStorage.getItem('nuphus:annotations:C:/work/demo.html')).toBeNull()
+    expect(localStorage.getItem('clawsnext:annotations:C:/work/demo.html')).toBeNull()
   })
 
   it('本 iframe contentWindow 发来的标注进入右侧修改列表', () => {
@@ -413,7 +416,7 @@ describe('PreviewOverlay 标注持久化与区域框选（P3）', () => {
     const iframe = renderHtmlPreview('C:/work/demo.html')
     dispatchMessage(PAYLOAD, iframe.contentWindow)
 
-    const raw = localStorage.getItem('nuphus:annotations:C:/work/demo.html')
+    const raw = localStorage.getItem('clawsnext:annotations:C:/work/demo.html')
     expect(raw).not.toBeNull()
     const stored = JSON.parse(raw as string)
     expect(stored).toHaveLength(2)
@@ -421,7 +424,7 @@ describe('PreviewOverlay 标注持久化与区域框选（P3）', () => {
   })
 
   it('ready 握手后有历史 → 下发 nuphus:annotations-restore 给本 iframe 并提示恢复', () => {
-    const key = 'nuphus:annotations:C:/work/demo.html'
+    const key = 'clawsnext:annotations:C:/work/demo.html'
     localStorage.setItem(key, JSON.stringify(PAYLOAD.annotations))
 
     const iframe = renderHtmlPreview('C:/work/demo.html')
@@ -454,7 +457,7 @@ describe('PreviewOverlay 标注持久化与区域框选（P3）', () => {
   })
 
   it('发送后清除本地库（刷新不再恢复已处理标注）', () => {
-    const key = 'nuphus:annotations:C:/work/demo.html'
+    const key = 'clawsnext:annotations:C:/work/demo.html'
     localStorage.setItem(key, JSON.stringify(PAYLOAD.annotations))
     const iframe = renderHtmlPreview('C:/work/demo.html', vi.fn())
     enterAnnotating(iframe)
@@ -465,7 +468,7 @@ describe('PreviewOverlay 标注持久化与区域框选（P3）', () => {
   })
 
   it('放弃后同样清除本地库', () => {
-    const key = 'nuphus:annotations:C:/work/demo.html'
+    const key = 'clawsnext:annotations:C:/work/demo.html'
     const iframe = renderHtmlPreview('C:/work/demo.html', vi.fn())
     enterAnnotating(iframe)
     dispatchMessage(PAYLOAD, iframe.contentWindow)
@@ -723,7 +726,7 @@ describe('PreviewOverlay 标注 UI 重构（P4：父窗口托管）', () => {
     )
     expect(commentInput(2).value).toBe('这里也要改')
     const stored = JSON.parse(
-      localStorage.getItem('nuphus:annotations:C:/work/demo.html') as string,
+      localStorage.getItem('clawsnext:annotations:C:/work/demo.html') as string,
     ) as { comment: string }[]
     expect(stored[1].comment).toBe('这里也要改')
     postSpy.mockRestore()
@@ -798,7 +801,7 @@ describe('PreviewOverlay 标注 UI 重构（P4：父窗口托管）', () => {
 
   it('恢复历史标注后进入编辑态，列表带「含恢复」角标', () => {
     localStorage.setItem(
-      'nuphus:annotations:C:/work/demo.html',
+      'clawsnext:annotations:C:/work/demo.html',
       JSON.stringify(PAYLOAD.annotations),
     )
     const iframe = renderHtmlPreview('C:/work/demo.html', vi.fn())
@@ -835,7 +838,7 @@ describe('PreviewOverlay 标注 UI 重构（P4：父窗口托管）', () => {
       types.lastIndexOf('nuphus:annotate-mode'),
     )
     // 本地库同步清空
-    expect(localStorage.getItem('nuphus:annotations:C:/work/demo.html')).toBeNull()
+    expect(localStorage.getItem('clawsnext:annotations:C:/work/demo.html')).toBeNull()
     postSpy.mockRestore()
   })
 
@@ -851,7 +854,7 @@ describe('PreviewOverlay 标注 UI 重构（P4：父窗口托管）', () => {
     const types = postSpy.mock.calls.map(c => (c[0] as { type?: string }).type)
     expect(types).toContain('nuphus:annotate-clear-all')
     expect(onSend).toHaveBeenCalledTimes(1)
-    expect(localStorage.getItem('nuphus:annotations:C:/work/demo.html')).toBeNull()
+    expect(localStorage.getItem('clawsnext:annotations:C:/work/demo.html')).toBeNull()
     postSpy.mockRestore()
   })
 

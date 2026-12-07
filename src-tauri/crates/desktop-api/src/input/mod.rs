@@ -98,7 +98,7 @@ pub fn with_enigo<T>(operation: impl FnOnce(&mut enigo::Enigo) -> Result<T>) -> 
         // Check even when an input engine was initialized earlier.
         if unsafe { AXIsProcessTrusted() } == 0 {
             return Err(DesktopError::InputFailed(
-                "请在系统设置→隐私与安全性→辅助功能中授权 Nuphus 后重试".into(),
+                "请在系统设置→隐私与安全性→辅助功能中授权 ClawsNext 后重试".into(),
             ));
         }
     }

@@ -6,7 +6,7 @@ import { ExecutionTraceFloating } from './ExecutionTraceFloating'
 vi.mock('../chat/MarkdownContent', () => ({
   default: ({ content }: { content: string }) => <div>{content}</div>,
 }))
-vi.mock('../../ui/NuphusAvatar', () => ({ NuphusAvatar: () => <span /> }))
+vi.mock('../../ui/ClawsNextAvatar', () => ({ ClawsNextAvatar: () => <span /> }))
 
 function renderAction(overrides: Partial<TimelineEntry> = {}) {
   const entry: TimelineEntry = {

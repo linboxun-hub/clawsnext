@@ -13,9 +13,13 @@
 
 .desktop-toolbar-dock {
   position: fixed;
-  /* 右缘对齐 header 图标列：.chat-header 的 right:16px + padding:4px = 20px。
-     依据 chat-messages.css:48,55（当前文件实际值，非记忆值）。 */
-  right: 20px;
+  /* 基准右缘 20px（原推导：.chat-header 的 right:16px + padding:4px）。
+     2026-11-18：header 已改为 48px 实心条、不再浮在视口右缘，20px 现在是
+     工具条自身与窗口边的呼吸留白，不再是「对齐 header 图标列」的派生值。
+     若右侧面板展开，还需整体左移一个面板宽度 —— 那由 RightRail 写入的
+     `--rail-offset` 提供（宽度是拖拽产生的内联值，CSS 读不到）。 */
+  right: calc(20px + var(--rail-offset, 0px));
+  transition: right var(--dur-fast) var(--ease-out);
   /* 视觉重心略高于几何中线（大王 2026-10-17 定：整体上移） */
   top: 45%;
   transform: translateY(-50%);

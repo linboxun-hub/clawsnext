@@ -6,11 +6,12 @@
    ═══════════════════════════════════════════ */
 @import './tokens.css';
 
-/* ── 悬浮胶囊容器：输入框外层左上角（与右侧追加消息提示对称）── */
+/* ── 悬浮胶囊容器：输入框外层右上角，与左侧后台任务入口对称 ── */
 .external-agents-bar {
   position: absolute;
   top: -46px;
-  left: 0;
+  left: auto;
+  right: 16px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -22,6 +23,11 @@
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow-elevated);
   z-index: 51;
+}
+
+/* 欢迎页输入卡收窄为 2/3：入口右缘跟随输入卡，不挂到主区最右边 */
+.chat-input-dock.is-welcome .external-agents-bar {
+  right: 16.667%;
 }
 
 /* ── Agent 圆形头像按钮 ── */
@@ -174,7 +180,7 @@
   text-overflow: ellipsis;
 }
 
-/* ── "+" 配置入口：始终可见（空列表时也提供入口）── */
+/* ── "+" 配置入口：默认隐藏，悬停或键盘聚焦时出现 ── */
 .add-agent-entry {
   display: flex;
   align-items: center;
@@ -186,10 +192,22 @@
   border: 1px dashed var(--line-3);
   color: var(--fg-3);
   cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.92);
   transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
     background var(--dur-fast) var(--ease-out);
+}
+.external-agents-bar:hover .add-agent-entry,
+.external-agents-bar:focus-within .add-agent-entry,
+.external-agents-bar.revealed:not(.forced) .add-agent-entry {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
 }
 .add-agent-entry:hover {
   color: var(--accent);
@@ -686,14 +704,17 @@
   background: rgba(var(--error-rgb), 0.08);
 }
 
-/* ── 可见性引擎：左侧感应区唤醒 Agent 胶囊，内容从左向右展开 ── */
+/* ── 可见性引擎：右侧感应区唤醒 Agent 胶囊，内容从左向右展开 ── */
 .ext-agents-hover-zone {
   position: absolute;
   top: -46px;
-  left: 0;
+  right: 16px;
   width: 200px;
   height: 38px;
   z-index: 50;
+}
+.chat-input-dock.is-welcome .ext-agents-hover-zone {
+  right: 16.667%;
 }
 .external-agents-bar {
   transition:
@@ -706,14 +727,10 @@
   transform: translateX(8px);
 }
 .external-agents-bar.revealed,
-.external-agents-bar.fading,
 .external-agents-bar.forced {
   opacity: 1;
   pointer-events: auto;
   transform: none;
-}
-.external-agents-bar.fading {
-  transition-delay: 0s;
 }
 
 /* ═══════════════════════════════════════════

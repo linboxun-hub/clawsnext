@@ -11,12 +11,12 @@ tags: [mcp, 工具, 集成, server, 工作流]
 
 ## 原理
 
-Nuphus 通过 MCP (Model Context Protocol) 连接外部工具。每个 MCP server 暴露一组 `tools`，可在工作流中用 `do.mcp` 步骤调用（V2 格式，与内置工具同级别）：
+ClawsNext 通过 MCP (Model Context Protocol) 连接外部工具。每个 MCP server 暴露一组 `tools`，可在工作流中用 `do.mcp` 步骤调用（V2 格式，与内置工具同级别）：
 
 ```json
 { "id": "search", "name": "搜问题",
   "do": { "mcp": { "server": "github", "tool": "search_issues",
-    "with": { "query": "repo:nuphus bug", "limit": 5 } } },
+    "with": { "query": "repo:example/project bug", "limit": 5 } } },
   "capture": "issues" }
 ```
 
@@ -48,8 +48,8 @@ servers.yaml 配置了新 server 但不确定其工具签名时，运行时自�
 | 通用层 | `plugin/mcp/servers.yaml` | 随仓基础配置，可随发布版携带 | 是 |
 | 本机层 | `<数据目录>/mcp/servers.local.yaml` | 仅本机可用的 server（本机路径/私有端点/个人工具） | **否** |
 
-`<数据目录>` 即 `crate::utils::nuphus_data_dir()`：Windows 为 `%APPDATA%\.nuphus`，
-macOS 为 `~/Library/Application Support/.nuphus`，Linux 为 `~/.local/share/.nuphus`。
+`<数据目录>` 即 `crate::utils::nuphus_data_dir()`：Windows 为 `%APPDATA%\.clawsnext`，
+macOS 为 `~/Library/Application Support/.clawsnext`，Linux 为 `~/.local/share/.clawsnext`。
 
 **本机私有配置格式**（与通用层完全一致）：
 

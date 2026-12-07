@@ -3,8 +3,8 @@ name = "nuphus-index"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/mrpulor-gh/nuphus"
-description = "Nuphus 知识库索引引擎"
+repository = "https://github.com/linboxun-hub/clawsnext"
+description = "ClawsNext knowledge index engine"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

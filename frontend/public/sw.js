@@ -1,4 +1,4 @@
-/* Nuphus 移动端 Service Worker — PWA 桌面快捷方式/离线缓存
+/* ClawsNext 移动端 Service Worker — PWA 桌面快捷方式/离线缓存
  *
  * ⚠️ 生效前提：仅 secure context（HTTPS 或 localhost）可注册。
  * 局域网 HTTP（http://192.168.x.x:18772）下浏览器拒绝注册——不影响「添加到
@@ -23,7 +23,7 @@
  *   真正加载成功的应用页。
  */
 
-const CACHE = 'nuphus-mobile-v3'
+const CACHE = 'clawsnext-mobile-v4'
 const PRECACHE = [
   './mobile.html',
   './manifest.json',
@@ -34,7 +34,7 @@ const PRECACHE = [
   './icons/apple-touch-icon-180.png',
 ]
 
-/** 是否为 Nuphus 移动端应用入口 HTML（区别于中继静态页：设备离线/识别中/重试页）。
+/** 是否为 ClawsNext 移动端应用入口 HTML（区别于中继静态页：设备离线/识别中/重试页）。
  * 中继静态页同样是 200 HTML，但无 React 挂载点；只有应用页值得写入入口缓存。 */
 function isAppEntryHtml(res) {
   if (!res || !res.ok) return false

@@ -239,13 +239,20 @@ describe('③ user / assistant 气泡一律无 border', () => {
     for (const block of blocks) expect(block).not.toContain('!important')
   })
 
-  it('聊天头部设置按钮磨砂透明且基准色跟随控制面板不透明度（--panel-bg）', () => {
-    // 与 .settings-center-panel 同支弹窗族语义键派生：滑块拖到任何值都遍历得到它。
-    // 2026-09-27：原为不透明硬色 --bg-tertiary（滑块无效）→ 先改 var(--panel-bg)
-    // → 按大王要求做磨砂透明：color-mix 兑透明 + backdrop blur，链路不断。
-    const block = ruleBody(chatMessagesCss, '.chat-header-settings-btn')
-    expect(block).toMatch(/background:\s*color-mix\(in srgb, var\(--panel-bg\) \d+%, transparent\)/)
-    expect(block).toMatch(/backdrop-filter:\s*blur\(/)
+  it('聊天头部图标按钮不再走磨砂配方（换壳后 header 是实心条，按钮取 aui accent 底）', () => {
+    // 2026-11-18 换壳：header 右侧从「三枚磨砂圆钮」改为 assistant-ui 的两枚图标按钮
+    // （⋯ / ⤢，类名 .chat-header-btn）。磨砂玻璃属于旧浮层语汇，已随旧类名一并移除。
+    // 这里钉住「不走磨砂」这件事，防止有人把 --panel-bg 那套配方又粘回来 ——
+    // header 现在是实心条（--aui-background），磨砂只会在实底上糊一层脏灰。
+    expect(ruleBody(chatMessagesCss, '.chat-header-settings-btn')).toBe('')
+
+    const block = ruleBody(chatMessagesCss, '.chat-header-btn')
+    expect(block).not.toBe('')
+    expect(block).not.toMatch(/color-mix\(in srgb, var\(--panel-bg\)/)
+    expect(block).not.toMatch(/backdrop-filter/)
+    expect(ruleBody(chatMessagesCss, '.chat-header-btn:hover')).toMatch(
+      /background:\s*var\(--aui-accent\)/,
+    )
   })
 
   it('提炼待处理按钮与设置按钮同款磨砂配方（--panel-bg 派生 + blur）', () => {

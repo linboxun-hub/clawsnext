@@ -14,11 +14,11 @@ vi.mock('../lib/api', () => ({
 describe('EnhancedModeToggle', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    localStorage.removeItem('nuphus_language')
+    localStorage.removeItem('clawsnext_language')
   })
 
   it('localizes the warning and fallback flow using the actual language provider', async () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     vi.mocked(getWorkflowEnhancedMode).mockResolvedValue({ enabled: false, configured: false })
     vi.mocked(setWorkflowEnhancedMode).mockResolvedValue({
       enabled: true,
@@ -54,7 +54,7 @@ describe('EnhancedModeToggle', () => {
     ['cancelled', 'Stopped'],
     ['ready', 'Ready'],
   ])('renders %s in English without altering its state', async (status, label) => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     vi.mocked(getWorkflowEnhancedMode).mockResolvedValue({
       enabled: true,
       configured: true,
@@ -99,7 +99,7 @@ describe('EnhancedModeToggle', () => {
   })
 
   it('localizes errors when toggling fails', async () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     vi.mocked(getWorkflowEnhancedMode).mockResolvedValue({ enabled: false, configured: true })
     vi.mocked(setWorkflowEnhancedMode).mockRejectedValue(new Error('network unavailable'))
     const onNotice = vi.fn()

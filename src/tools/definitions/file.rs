@@ -29,7 +29,7 @@ impl ToolRegistry {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let source = crate::utils::resolve_user_path(path);
-        let backup_dir = crate::utils::work_root().join(".nuphus").join("backup");
+        let backup_dir = crate::utils::work_root().join(".clawsnext").join("backup");
         std::fs::create_dir_all(&backup_dir)
             .map_err(|e| format!("create backup dir failed: {}", e))?;
 
@@ -1271,11 +1271,11 @@ mod edit_contract_tests {
         // 隔离 HOME：把项目目录指向一个干净临时目录
         let home = std::env::temp_dir().join(format!("nuphus-edit-home-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
-        std::fs::create_dir_all(home.join(".nuphus")).unwrap();
+        std::fs::create_dir_all(home.join(".clawsnext")).unwrap();
         let project = home.join("project");
         std::fs::create_dir_all(&project).unwrap();
         std::fs::write(
-            home.join(".nuphus").join("preferences.json"),
+            home.join(".clawsnext").join("preferences.json"),
             format!(
                 "{{\"language\":\"zh-CN\",\"project_dir\":{:?}}}",
                 project.to_string_lossy()
@@ -1331,11 +1331,11 @@ mod edit_contract_tests {
         // 隔离 HOME：把项目目录指向一个干净临时目录（同 relative_paths_resolve_against_work_root）
         let home = std::env::temp_dir().join(format!("nuphus-entry-home-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
-        std::fs::create_dir_all(home.join(".nuphus")).unwrap();
+        std::fs::create_dir_all(home.join(".clawsnext")).unwrap();
         let project = home.join("project");
         std::fs::create_dir_all(&project).unwrap();
         std::fs::write(
-            home.join(".nuphus").join("preferences.json"),
+            home.join(".clawsnext").join("preferences.json"),
             format!(
                 "{{\"language\":\"zh-CN\",\"project_dir\":{:?}}}",
                 project.to_string_lossy()

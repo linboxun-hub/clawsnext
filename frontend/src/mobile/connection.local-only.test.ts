@@ -6,7 +6,7 @@ import {
   saveRelayCache,
 } from './connection'
 
-const RELAY_STORAGE_KEY = 'nuphus_relay_cfg'
+const RELAY_STORAGE_KEY = 'clawsnext_relay_cfg'
 
 describe('local-only relay cache', () => {
   beforeEach(() => {

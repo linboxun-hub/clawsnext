@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React, { cloneElement, useState } from 'react'
 import { IconCheck, IconCopy, IconGlobe } from '../../ui/Icons'
+import { parseMarkdownTable, type MarkdownTableColumn } from './markdownTable'
 import '../../styles/markdown.css'
 
 interface MarkdownContentProps {
@@ -8,12 +9,19 @@ interface MarkdownContentProps {
   onFileClick?: (path: string) => void
   /** 可选：点击裸 http(s) URL（未被 [text](url) 语法消费）时回调 */
   onUrlClick?: (url: string) => void
+  /**
+   * 可选：挂在正文**末尾**的尾部节点（状态球 / 打字光标）。
+   * 注入到最后一个段落的最后一行 inline 流里 → 与末行文字同行，
+   * 而不是另起一行落在正文下方。
+   */
+  tailSlot?: React.ReactNode
 }
 
 const MarkdownContent = React.memo(function MarkdownContent({
   content,
   onFileClick,
   onUrlClick,
+  tailSlot,
 }: MarkdownContentProps) {
   // 代码块复制反馈（记录已复制的代码块索引，短暂显示「已复制」）
   const [copiedCodeIdx, setCopiedCodeIdx] = useState<number | null>(null)
@@ -76,6 +84,8 @@ const MarkdownContent = React.memo(function MarkdownContent({
     <>
       {parts.map((part, i) => {
         const isDiff = part.type === 'code' && isDiffContent(part.code, part.lang)
+        // tailSlot 只挂最后一个 text part（正文末段），代码块结尾不接
+        const isLastText = i === parts.length - 1 && part.type === 'text'
         return part.type === 'code' ? (
           <pre
             key={i}
@@ -105,6 +115,7 @@ const MarkdownContent = React.memo(function MarkdownContent({
             text={part.text}
             onFileClick={onFileClick}
             onUrlClick={onUrlClick}
+            tailSlot={isLastText ? tailSlot : undefined}
           />
         )
       })}
@@ -118,12 +129,15 @@ function MarkdownText({
   text,
   onFileClick,
   onUrlClick,
+  tailSlot,
 }: {
   text: string
   onFileClick?: (path: string) => void
   onUrlClick?: (url: string) => void
+  tailSlot?: React.ReactNode
 }) {
-  const lines = text.split('\n')
+  // 跨行加粗先合行：列表项里 `4. **a\nb**` 也按一条渲染，不留裸星号。
+  const lines = mergeWrappedBold(text).split('\n')
   const elements: React.ReactNode[] = []
   let current: string[] = []
 
@@ -182,6 +196,17 @@ function MarkdownText({
 
   flush()
 
+  // 尾部节点（状态球/光标）注入**最后一个 block** → 由 BlockRenderer 放进
+  // 该段落的最后一行 inline 流末尾（与末行文字同行，而非另起一行）。
+  if (tailSlot && elements.length > 0) {
+    const lastIdx = elements.length - 1
+    const last = elements[lastIdx]
+    if (last && typeof last === 'object' && 'props' in (last as object)) {
+      elements[lastIdx] = cloneElement(last as React.ReactElement<{ tailSlot?: React.ReactNode }>, {
+        tailSlot,
+      })
+    }
+  }
   return <>{elements}</>
 }
 
@@ -306,15 +331,28 @@ function NestedList({
   )
 }
 
+/**
+ * 把跨软换行拆开的成对 `**…**` 合并回一行。
+ * 只处理「同一段落块内」的配对（BlockRenderer 每块调用一次），
+ * 未闭合的星号原样保留，不猜测。
+ */
+function mergeWrappedBold(text: string): string {
+  return text.replace(/\*\*([\s\S]*?)\*\*/g, (whole, inner: string) =>
+    whole.includes('\n') ? `**${inner.replace(/\n+/g, ' ')}**` : whole,
+  )
+}
+
 // ── 3. Determine block type and render ──
 function BlockRenderer({
   block,
   onFileClick,
   onUrlClick,
+  tailSlot,
 }: {
   block: string
   onFileClick?: (path: string) => void
   onUrlClick?: (url: string) => void
+  tailSlot?: React.ReactNode
 }) {
   const lines = block.split('\n')
 
@@ -386,12 +424,54 @@ function BlockRenderer({
   // `span.md-line`（display:block + 行间距），外层仍复用同一 `<p>` 语义，
   // 既保住 `\n\n` 的段落分块，也让单 `\n` 获得行级呼吸感。
   // 单行（无 `\n`）走原路径，零回归。
-  const paraLines = block.split('\n')
+  // 跨行加粗：模型常把 **…** 拆到两行（软换行），逐行 inline 正则会留下星号。
+  // 段落内先把成对的跨行 ** 合并成同一行，再走软换行拆分。
+  const mergedBlock = mergeWrappedBold(block)
+  const paraLines = mergedBlock.split('\n')
+
+  /**
+   * 独占一行的整行加粗 → 小节标题（v43 答复排版）：
+   * `**1. 标题**` / `**标题**` 渲染成 15.5px/700 的 .markdown-rh；
+   * 以句号、问号、感叹号结尾的不算标题（那是一个强调句）。
+   */
+  const asSectionTitle = (line: string): { num?: string; text: string } | null => {
+    const m = line.trim().match(/^\*\*([^*\n]{1,80})\*\*$/)
+    if (!m) return null
+    const inner = m[1].trim()
+    if (!inner || /[。！？.!?]$/.test(inner)) return null
+    const num = inner.match(/^(\d+[.、])\s*(.+)$/)
+    if (num) return { num: num[1], text: num[2] }
+    return { text: inner }
+  }
+  const renderTitle = (title: { num?: string; text: string }, key?: string) => (
+    <div className="markdown-rh" key={key}>
+      {title.num && <span className="n">{title.num}</span>}
+      <MarkdownInline text={title.text} onFileClick={onFileClick} onUrlClick={onUrlClick} />
+    </div>
+  )
+
   if (paraLines.length === 1) {
+    const title = asSectionTitle(mergedBlock)
+    if (title) return renderTitle(title)
     return (
       <p className="markdown-paragraph">
-        <MarkdownInline text={block} onFileClick={onFileClick} onUrlClick={onUrlClick} />
+        <MarkdownInline text={mergedBlock} onFileClick={onFileClick} onUrlClick={onUrlClick} />
+        {tailSlot}
       </p>
+    )
+  }
+  // 多行块的首行若是整行加粗 → 当小节标题，其余行照常分块
+  const leadTitle = asSectionTitle(paraLines[0])
+  if (leadTitle) {
+    return (
+      <>
+        {renderTitle(leadTitle)}
+        <MarkdownText
+          text={paraLines.slice(1).join('\n')}
+          onFileClick={onFileClick}
+          onUrlClick={onUrlClick}
+        />
+      </>
     )
   }
   return (
@@ -399,6 +479,8 @@ function BlockRenderer({
       {paraLines.map((line, i) => (
         <span className="md-line" key={i}>
           <MarkdownInline text={line} onFileClick={onFileClick} onUrlClick={onUrlClick} />
+          {/* 尾部节点（状态球/光标）挂在最后一行 inline 流末尾 → 与末行文字同行 */}
+          {i === paraLines.length - 1 && tailSlot}
         </span>
       ))}
     </p>
@@ -415,51 +497,94 @@ function TableRenderer({
   onFileClick?: (path: string) => void
   onUrlClick?: (url: string) => void
 }) {
-  const headers = lines[0]
-    .split('|')
-    .filter(Boolean)
-    .map(s => s.trim())
-  const alignParts = lines[1].split('|').filter(Boolean)
-  const aligns = alignParts.map(s => {
-    const t = s.trim()
-    if (t.startsWith(':') && t.endsWith(':')) return 'center'
-    if (t.endsWith(':')) return 'right'
-    return 'left'
-  })
-  const body = lines.slice(2).filter(l => l.includes('|'))
+  const model = parseMarkdownTable(lines)
+  if (!model) return null
+  const { columns, rows, wide } = model
 
   return (
-    <div className="markdown-table-wrapper">
-      <table className="markdown-table">
+    <div
+      className={`markdown-table-wrapper${wide ? ' is-wide' : ''}`}
+      role={wide ? 'region' : undefined}
+      aria-label={wide ? '数据表格，可横向滚动' : undefined}
+      tabIndex={wide ? 0 : undefined}
+    >
+      <table className={`markdown-table${wide ? ' is-wide' : ''}`}>
         <thead>
           <tr>
-            {headers.map((h, i) => (
-              <th key={i} style={{ textAlign: aligns[i] as any }}>
-                {h}
-              </th>
+            {columns.map((column, i) => (
+              <TableHeaderCell key={i} column={column} first={i === 0} />
             ))}
           </tr>
         </thead>
         <tbody>
-          {body.map((row, ri) => (
+          {rows.map((row, ri) => (
             <tr key={ri}>
-              {row
-                .split('|')
-                .filter(Boolean)
-                .map((cell, ci) => (
-                  <td key={ci} style={{ textAlign: aligns[ci] as any }}>
-                    <MarkdownInline
-                      text={cell.trim()}
-                      onFileClick={onFileClick}
-                      onUrlClick={onUrlClick}
-                    />
-                  </td>
-                ))}
+              {row.map((cell, ci) => (
+                <TableBodyCell
+                  key={ci}
+                  cell={cell}
+                  column={columns[ci]}
+                  first={ci === 0}
+                  onFileClick={onFileClick}
+                  onUrlClick={onUrlClick}
+                />
+              ))}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** 显式 Markdown 对齐优先；未写对齐时才按数值列自动右对齐。 */
+function effectiveAlignment(column: MarkdownTableColumn): 'left' | 'center' | 'right' {
+  if (column.alignExplicit) return column.align
+  return column.numeric ? 'right' : column.align
+}
+
+function TableHeaderCell({
+  column,
+  first,
+}: {
+  column: MarkdownTableColumn
+  first: boolean
+}) {
+  return (
+    <th
+      scope="col"
+      data-align={effectiveAlignment(column)}
+      className={`${column.numeric ? 'is-numeric' : 'is-text'}${first ? ' is-first' : ''}`}
+    >
+      <div className="markdown-table-cell">
+        <MarkdownInline text={column.header} />
+      </div>
+    </th>
+  )
+}
+
+function TableBodyCell({
+  cell,
+  column,
+  first,
+  onFileClick,
+  onUrlClick,
+}: {
+  cell: string
+  column: MarkdownTableColumn
+  first: boolean
+  onFileClick?: (path: string) => void
+  onUrlClick?: (url: string) => void
+}) {
+  return (
+    <td
+      data-align={effectiveAlignment(column)}
+      className={`${column.numeric ? 'is-numeric' : 'is-text'}${first ? ' is-first' : ''}`}
+    >
+      <div className="markdown-table-cell">
+        <MarkdownInline text={cell} onFileClick={onFileClick} onUrlClick={onUrlClick} />
+      </div>
+    </td>
   )
 }
 
@@ -476,7 +601,7 @@ function TableRenderer({
  *  覆盖常见下载产物类型——浏览器下载的 zip/exe/office/音视频此前不可点击，
  *  是「下载完成但打不开」的前端放大因素之一 */
 const FILE_EXT_WHITELIST =
-  /\.(?:md|mdx|html?|rs|tsx?|jsx?|py|json|toml|css|scss|less|ya?ml|sh|bash|zsh|ps1|bat|cmd|c|cc|cpp|h|hpp|go|java|kt|swift|sql|vue|svelte|pdf|png|jpe?g|svg|gif|webp|ico|txt|log|csv|xml|zip|rar|7z|gz|tgz|exe|msi|apk|docx?|xlsx?|pptx?|mp4|mov|mkv|mp3|wav|flac)(?![A-Za-z0-9_.-])/i
+  /\.(?:md|mdx|markdown|html?|xhtml|rs|tsx?|jsx?|mjs|cjs|py|pyw|ipynb|jsonl?|ndjson|geojson|toml|ya?ml|ini|cfg|conf|config|env|properties|css|scss|sass|less|sh|bash|zsh|fish|ps1|bat|cmd|c|cc|cpp|cxx|h|hpp|cs|go|java|kt|kts|swift|m|mm|r|lua|pl|pm|rb|php|dart|scala|clj|cljs|ex|exs|erl|hrl|hs|lhs|ml|mli|fs|fsx|vb|asm|s|v|sv|vhd|vhdl|sol|graphql|gql|proto|sql|vue|svelte|tex|bib|rst|diff|patch|do|ado|dta|smcl|parquet|feather|pdf|png|jpe?g|svg|gif|webp|ico|txt|text|log|csv|tsv|xml|zip|rar|7z|gz|tgz|tar|exe|msi|apk|rtf|docx?|docm|xlsx?|xlsm|ods|odt|odp|pptx?|pptm|mp4|mov|mkv|mp3|wav|flac)(?![A-Za-z0-9_.-])/i
 const ABSOLUTE_PATH_RE =
   /(?:[A-Za-z]:[\\/]|\\\\|\/)(?:[^\s\\/\r\n<>:"|?*]+(?:[ \t]+[^\s\\/\r\n<>:"|?*]+)*[\\/])*[^\s\\/\r\n<>:"|?*]*/g
 const BARE_DOMAIN_RE = /^(?:(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})[\\/]/
@@ -995,6 +1120,21 @@ const TOKEN_RULES: Record<string, TokenRule[]> = {
     { regex: /\b\d+(?:\.\d+)?\b/g, className: 'token-number' },
     { regex: /\b(?:TRUE|FALSE|NULL|UNKNOWN)\b/g, className: 'token-builtin' },
   ],
+  stata: [
+    { regex: /^\s*\*.*$/gm, className: 'token-comment' },
+    { regex: /\/\/.*$/gm, className: 'token-comment' },
+    { regex: /\/\*[\s\S]*?\*\//g, className: 'token-comment' },
+    { regex: /"(?:[^"\\]|\\.)*"/g, className: 'token-string' },
+    { regex: /`[^'\r\n]+'/g, className: 'token-variable' },
+    { regex: /\$[A-Za-z_][A-Za-z0-9_]*/g, className: 'token-variable' },
+    {
+      regex:
+        /\b(?:clear|set|use|save|gen|generate|replace|drop|keep|by|sort|merge|joinby|append|collapse|reshape|egen|regress|logit|probit|ivregress|xtreg|reghdfe|areg|fe|xtset|tsset|eststo|esttab|xml_tab|graph|twoway|scatter|lfit|local|global|foreach|forvalues|if|else|capture|program|define|mata|tempfile|tempvar|export|import|delimit|insheet|outsheet|describe|summarize|tabulate|tab|count|list|display|assert|confirm|return|scalar|matrix|macro|args|syntax|preserve|restore|quietly|noisily|version|adopath|ssc|net|findfile|include|run|erase|mkdir|cd|log|translate|putexcel|putdocx|statsby|bootstrap|simulate|sampling|seed|set seed)\b/g,
+      className: 'token-keyword',
+    },
+    { regex: /\b(?:e\([A-Za-z_][A-Za-z0-9_]*\)|r\([A-Za-z_][A-Za-z0-9_]*\)|_all|_n|_N|_b|_se|_cons|_pi)\b/g, className: 'token-builtin' },
+    { regex: /\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g, className: 'token-number' },
+  ],
   diff: [
     { regex: /^\+[^+].*$/gm, className: 'token-diff-insert' },
     { regex: /^\-[^-].*$/gm, className: 'token-diff-delete' },
@@ -1021,8 +1161,24 @@ const LANG_ALIASES: Record<string, string> = {
   tsx: 'typescript',
   htm: 'html',
   xhtml: 'html',
+  xml: 'html',
   vue: 'html',
   svelte: 'html',
+  jsonl: 'json',
+  ndjson: 'json',
+  geojson: 'json',
+  ini: 'toml',
+  cfg: 'toml',
+  conf: 'toml',
+  config: 'toml',
+  env: 'bash',
+  ps1: 'bash',
+  bat: 'bash',
+  cmd: 'bash',
+  do: 'stata',
+  ado: 'stata',
+  smcl: 'stata',
+  'stata-output': 'stata',
 }
 
 // ── Diff 块识别与行级着色 ──

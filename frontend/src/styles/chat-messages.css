@@ -45,21 +45,62 @@
   overflow: hidden;
   position: relative;
 }
+/* 顶部工具条：48px 实心条（对齐 agentscope-harness 的 h-12 + border-b）。
+   改造前是「absolute 浮在消息区之上、无背景、只有三枚磨砂圆钮」的浮层形态——
+   那形态下 header 量出来只有 8px 高，左侧标题无处安放。现在是**参与布局的一行**，
+   消息区从它下方开始。z-index 仍交给左右两组（见下），header 自身不建层叠上下文。 */
+/* 顶部工具条：48px，assistant-ui 的 Thread header 形态
+   （thread.css 里 header 是一行 h-12 + border-b，背景与页面同色）。
+   层级：仍把 z-index 交给左右两组，header 自身不建层叠上下文。 */
 .chat-header {
-  position: absolute;
-  top: 8px;
-  left: 16px;
-  right: 16px;
+  position: relative;
+  /* 方案 B：与侧栏品牌行等高（40px），整窗顶部只有一条带 */
+  flex: 0 0 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px;
-  pointer-events: none;
-  /* 刻意**不设 z-index**：设了 .chat-header 就是 stacking context，落在 header 内的
-     island（app-island.css 的 z-index: 260）会被锁进第 10 层 —— 反而比改造前更低
-     （掉到 .canvas-workbench-host 100 / .compact-overlay 150 之下）。抬层职责下移给
-     两个内容组自身（.chat-header-left/right 的 z-index: 10），与改造前「header 整体在
-     第 10 层」对内容完全等效（header 自身无背景、无其它绘制物）。 */
+  /* 窗口按钮组是 header 的直接子元素（贴窗口右缘），
+     按钮列（⋯ ⤢ chip）留在它左边一点，别贴着窗口按钮。 */
+  gap: 12px;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--aui-border);
+  background: var(--aui-background);
+  user-select: none;
+}
+
+/* 左侧：可选展开钮 + 当前工作区名 + Exec 指示器槽位 */
+.chat-header-expand-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aui-radius);
+  background: transparent;
+  color: var(--aui-muted-foreground);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.chat-header-expand-btn:hover {
+  background: var(--aui-accent);
+  color: var(--aui-foreground);
+}
+.chat-header-title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--aui-foreground);
 }
 .chat-header-left,
 .chat-header-right {
@@ -70,173 +111,57 @@
   gap: 4px;
   pointer-events: auto;
 }
-/* 左上角槽位贴 header 顶部（2026-10-26，Exec 指示器需求）：
-   header 因右侧纵向三钮被撑到约百像素高，默认 align-items:center 会把 0 尺寸的
-   左组落在垂直中线上 —— 挂进该槽位的指示器观感即「偏下」。抬到顶部后，槽位内
-   以 top:0 定位的头像才是「距窗口顶约 12px」的真·左上角。右组（纵向按钮列）
-   继续居中，不受影响。 */
+/* 左组：48px 条内垂直居中即正中（不再需要 align-self: flex-start——
+   那是「纵向按钮列把 header 撑到百像素高」时代的补偿）。 */
 .chat-header-left {
-  align-self: flex-start;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 8px;
 }
-/* 右侧是**纵向按钮列**：设置（齿轮）→ 外观（调色板）→ refine chip（有值时）。
-   三者在同一 DOM 父子下自然下延，chip 因此不再需要 absolute 到 header 外
-   （原先 top:50px/right:16px/z-index:20 与 header 内的浮层互抢层级）。 */
+/* 右组：改为**横向一排**（harness 是 gap-1.5 的一行按钮）。
+   改造前是纵向列（三个磨砂圆钮上下叠），在 48px 条里会溢出。
+   DOM 结构与兄弟顺序不变 —— chat-header-appearance.test.tsx 断言的
+   「三钮同一父节点、设置 → 外观 → 浏览器」仍然成立。 */
 .chat-header-right {
-  flex-direction: column;
-  align-items: flex-end;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
 }
 /* ── island 落点锚点 ──
     几何（.island-slot：铺满 padding box + flex 居中 + 左右 40px 安全区）在共享层
     styles/app-pill.css，与设置中心 / 模型页标题栏的锚点同一份实现。 */
-.chat-header-settings-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--border);
-  /* 磨砂透明：底由「控制面板不透明度」滑块派生的 --panel-bg 按磨砂比例兑透明，
-     再叠 blur(8px) saturate(1.2)（小芯片档位，同 api-health 芯片配方）——
-     滑块拖低基准 α 时 Frost 仍可读，拖高时更实；不用不透明硬色。 */
-  background: color-mix(in srgb, var(--panel-bg) 62%, transparent);
-  backdrop-filter: blur(8px) saturate(1.2);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2);
-  color: var(--spark-secondary);
-  cursor: pointer;
-  border-radius: 8px;
-  transition: all var(--transition-fast);
-}
-.chat-header-settings-btn:hover {
-  /* hover 抬高实度（同一支键的更高混合比），不是换不透明色 */
-  background: color-mix(in srgb, var(--panel-bg) 85%, transparent);
-  border-color: var(--glass-3);
-  color: var(--spark-primary);
-}
-/* 外观（调色板）按钮：与上一块逐字同款磨砂配方（--panel-bg 62% + blur(8px)
-   saturate(1.2) + 30×30 + radius 8 + hover 85% 档），不引新审美。
-   两条规则分开写而不合并选择器：opacity-system.test.ts 按单选择器取
-   .chat-header-settings-btn 的声明块，合并会让那条回归断言静默落空。 */
-.chat-header-appearance-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--panel-bg) 62%, transparent);
-  backdrop-filter: blur(8px) saturate(1.2);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2);
-  color: var(--spark-secondary);
-  cursor: pointer;
-  border-radius: 8px;
-  transition: all var(--transition-fast);
-}
-.chat-header-appearance-btn:hover {
-  background: color-mix(in srgb, var(--panel-bg) 85%, transparent);
-  border-color: var(--glass-3);
-  color: var(--spark-primary);
-}
-/* 浏览器按钮：与设置/外观按钮逐字同款磨砂配方（--panel-bg 62% + blur(8px)
-   saturate(1.2) + 30x30 + radius 8 + hover 85% 档），不引新审美。
-   同样分开写而不合并选择器：opacity-system.test.ts 按单选择器取各按钮的
-   声明块，合并会让回归断言静默落空。 */
-.chat-header-browser-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--panel-bg) 62%, transparent);
-  backdrop-filter: blur(8px) saturate(1.2);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2);
-  color: var(--spark-secondary);
-  cursor: pointer;
-  border-radius: 8px;
-  transition: all var(--transition-fast);
-}
-.chat-header-browser-btn:hover {
-  background: color-mix(in srgb, var(--panel-bg) 85%, transparent);
-  border-color: var(--glass-3);
-  color: var(--spark-primary);
-}
-/* 启动中（pending）：冷启动要拉起整个 Chrome 进程，期间按钮禁用——后端浏览器是单槽
-   串行的，连点只会把等待排成队。图标自转 + 降不透明度表达「在处理」，文案由岛
-   （island）/ HUD 承担，按钮上不重复。keyframes 自带（不复用 ink.css 里的 spin）：
-   本文件不保证 components.css 已加载。 */
-.chat-header-browser-btn:disabled {
-  opacity: 0.55;
-  cursor: progress;
-  /* 压回未 hover 的档位：禁用态不该再被 :hover 提亮 */
-  background: color-mix(in srgb, var(--panel-bg) 62%, transparent);
-}
-/* ── header 右侧按钮列的 hover 名称浮层 ──
-   仿桌面工具条 .desktop-toolbar-label 的配方（同一视觉语言）：常态隐藏，hover /
-   focus-visible 时绝对定位向左浮出——按钮列贴窗口右缘，向左是唯一不出屏的方向。
-   原先这三个按钮只有浏览器原生 title（灰底方框、延迟约1s、跟随系统样式），
-   与工具条不一致，故统一为本浮层。
 
-   ⚠️ 两条纪律：
-   ① 只新增本选择器，**不改** .chat-header-settings-btn / -appearance-btn /
-   -browser-btn 三条本体规则的既有声明 —— opacity-system.test.ts:236 按单选择器
-   取 .chat-header-settings-btn 的声明块做断言，合并选择器会让那条回归静默落空。
-   ② position:relative 是**新增**属性而非改写：三个按钮原本没有定位上下文，
-   浮层会以 .chat-header-right（position:relative）为包含块 → 三个浮层会重叠在
-   同一位置。给按钮自身加 relative 才能让各浮层贴各自按钮浮出。 */
-.chat-header-settings-btn,
-.chat-header-appearance-btn,
-.chat-header-browser-btn {
-  position: relative;
-}
-.chat-header-btn-label {
-  position: absolute;
-  top: 50%;
-  right: calc(100% + 8px);
-  transform: translateY(-50%);
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--panel-bg) 85%, transparent);
-  backdrop-filter: blur(8px) saturate(1.2);
-  -webkit-backdrop-filter: blur(8px) saturate(1.2);
-  color: var(--fg-1);
-  font-size: var(--fz-xs);
-  line-height: 1;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+/* header 右组的图标按钮 —— assistant-ui 的 header icon button：
+   28×28、8px 圆角、透明底，hover 取 accent 底。原生 title 提供提示
+   （本层不再有自绘浮层，所以不存在双提示问题）。 */
+.chat-header-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aui-radius);
+  background: transparent;
+  color: var(--aui-muted-foreground);
+  cursor: pointer;
   transition:
-    opacity var(--transition-fast),
-    visibility var(--transition-fast);
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
-.chat-header-settings-btn:hover > .chat-header-btn-label,
-.chat-header-appearance-btn:hover > .chat-header-btn-label,
-.chat-header-browser-btn:hover > .chat-header-btn-label,
-.chat-header-settings-btn:focus-visible > .chat-header-btn-label,
-.chat-header-appearance-btn:focus-visible > .chat-header-btn-label,
-.chat-header-browser-btn:focus-visible > .chat-header-btn-label {
-  opacity: 1;
-  visibility: visible;
+.chat-header-btn:hover {
+  background: var(--aui-accent);
+  color: var(--aui-foreground);
 }
-@media (prefers-reduced-motion: reduce) {
-  .chat-header-btn-label {
-    transition: none;
-  }
+.chat-header-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--aui-ring);
 }
-
-.chat-header-browser-btn.is-busy svg {
-  animation: chat-header-browser-spin 0.8s linear infinite;
-}
-@keyframes chat-header-browser-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-header-browser-btn.is-busy svg {
-    animation: none;
-  }
+.chat-header-btn svg {
+  flex: 0 0 auto;
+  stroke: currentColor;
 }
 .chat-messages {
   flex: 1;
@@ -253,14 +178,18 @@
   overflow-anchor: none;
   padding: 0;
 }
+/* 内容列：aui thread viewport 是 px-4 pt-8，内容宽上限 --aui-thread-max-width(672)，
+   整列水平居中。原来左右各 64px 的内距是宽屏留白，换成 aui 的「固定列宽 + 居中」
+   —— 超宽屏时正文不会被拉到 1400px 那么难读。 */
 .chat-messages-inner {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px 64px 200px;
+  gap: 4px;
+  padding: 32px 16px 160px;
   min-width: 0;
   margin: 0 auto;
   width: 100%;
+  max-width: var(--aui-thread-max-width);
   box-sizing: border-box;
 }
 
@@ -287,13 +216,22 @@
       0 2px 10px rgba(var(--accent-rgb), 0.3);
   }
 }
+/* 气泡基础（assistant-ui Thread 度量）：
+   用户气泡 = bg-muted + rounded-3xl(24) + px-5 py-2.5，最宽 80% 内容列；
+   助手气泡 = 无底无框，纯正文，行高 1.75（aui assistant-message-content）。 */
 .message-bubble {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 18px 28px;
+  padding: 10px 20px;
   background: transparent;
-  max-width: 70%;
+  max-width: 80%;
+  /* 宽度地板 240px（2026-11-29）：气泡是 .message-row（flex row）的 item，
+     min-width:auto = min-content。外层被侧栏/右栏挤压时 flex-shrink 会把它一路
+     压到 min-content——实测塌到 25px（= 文件 chip 徽标 min-width），整条回复
+     一字两字竖排、表格列全成单字符。宁可横向滚动，不可竖排。 */
+  min-width: 240px;
+  border-radius: 24px;
 }
 @keyframes msgUserIn {
   0% {
@@ -339,13 +277,14 @@
   animation: msgUserIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) 80ms backwards;
 }
 .message-row.user .message-bubble {
-  margin-left: 0;
+  margin-left: auto;
   margin-right: 0;
-  margin-top: 20px;
+  margin-top: 16px;
   margin-bottom: 0;
-  /* 四角全圆角（2026-11-16：原 14px 14px 0px 的左下直角尾巴改为全圆，更圆润） */
-  border-radius: 18px;
+  /* aui: rounded-3xl + bg-muted（深浅主题分别取 --aui-muted） */
+  border-radius: 24px;
   background: var(--msg-user-bg);
+  color: var(--aui-foreground);
 }
 .message-row.assistant {
   align-items: flex-start;
@@ -354,8 +293,12 @@
 .message-row.assistant .message-bubble {
   margin-right: auto;
   margin-left: 0;
-  border-radius: 0 16px 16px;
+  /* aui: assistant-message-content 没有任何容器样式，只有文本与行高 */
+  border-radius: 0;
   background: var(--msg-assistant-bg);
+  padding: 6px 0;
+  max-width: 100%;
+  line-height: 1.75;
 }
 
 /* ── 头像容器 ── */
@@ -535,7 +478,7 @@
   overflow: visible;
   min-width: 0;
 }
-.execution-trace-title .nuphus-avatar {
+.execution-trace-title .clawsnext-avatar {
   flex-shrink: 0;
 }
 .exec-topbar-meta {
@@ -1255,9 +1198,9 @@
 .mood-face.waiting {
   animation: waitingFloat 2.5s ease-in-out infinite;
 }
-/* ── Nuphus idle：对话气泡 + typing 点，等你说话 ── */
+/* ── ClawsNext idle：对话气泡 + typing 点，等你说话 ── */
 /* 1. 气泡整体：微浮 + 透明度呼吸 */
-.nuphus-idle .idle-bubble {
+.clawsnext-idle .idle-bubble {
   transform-origin: center;
   animation: idleBubbleFloat 3.2s ease-in-out infinite;
 }
@@ -1273,17 +1216,17 @@
   }
 }
 /* 2. typing 三点：顺序脉动 1.6s/周期 */
-.nuphus-idle .idle-dot {
+.clawsnext-idle .idle-dot {
   transform-origin: center;
   animation: idleDotPulse 1.6s ease-in-out infinite;
 }
-.nuphus-idle .idle-dot-1 {
+.clawsnext-idle .idle-dot-1 {
   animation-delay: 0s;
 }
-.nuphus-idle .idle-dot-2 {
+.clawsnext-idle .idle-dot-2 {
   animation-delay: 0.2s;
 }
-.nuphus-idle .idle-dot-3 {
+.clawsnext-idle .idle-dot-3 {
   animation-delay: 0.4s;
 }
 @keyframes idleDotPulse {
@@ -1298,7 +1241,7 @@
   }
 }
 
-/* ── Nuphus success：√ 勾选 ── */
+/* ── ClawsNext success：√ 勾选 ── */
 .mood-success .check {
   stroke-dasharray: 30;
   stroke-dashoffset: 30;
@@ -1502,6 +1445,14 @@
   display: block;
   white-space: pre-wrap;
   word-break: break-word;
+}
+/* 已封口但无正文的 assistant 气泡占位（完成事件丢失 / 只走 reasoning 通道）：
+   弱化到 --fg-3，读作「这一轮没有文本输出」而非「加载中」。 */
+.msg-empty-note {
+  display: block;
+  color: var(--fg-3);
+  font-size: var(--fz-md);
+  font-style: italic;
 }
 
 /* Terminal output block (MarkdownContent rendered) */
@@ -1726,7 +1677,7 @@
   gap: 6px;
   padding: 5px 10px;
   border: 1px solid var(--border);
-  /* 磨砂透明：与 .chat-header-settings-btn 同配方——--panel-bg 派生兑透明 +
+  /* 磨砂透明：与 .settings-center-panel 同配方——--panel-bg 派生兑透明 +
      小芯片 blur(8px) 档；基准 α 跟随「控制面板不透明度」滑块（原 --bg-tertiary
      为不透明硬色，滑块遍历不到） */
   background: color-mix(in srgb, var(--panel-bg) 62%, transparent);
@@ -1886,7 +1837,7 @@
    Chromium 实测按钮会被钉在内容坐标 clientHeight-16-32 处并随内容滚出视口（仅在
    scrollTop=0 可见）—— 那正是本按钮要救的场景。overflow 默认 visible 时，按钮作为
    .chat-messages 的子元素并不属于它的可滚动溢出区（包含块在滚动容器之外），故浮在
-   视口右下角、不随滚动移动。 */
+   输入框正上方中央、不随滚动移动。 */
 .chat-messages-wrap {
   position: relative;
   flex: 1;
@@ -1894,12 +1845,13 @@
   display: flex;
   flex-direction: column;
 }
-/* 磨砂配方逐字复用 .chat-header-settings-btn（--panel-bg 派生兑透明 + blur(8px)
-   saturate(1.2) 小芯片档）：控制面板不透明度滑块遍历得到，不用不透明硬色。 */
+/* 回底按钮：冻结跟随时显示，浮在输入框正上方中央。
+   水平定位用 left:50% + translateX(-50%)，与输入卡同轴；不再钉右下角。 */
 .chat-jump-bottom {
   position: absolute;
-  right: 20px;
-  bottom: 88px;
+  left: 50%;
+  right: auto;
+  bottom: 12px;
   z-index: 30;
   display: flex;
   align-items: center;
@@ -1914,6 +1866,7 @@
   -webkit-backdrop-filter: blur(8px) saturate(1.2);
   color: var(--spark-secondary);
   cursor: pointer;
+  transform: translateX(-50%);
   transition:
     background var(--transition-fast),
     color var(--transition-fast);
@@ -1927,11 +1880,11 @@
 @keyframes chat-jump-bottom-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translate(-50%, 4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate(-50%, 0);
   }
 }
 
@@ -2156,4 +2109,575 @@
 
 .turn-meta-bar--actions .turn-meta-chip-value {
   color: inherit;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   aui 色值接管 A+ 时代的三个语义键（2026-11-18 换壳）
+
+   为什么不直接把这些规则里的变量换成 --aui-*：
+   --msg-user-bg / --msg-assistant-bg / --input-bg 是「控制面板不透明度」
+   滑块的消费端，opacity-system.test.ts 钉着「规则里必须写 var(--语义键)」。
+   直接换会剪断那条链路（滑块拖了没反应）。所以把**值**换掉、**键**留着：
+   规则不动，语义键在末尾重新指向 assistant-ui 的令牌。
+
+   放在本文件末尾 = 级联顺序在 tokens.css 之后（tokens 在前面 import），
+   能覆盖它 :root 与各主题块里的旧值。
+   ═══════════════════════════════════════════════════════════════ */
+html:root,
+html[data-theme='light'],
+html[data-theme='dark'],
+html[data-theme='ink'],
+html[data-theme='forest'] {
+  --msg-user-bg: var(--aui-muted);
+  --msg-assistant-bg: transparent;
+  --input-bg: var(--aui-card);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   工具状态行（runtime tool-call part 的渲染）
+   视觉对齐 assistant-ui demo：一行一条，「Running / Used tool: name ›」，
+   running 转 spinner、成功 ✓、失败 ✕，整行可点开参数与输出。
+   ═══════════════════════════════════════════════════════════════ */
+.message-content .rt-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 6px;
+}
+.rt-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--aui-muted-foreground);
+  font: inherit;
+  font-size: var(--fz-sm);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.rt-tool-row:hover {
+  background: var(--aui-accent);
+  color: var(--aui-foreground);
+}
+.rt-tool-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--aui-ring);
+}
+.rt-tool-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+.rt-tool-spinner {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: rt-tool-spin 0.9s linear infinite;
+}
+@keyframes rt-tool-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-tool-spinner {
+    animation-duration: 3s;
+  }
+}
+.rt-tool-label {
+  flex: 0 0 auto;
+  color: var(--fg-4);
+}
+.rt-tool-name {
+  flex: 0 0 auto;
+  color: var(--aui-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.rt-tool-target {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-4);
+}
+.rt-tool-chevron {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--fg-4);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.rt-tool-row[aria-expanded='true'] .rt-tool-chevron {
+  transform: rotate(90deg);
+}
+.rt-tool-row.is-error .rt-tool-icon {
+  color: var(--error);
+}
+.rt-tool-detail {
+  margin: 2px 0 6px 21px;
+  padding: 8px 10px;
+  border-left: 1px solid var(--line-2);
+  color: var(--fg-3);
+  font-family: var(--font-mono);
+  font-size: var(--fz-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow: auto;
+}
+
+/* 内联审批卡：security_check 挂在工具 part 上时渲染，替代模态 SecurityPrompt */
+.rt-tool-approval {
+  margin: 4px 0 6px 21px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--aui-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rt-tool-approval-reason {
+  color: var(--fg-2);
+  font-size: var(--fz-sm);
+  line-height: 1.45;
+}
+.rt-tool-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rt-tool-approval-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--fz-xs);
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rt-tool-approval-btn:hover {
+  background: var(--surface-hover);
+  color: var(--fg-1);
+}
+.rt-tool-approval-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--aui-ring);
+}
+.rt-tool-approval-btn.is-primary {
+  background: var(--aui-primary);
+  border-color: var(--aui-primary);
+  color: var(--aui-primary-foreground);
+}
+.rt-tool-approval-btn.is-danger {
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 45%, transparent);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   思考行（StatG 口径）—— 助手回复尾部：状态球 + 耗时 · Thinking… / Thought
+
+   位置：消息正文之后、footer 之前；折叠区在行下方展开。
+   球是 canvas（ThinkingTailRow），尺寸 20px。
+   ═══════════════════════════════════════════════════════════════ */
+
+.think-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.think-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 8px 0 4px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.think-head:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+.think-head:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.think-orb {
+  flex: none;
+  display: block;
+}
+.think-time {
+  font-size: 12px;
+  color: var(--fg-5);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.think-sep {
+  color: var(--fg-5);
+  font-size: 12px;
+  line-height: 1;
+}
+.think-tasks {
+  font-size: 12px;
+  color: var(--fg-4);
+  white-space: nowrap;
+}
+.think-label {
+  font-size: 13px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.think-chev {
+  flex: none;
+  color: var(--fg-5);
+  opacity: 0.78;
+  margin-left: 1px;
+  transition: transform 0.2s var(--ease-out);
+}
+.think-row.open .think-chev {
+  transform: rotate(90deg);
+}
+
+.think-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.24s ease;
+}
+.think-row.open .think-fold {
+  grid-template-rows: 1fr;
+}
+.think-fold-in {
+  min-height: 0;
+  overflow: hidden;
+}
+.think-fold-txt {
+  padding: 4px 0 2px 32px;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--fg-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.think-row.done .think-orb {
+  opacity: 0.55;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   工具批次行（Claude Code 口径）—— 多个工具按动词合成一行：
+   Read 3 files · Ran 2 commands · Created file +18 -2 …
+   运行中的调用单独成行（转圈 + 动词），等审批的调用保留审批卡。
+   ═══════════════════════════════════════════════════════════════ */
+
+.rt-batch {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rt-batch-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-4);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rt-batch-head:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--fg-2);
+}
+.rt-batch-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rt-batch-text .nm {
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.rt-batch-text .sep {
+  color: var(--fg-5);
+  margin: 0 4px;
+}
+.rt-batch-text .add {
+  color: var(--success);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.rt-batch-text .del {
+  color: var(--error);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.rt-batch-text .fail {
+  color: color-mix(in srgb, var(--error) 70%, var(--fg-3));
+}
+.rt-batch-chev {
+  flex: none;
+  color: var(--fg-5);
+  opacity: 0.75;
+  margin-left: 2px;
+  transition: transform 0.2s var(--ease-out);
+}
+.rt-batch.open .rt-batch-chev {
+  transform: rotate(90deg);
+}
+.rt-batch-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s ease;
+}
+.rt-batch.open .rt-batch-fold {
+  grid-template-rows: 1fr;
+}
+.rt-batch-fold-in {
+  min-height: 0;
+  overflow: hidden;
+}
+.rt-batch-call {
+  margin: 4px 0 0 15px;
+  padding: 6px 9px;
+  border-left: 1px solid var(--line-2);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--fg-4);
+}
+.rt-batch-call .cn {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--fg-2);
+}
+.rt-batch-call .res {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rt-batch-call.is-error .cn {
+  color: color-mix(in srgb, var(--error) 75%, var(--fg-2));
+}
+
+/* ── 尾部思考行的挂点（消息流末尾，不属于任何气泡）──
+   放在 .chat-messages-inner 里而不是某条 .message-bubble 里：assistant-ui 的
+   fromThreadMessageLike 会丢掉空文本 part（`if (!part.text.trim()) return null`），
+   content 为 '' 的流式气泡整条不渲染。发送空窗 / execution_started 后到首 token 之前
+   恰好都是空 content，挂在气泡内会让行和球一起消失。
+
+   **通栏**，不缩进：状态行描述的是「这一轮此刻在干什么」，属于整个回合而不是某条
+   气泡的正文，缩进到头像右缘会让它看起来仍归属于气泡（2026-11-22 大王给的参考
+   就是通栏形态：球 + 思考中 居左，整行横跨内容列）。 */
+.turn-tail-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-top: 2px;
+}
+.turn-tail-slot .think-row {
+  margin-top: 0;
+}
+.turn-tail-tools {
+  margin: 2px 0 4px;
+  font-family: var(--font-ui);
+  font-size: var(--chat-font-size, var(--fz-lg));
+  color: var(--fg-3);
+}
+
+/* ── 流式期轻量正文（StreamingPlain）──
+   与 .markdown-paragraph 同口径（12px 段距 / 1.78 行高），流式与完成态切换时
+   不跳版；完成后由 ChatPanel 换回完整 Markdown。 */
+.stream-plain-para {
+  margin: 12px 0 0;
+  line-height: 1.78;
+  color: var(--spark-secondary);
+}
+.stream-plain-para:first-child {
+  margin-top: 0;
+}
+.stream-plain-para:last-child {
+  margin-bottom: 0;
+}
+/* 段内单 \n → 行级断点（与 .markdown-paragraph > .md-line 同语义） */
+.stream-plain-line {
+  display: block;
+}
+.stream-plain-line + .stream-plain-line {
+  margin-top: 6px;
+}
+
+/* ── 中间结论（交错流里被工具调用隔开的文本段）──
+   v58 A 方案：字号 13px（正文 14px）、灰度 --fg-3 → 与末尾的最终答复一眼分层。
+   Markdown 子元素自带颜色（.markdown-paragraph 用 spark-secondary、标题用
+   --fg-1），字号是 em 相对基准所以自动降级，颜色必须逐个压回。 */
+.turn-seg-inter {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--fg-3);
+}
+.turn-seg-inter .markdown-paragraph,
+.turn-seg-inter .markdown-li,
+.turn-seg-inter .markdown-h,
+.turn-seg-inter .markdown-rh,
+.turn-seg-inter .markdown-blockquote {
+  color: var(--fg-3);
+}
+
+/* ── 工具段：一行累积（StatG 口径）──
+   相邻工具调用合成一段；完成后合成「Read 1 file, Ran 2 commands」一行，
+   段内新增调用只让这行文字变化，不新起行。运行中的调用单独一行。 */
+.rt-seg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0;
+  min-width: 0;
+}
+
+.rt-line-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-4);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.7;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+.rt-line-head:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--fg-2);
+}
+.rt-line-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rt-line-text .nm {
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: inherit;
+}
+.rt-line-text .add {
+  color: var(--success);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.rt-line-text .del {
+  color: var(--error);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.rt-line-chev {
+  flex: none;
+  color: var(--fg-5);
+  opacity: 0.75;
+  margin-left: 2px;
+  transition: transform 0.2s var(--ease-out);
+}
+.rt-line.open .rt-line-chev {
+  transform: rotate(90deg);
+}
+.rt-line-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s ease;
+}
+.rt-line.open .rt-line-fold {
+  grid-template-rows: 1fr;
+}
+.rt-line-fold-in {
+  min-height: 0;
+  overflow: hidden;
+}
+.rt-line-fold-in .rt-batch-call:first-child {
+  margin-top: 4px;
+}
+
+.rt-line.is-running {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 2px 8px;
+  margin: 0 -8px;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.7;
+  color: var(--fg-4);
+}
+.rt-line.is-running .nm {
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: inherit;
+}
+.rt-line-spin {
+  flex: none;
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--fg-2);
+  animation: rtLineSpin 0.9s linear infinite;
+}
+@keyframes rtLineSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }

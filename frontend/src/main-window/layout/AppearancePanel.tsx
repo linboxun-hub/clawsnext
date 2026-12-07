@@ -75,9 +75,9 @@ import '../../styles/themes.css'
 
 /* 主题预览色板数据（展示用主题色，属于内容数据而非样式） */
 const THEMES = [
-  { id: 'dark' as ThemeId, bg: '#12121a', accent: '#3b82f6' },
-  { id: 'light' as ThemeId, bg: '#f0f4f8', accent: '#2563eb' },
-  { id: 'fresh' as ThemeId, bg: '#edf5f0', accent: '#0b7a52' },
+  { id: 'dark' as ThemeId, bg: '#0e0e11', accent: '#f5f5f7' },
+  { id: 'light' as ThemeId, bg: '#ffffff', accent: '#1971c2' },
+  { id: 'fresh' as ThemeId, bg: '#eef2ec', accent: '#2f6b4f' },
 ]
 
 /* 自定义主题可编辑的核心色 token → 人话标签（名称 + 括号内效果说明） */

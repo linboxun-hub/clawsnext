@@ -1,129 +1,125 @@
-/* ═══════════════════════════════════════════
-   welcome.css — WelcomeScreen 欢迎页样式
-   v3 表情表演版：脸（NuphusAvatar 状态机）+ 品牌名 + 副标语
-   动效全部复用 avatar.css，此处只负责布局与文字。
-   ═══════════════════════════════════════════ */
-@import './tokens.css';
+/* ═══════════════════════════════════════════════════════════════
+   welcome.css — 空会话态（assistant-ui ThreadWelcome 的复刻）
 
-/* 撑满消息区 + 垂直居中，底部留白让内容上移避开悬浮输入框 */
+   权威来源：@assistant-ui/react-ui 的 thread.css
+     .aui-thread-welcome-root        flex w-full max-w-[42rem] flex-grow flex-col
+     .aui-thread-welcome-center      flex w-full flex-grow flex-col items-center justify-center
+     .aui-thread-welcome-message     mt-4 font-medium
+     .aui-thread-followup-suggestions flex min-h-8 items-center justify-center gap-2
+     .aui-thread-followup-suggestion  hover:bg-muted/80 rounded-full border px-3 py-1 text-sm
+
+   图上的胶囊是**药丸**（rounded-full），对应 followup-suggestion；
+   不是 welcome-suggestion（那是 rounded-lg 的大卡片，两者别混）。
+   ═══════════════════════════════════════════════════════════════ */
+
 .welcome-screen {
-  position: relative;
-  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px 24px 140px;
+  flex: 1 1 auto;
+  /* 撑满消息区让标题落在正中：父级 .chat-messages-wrap 是 row 方向的 flex，
+     只靠 flex:1 只会横向撑开（实测标题被顶在 y=120 贴顶）。 */
+  min-height: 100%;
+  width: 100%;
+  max-width: var(--aui-thread-max-width);
+  margin: 0 auto;
+  padding: 0 16px;
   box-sizing: border-box;
 }
 
-/* 粒子场覆盖层：底层、不拦截鼠标 */
-.particle-field {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* logo 与文字浮在粒子之上 */
-.welcome-logo,
-.welcome-brand {
-  position: relative;
-  z-index: 1;
-}
-
-.welcome-brand {
+.welcome-inner {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 10px;
-  margin-top: 40px;
+  justify-content: center;
+  /* 略高于正中（光学中心），与 aui 的 center 容器一致 */
+  padding-bottom: 40px;
+  gap: 0;
 }
 
-.welcome-name {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  white-space: nowrap;
-  color: var(--fg-1);
-}
-
-/* 品牌名逐字浮现（transitionDelay 由组件内联注入） */
-.welcome-letter {
-  display: inline-block;
-  opacity: 0;
-  transform: translateY(6px);
-  transition:
-    opacity 0.5s ease,
-    transform 0.5s ease;
-}
-.welcome-brand.is-revealed .welcome-letter {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.welcome-subtitle {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.6;
-  color: var(--fg-3);
-  opacity: 0;
-  transition: opacity 0.8s ease 0.3s;
-}
-.welcome-brand.is-revealed .welcome-subtitle {
-  opacity: 1;
-}
-
-/* ── 「继续对话」：Session Shelf 恢复入口（药丸按钮，描边款无底色）──
-   无底色：background: none，文字/边框同取 --fg-1，靠描边成 outline 药丸。
-   hover 不再做「底色 ↔ 文字」反色互换（那会引入底色），仅透明度下沉作反馈。 */
-.welcome-resume-btn {
-  margin-top: 40px;
-  padding: 8px 28px;
-  background: none;
-  color: var(--fg-1);
-  border: 2px solid var(--fg-1);
-  border-radius: 999px;
-  font-size: 15px;
+/* 标题：aui 的欢迎语是「一句话的大问句」。
+   字号按官网图实测反推：标题文字 bbox 宽 265px 装 26 个英文字符
+   （"How can I help you today?"）→ 平均字宽 ≈ 10.2px ≈ 字号 20px。 */
+.welcome-greeting {
+  margin: 0 0 24px;
+  font-family: var(--font-ui);
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  font-family: inherit;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--aui-foreground);
+  text-align: center;
+}
+
+/* 胶囊组：flex-wrap + gap-2 + 居中（图 2 是多行，所以必须 wrap） */
+.welcome-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 720px;
+}
+
+/* 单个胶囊：rounded-full + border + px-3 py-1 + text-sm（aui followup-suggestion） */
+.welcome-suggestion {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--aui-border);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--aui-foreground);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  animation: welcomeResumeIn 0.6s ease 0.15s both;
   transition:
-    color 0.3s ease,
-    border-color 0.3s ease,
-    transform 0.2s ease,
-    box-shadow 0.3s ease,
-    opacity 0.3s ease;
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
-/* hover 无底色：文字/边框保持 --fg-1，仅透明度下沉给反馈 */
+
+.welcome-suggestion:hover {
+  background: color-mix(in srgb, var(--aui-muted) 80%, transparent);
+}
+
+.welcome-suggestion:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--aui-ring);
+}
+
+/* 「继续对话」：安静的次级动作，放在胶囊下方 */
+.welcome-resume-btn {
+  margin-top: 16px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--aui-border);
+  border-radius: var(--aui-radius);
+  background: transparent;
+  color: var(--aui-muted-foreground);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
 .welcome-resume-btn:hover:not(:disabled) {
-  opacity: 0.75;
+  background: var(--aui-accent);
+  color: var(--aui-accent-foreground);
 }
-.welcome-resume-btn:active {
-  transform: scale(0.97);
-}
+
 .welcome-resume-btn:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  opacity: 0.5;
+  cursor: default;
 }
-@keyframes welcomeResumeIn {
-  from {
-    opacity: 0;
-    transform: translateY(15px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
+  .welcome-suggestion,
   .welcome-resume-btn {
-    animation: none;
+    transition: none;
   }
 }

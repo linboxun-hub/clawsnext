@@ -1,18 +1,26 @@
 @echo off
-REM dev-restart.bat — 后端代码变更后一键重建并重启 Nuphus（前端走 vite dev server 无需动）
-REM 用法：双击运行或在终端执行。会强制关闭当前运行中的 Nuphus。
-echo [1/3] 关闭运行中的 Nuphus...
-taskkill /F /IM nuphus.exe >nul 2>&1
-echo [2/3] 重建后端（cargo build）...
-cd /d %~dp0..\src-tauri
-cargo build
+REM dev-restart.bat - rebuild and restart ClawsNext Dev after backend changes.
+REM Only kills Dev processes under this repo's target\ (see scripts\kill-dev.ps1).
+REM The release install at D:\nuphus\clawsnext.exe is never touched.
+setlocal
+echo [1/3] Stopping ClawsNext Dev instances (repo target\ only)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0kill-dev.ps1"
 if errorlevel 1 (
-  echo 构建失败，按任意键退出
+  echo Failed to stop Dev instances. Press any key to exit.
   pause >nul
   exit /b 1
 )
-REM touch 快捷方式使其 mtime 变化，强制 Explorer 重新提取目标 exe 的图标（避免构建后桌面图标变空白）
+echo [2/3] Rebuilding backend (cargo build, compile-time sandbox suffix=Dev)...
+set NUPHUS_SANDBOX_SUFFIX=Dev
+cd /d %~dp0..\src-tauri
+cargo build
+if errorlevel 1 (
+  echo Build failed. Press any key to exit.
+  pause >nul
+  exit /b 1
+)
+REM Touch the shortcut so Explorer re-extracts the exe icon (avoids a blank desktop icon after rebuild).
 if exist "%USERPROFILE%\Desktop\nuphus.lnk" powershell -NoProfile -Command "(Get-Item '%USERPROFILE%\Desktop\nuphus.lnk').LastWriteTime = Get-Date" >nul 2>&1
-echo [3/3] 重启 Nuphus...
-start "" "%~dp0..\target\debug\nuphus.exe"
-echo 完成
+echo [3/3] Starting ClawsNext Dev...
+start "" "%~dp0..\target\debug\clawsnext.exe"
+echo Done.

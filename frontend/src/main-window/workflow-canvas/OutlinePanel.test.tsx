@@ -6,7 +6,7 @@ import type { WorkflowStep } from '../../core/types'
 
 vi.mock('../lib/api', () => ({ getLanguage: async () => '' }))
 
-beforeEach(() => localStorage.removeItem('nuphus_language'))
+beforeEach(() => localStorage.removeItem('clawsnext_language'))
 
 describe('OutlinePanel localization', () => {
   it('retains the Chinese guide by default', () => {
@@ -46,7 +46,7 @@ describe('OutlinePanel localization', () => {
   })
 
   it('localizes counts and statuses while preserving user node names and navigation', () => {
-    localStorage.setItem('nuphus_language', 'en')
+    localStorage.setItem('clawsnext_language', 'en')
     const steps: WorkflowStep[] = [
       {
         id: 'group',

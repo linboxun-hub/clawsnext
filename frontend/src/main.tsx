@@ -1,5 +1,9 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+// 品牌键迁移（nuphus* → clawsnext*）：必须早于任何 localStorage 读取，
+// 故置于所有 import 之后的第一段代码。
+import { migrateBrandStorage } from './core/storageMigration'
+migrateBrandStorage()
 import App from './main-window/App'
 import { ThemeProvider } from './hooks/useTheme'
 import { LangProvider } from './locales'
@@ -10,7 +14,7 @@ import './core/pdf-render'
 
 // Initialize theme before first paint to avoid flash
 ;(() => {
-  const stored = localStorage.getItem('nuphus_theme')
+  const stored = localStorage.getItem('clawsnext_theme')
   const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches
   const theme = stored === 'light' || (!stored && prefersLight) ? 'light' : 'dark'
   document.documentElement.setAttribute('data-theme', theme)

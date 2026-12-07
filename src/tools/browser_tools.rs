@@ -207,6 +207,7 @@ impl ToolRegistry {
         let timeout_secs: u64 = match tool_name {
             "browser_navigate" | "browser_back" | "browser_forward" => 30,
             "browser_exec" => 15, // internal 10s eval timeout + buffer
+            "browser_handle_captcha" => 120,
             // 效果验证会给 click/type/press 追加等待窗口——工具超时必须在其之上，否则验证
             // 窗口会把整个调用拖进超时（而超时对写工具等于"可能已执行"的模糊错误）。
             "browser_click" | "browser_type" | "browser_press" => effect_verify_ms() / 1000 + 15,
@@ -222,7 +223,24 @@ impl ToolRegistry {
         };
 
         match run_browser_op_with_reconnect(client, tool_name, params, timeout_secs).await {
-            Ok(output) => {
+            Ok(mut output) => {
+                if tool_name != "browser_handle_captcha" {
+                    let captcha = tokio::time::timeout(
+                        std::time::Duration::from_secs(90),
+                        crate::browser_captcha::maybe_handle_after(client, tool_name),
+                    )
+                    .await;
+                    match captcha {
+                        Ok(Some(note)) => {
+                            output.push('\n');
+                            output.push_str(&note);
+                        }
+                        Ok(None) => {}
+                        Err(_) => {
+                            output.push_str("\n── CAPTCHA: automatic handling timed out ──");
+                        }
+                    }
+                }
                 reconcile_external_cdp_url(client).await;
                 Ok(ToolResult::success(output))
             }
@@ -557,6 +575,14 @@ async fn run_browser_op(
         "browser_screenshot" => {
             let path = params.get("path").and_then(|v| v.as_str());
             client.screenshot(path).await.map_err(|e| e.to_string())
+        }
+        "browser_handle_captcha" => {
+            let mut settings = crate::config::UserPreferences::load().captcha;
+            settings.normalize();
+            let result = crate::browser_captcha::handle_now(client, &settings)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(serde_json::to_string_pretty(&result).unwrap_or_default())
         }
         "browser_evaluate" => {
             let script = params.get("script").and_then(|v| v.as_str()).unwrap_or("");

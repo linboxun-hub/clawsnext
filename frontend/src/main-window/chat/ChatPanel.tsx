@@ -8,16 +8,19 @@ import React, {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { WindowControls } from '../layout/WindowControls'
 import type {
   ChatMessage,
   ChatReference,
   PendingImage,
   PendingFile,
+  PlanData,
   SendOutcome,
+  TaskRun,
   TimelineEntry,
 } from '../../core/types'
 import type { SecurityCheck } from '../../core/types'
-import { composeAssistantReplies } from '../../core/progressMessages'
+import { composeAssistantReplies, isLiveTurnOwnerHidden } from '../../core/progressMessages'
 import type { ExecutionStage } from '../../hooks/useExecutionState'
 import {
   refineForceMinPct,
@@ -26,7 +29,12 @@ import {
 } from '../../hooks/useExecutionUI'
 import { useStickyScroll } from '../../hooks/useStickyScroll'
 import { TurnRail } from './TurnRail'
+import { ThinkingTailRow } from './ThinkingTailRow'
+import { PlanInlineCard } from './PlanInlineCard'
+import StreamingPlain from './StreamingPlain'
+import type { OrbState } from 'thinking-orbs'
 import { isCustomProviderId } from '../lib/customProvider'
+import { loadBrandLinks } from '../lib/branding'
 import { setIslandAnchor } from '../../ui/islandChannel'
 import { toAssetUrl, resolveLocalImageUrl } from '../../ui/assetUrl'
 import {
@@ -56,11 +64,14 @@ import {
 } from '../lib/api'
 import type { ProviderInfo, ModelInfo, ProjectBookmark, ToolPermissions } from '../lib/api'
 import {
+  approveOnceSecurity,
+  approveSessionSecurity,
+  rejectSecurity,
+} from '../lib/api'
+import {
   clearSideChatStorage,
   loadSideChatKey,
-  loadSideChatMinimized,
   saveSideChatKey,
-  saveSideChatMinimized,
 } from './sideChatStorage'
 import { useVisionResolution } from '../../hooks/useVisionResolution'
 import { VisionHint, canAttachImages, showsImagesInline } from './VisionHint'
@@ -78,10 +89,15 @@ import { RefineCollapseBar } from './RefineCollapseBar'
 import type { ApiHealthState } from '../../core/types'
 import { PauseOverlay } from './PauseOverlay'
 import { ChatInputBar } from './ChatInputBar'
+import { ModeSwitcher } from './ModeSwitcher'
 import { VideoProgressBadge } from './VideoProgressBadge'
 import ExternalAgentsStatusBar from './ExternalAgentsStatusBar'
 import SessionRail from './SessionRail'
-import { SideChatPanel } from './SideChatPanel'
+import { RailSideChatPanel } from '../shell/panels/RailSideChatPanel'
+import { menuAnchor } from './menuAnchor'
+import { RailIconSideChat } from '../shell/railIcons'
+// openRailPanel 已在上方「assistant-ui 外壳的图标」那行导入，这里只补 registerRailPanel
+import { registerRailPanel } from '../shell/railRegistry'
 import { loadRelation } from '../lib/relation'
 import { ProviderIcon, hasProviderIcon } from '../components/ProviderIcon'
 import {
@@ -103,15 +119,37 @@ import {
   IconMic,
   IconImage,
   IconRadio,
-  IconSettings,
   IconStar,
   IconChartColumn,
   IconChevronsDown,
-  IconBot,
+  IconMoreHorizontal,
+  IconSearch,
+  IconPanelToggle,
+  IconChevronRight,
 } from '../../ui/Icons'
 import { RatingModal } from '../layout/ExecutionTraceFloating'
 import { MoodFace } from '../../ui/MoodFace'
 import { useLanguage } from '../../locales'
+import { useTheme } from '../../hooks/useTheme'
+// assistant-ui 外壳的图标：侧栏收起/展开、头部 ⋯ 与右侧面板开合
+import { closeRailPanel, openRailPanel, useRailPanelOpen } from '../shell/railRegistry'
+import { openRailFile } from '../shell/railFilePreview'
+// assistant-ui runtime：线程由 useExternalStoreRuntime 读现有 messages 驱动，
+// 消息行 JSX 仍按原 ChatMessage 渲染（见 convertChatMessage.ts 的说明）。
+import {
+  AssistantRuntimeProvider,
+  ThreadPrimitive,
+  useExternalStoreRuntime,
+  type AppendMessage,
+  type ThreadMessageLike,
+} from '@assistant-ui/react'
+import {
+  attachSecurityApproval,
+  buildTurnSegments,
+  convertChatMessage,
+  timelineToToolParts,
+  type TurnToolPart,
+} from '../../assistant/convertChatMessage'
 import { TurnMetaBar, type TurnMetaBarActiveTool } from '../../ui/TurnMetaBar'
 import type { TurnMeta } from '../../core/types'
 import { LetterAvatar } from '../../ui/LetterAvatar'
@@ -121,13 +159,16 @@ import { formatPrimaryShortcut } from '../../ui/platformShortcut'
 import { modelSetupHint } from '../shortcutRouting'
 import type { MoodState } from '../../ui/MoodFace'
 import '../../styles/chat.css'
+import '../../styles/mode-switcher.css'
 import { StatusBar } from '../layout/StatusBar'
 import { SecurityPrompt } from '../layout/SecurityPrompt'
 import { ProcessStream } from '../layout/ProcessStream'
+import { TaskSummary } from './TaskSummary'
+import { WorkflowHeaderButton } from './WorkflowHeaderButton'
 import { Button, IconButton } from '../../ui/Button'
 import MarkdownContent from './MarkdownContent'
-import { PreviewOverlay } from './PreviewOverlay'
 import { AppearancePanel } from '../layout/AppearancePanel'
+import { BackgroundTasksPanel } from '../layout/BackgroundTasksPanel'
 // 紧凑 token 读数（全前端唯一实现）：1,048,576 → 1.05M，不再压成 1.0M
 import { formatTokens } from '../../ui/tokenFormat'
 
@@ -222,8 +263,10 @@ interface ChatPanelProps {
   onDismissRefine?: () => void
   onCommand?: (id: string) => void
   mode?: string
-  onSetMode?: (mode: string) => void
+  onSetMode?: (mode: string) => void | Promise<void>
+  onModeSwitchError?: (error: unknown) => void
   onManageCustomAgents?: () => void
+  onOpenResearch?: () => void | Promise<void>
   onManageExternalAgents?: () => void
   /** 外部 Agent 从列表栏移出时的用户面反馈（App 注入 `showToast` → HUD 轻提示）。
    *  ⛔ 不得走会话消息：见 App.tsx chat-area 处的时序约定说明 */
@@ -254,10 +297,34 @@ interface ChatPanelProps {
    * 收一个字符串而不是整个台账。
    */
   mainExecTitle?: string | null
+  /**
+   * 本轮计划（planner_create 落下，useEvents 写入；新回合 / 新会话归零）。
+   * 非空时在最后一条 assistant 气泡里渲染 PlanInlineCard——「plan 流式记录」
+   * 家住对话流，不再另弹 PlannerModal 浮窗。
+   */
+  planData?: PlanData | null
+  /**
+   * 本轮 task_runs 台账快照（task 面板 / ExecIndicator 同一份只读投影）。
+   * 只喂给 PlanInlineCard 做任务执行状态归属，本组件不建第二份执行状态。
+   */
+  taskRuns?: TaskRun[]
+  /** 工作流步骤面板的顶栏开关数据；由 App 层持有，本组件不重建状态。 */
+  workflowStepCount?: number
+  workflowPanelOpen?: boolean
+  workflowPaused?: boolean
+  onToggleWorkflowPanel?: () => void
+  /** 计划卡片上的「展开」：按需打开完整计划详情（PlannerModal），不自动弹 */
+  onOpenPlanDetails?: () => void
   /** Leader 暂停是否禁用（workflow 运行时） */
   isWorkflowRunning?: boolean
   /** 输入栏最左端齿轮按钮：打开设置中心全屏覆盖层（状态由 App 层持有） */
   onOpenSettings?: () => void
+  /** v4 左栏「搜索会话」图标：打开命令面板（Ctrl+K 同源，含会话与命令检索） */
+  onOpenPalette?: () => void
+  /** v4 左栏 ⋯ 菜单：打开更新弹窗（updater 状态与弹窗均归 App 层） */
+  onOpenUpdate?: () => void
+  /** v4 左栏「更新」入口：仅在检测到新版本时为 true（由 App 层 updater 状态派生） */
+  updateAvailable?: boolean
   /**
    * 外观浮窗的外部打开请求（App 层 `useModals.showThemes`：Ctrl+K 命令面板
    * 「外观」置位）。置 true 即展开外观浮窗；本组件不持有这个全局态。
@@ -316,6 +383,273 @@ function migrateLegacyProjectBookmarks(existing: ProjectBookmark[]): ProjectBook
   return changed ? merged : null
 }
 
+/** assistant-ui 的 tool-call part 在渲染侧用到的最小字段集 */
+type RuntimePart = {
+  type: string
+  toolCallId?: string
+  toolName?: string
+  args?: unknown
+  result?: unknown
+  isError?: boolean
+  status?: { type?: string }
+  /** 需要用户批准的调用（security_check 映射进来） */
+  approval?: { id?: string; approved?: boolean; reason?: string; risk?: string }
+}
+
+/** 工具参数里最像「目标」的那个字符串（路径 / 命令 / 查询 / URL） */
+function toolTargetOf(args: unknown): string {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return ''
+  const rec = args as Record<string, unknown>
+  for (const key of ['path', 'file_path', 'url', 'command', 'query', 'title']) {
+    const v = rec[key]
+    if (typeof v === 'string' && v.trim()) {
+      return v.length > 70 ? `${v.slice(0, 70)}…` : v
+    }
+  }
+  return ''
+}
+
+/**
+ * 工具状态行：数据来自 runtime message.parts 里的 tool-call part。
+ * 一行一条，running → spinner，成功 → ✓，失败 → ✕；点整行展开参数与输出。
+ * 视觉对齐 assistant-ui demo 的「Running/Used tool: name ›」。
+ */
+/** 工具 → 批次类别（Claude Code 的动词口径：Read / Edited / Ran / Searched / Used）。 */
+type ToolBatchKind = 'read' | 'edit' | 'cmd' | 'search' | 'web' | 'desktop' | 'other'
+
+const TOOL_BATCH: Record<string, ToolBatchKind> = {
+  read_file: 'read',
+  list_dir: 'read',
+  file_info: 'read',
+  diff_file: 'read',
+  edit_file: 'edit',
+  write_file: 'edit',
+  append_file: 'edit',
+  delete_file: 'edit',
+  run_command: 'cmd',
+  execute_command: 'cmd',
+  shell: 'cmd',
+  bash: 'cmd',
+  grep: 'search',
+  search: 'search',
+  find: 'search',
+  fetch_url: 'web',
+  web_search: 'web',
+  browser_read: 'web',
+}
+
+function toolBatchKind(name?: string): ToolBatchKind {
+  if (!name) return 'other'
+  if (TOOL_BATCH[name]) return TOOL_BATCH[name]
+  if (name.startsWith('desktop_') || name === 'screenshot' || name === 'read_screen') {
+    return 'desktop'
+  }
+  return 'other'
+}
+
+/** 运行中行的动词进行时：Reading / Running / Editing … */
+function toolVerbIng(name?: string): string {
+  switch (toolBatchKind(name)) {
+    case 'read':
+      return 'Reading'
+    case 'edit':
+      return 'Editing'
+    case 'cmd':
+      return 'Running'
+    case 'search':
+      return 'Searching'
+    case 'web':
+      return 'Fetching'
+    case 'desktop':
+      return 'Operating'
+    default:
+      return 'Using'
+  }
+}
+
+/** 编辑类工具的增删行数（后端 args 里的 new_string / old_string）。 */
+function lineCount(text: unknown): number {
+  if (typeof text !== 'string' || !text) return 0
+  return text.split('\n').length
+}
+
+function partFile(p: TurnToolPart): string {
+  const target = toolTargetOf(p.args)
+  return target || p.toolName || 'tool'
+}
+
+/** 一段工具调用 → 单行摘要（行内累积，不新起行）。 */
+function summarizeToolParts(parts: readonly TurnToolPart[]) {
+  const order: ToolBatchKind[] = ['edit', 'cmd', 'read', 'search', 'web', 'desktop', 'other']
+  const stat = new Map<ToolBatchKind, { n: number; failed: number }>()
+  let add = 0
+  let del = 0
+  for (const p of parts) {
+    const kind = toolBatchKind(p.toolName)
+    const cur = stat.get(kind) ?? { n: 0, failed: 0 }
+    cur.n += 1
+    if (p.isError) cur.failed += 1
+    stat.set(kind, cur)
+    if (kind === 'edit') {
+      add += lineCount(p.args.new_string ?? p.args.content ?? p.args.text)
+      del += lineCount(p.args.old_string)
+    }
+  }
+  const pieces: string[] = []
+  for (const kind of order) {
+    const s = stat.get(kind)
+    if (!s || s.n === 0) continue
+    let label: string
+    switch (kind) {
+      case 'edit':
+        label = s.n === 1 ? 'Edited a file' : `Edited ${s.n} files`
+        break
+      case 'cmd':
+        label = `Ran ${s.n} command${s.n === 1 ? '' : 's'}`
+        break
+      case 'read':
+        label = s.n === 1 ? 'Read 1 file' : `Read ${s.n} files`
+        break
+      case 'search':
+        label = 'Searched code'
+        break
+      case 'web':
+        label = `Used the web ${s.n === 1 ? 'once' : `${s.n} times`}`
+        break
+      case 'desktop':
+        label = 'Operated the desktop'
+        break
+      default:
+        label = `Used ${s.n} tool${s.n === 1 ? '' : 's'}`
+    }
+    if (s.failed > 0) label += ` (${s.failed} failed)`
+    pieces.push(label)
+  }
+  const visible = pieces.slice(0, 4)
+  if (pieces.length > 4) visible.push(`and ${pieces.length - 4} more`)
+  return { text: visible.join(', '), add, del }
+}
+
+export function RuntimeToolRows({
+  parts,
+  onApprove,
+  onReject,
+}: {
+  parts: readonly TurnToolPart[]
+  onApprove?: (id: string, tool: string) => void
+  onReject?: (id: string) => void
+}) {
+  const { t } = useLanguage()
+  const [open, setOpen] = useState(false)
+
+  const completed = parts.filter(
+    p => p.status !== 'running' && !(p.approval && p.approval.approved === undefined),
+  )
+  const live = parts.filter(
+    p => p.status === 'running' || (p.approval && p.approval.approved === undefined),
+  )
+  const summary = summarizeToolParts(completed)
+
+  return (
+    <div className="rt-seg">
+      {completed.length > 0 && (
+        <div className={`rt-line${open ? ' open' : ''}`}>
+          <button
+            type="button"
+            className="rt-line-head"
+            aria-expanded={open}
+            onClick={() => setOpen(o => !o)}
+          >
+            <span className="rt-line-text">
+              {summary.text}
+              {(summary.add > 0 || summary.del > 0) && (
+                <>
+                  {' '}
+                  <span className="add">+{summary.add}</span>{' '}
+                  <span className="del">-{summary.del}</span>
+                </>
+              )}
+            </span>
+            <IconChevronRight size={10} className="rt-line-chev" />
+          </button>
+          <div className="rt-line-fold">
+            <div className="rt-line-fold-in">
+              {completed.map(p => (
+                <div
+                  className={`rt-batch-call${p.isError ? ' is-error' : ''}`}
+                  key={p.toolCallId}
+                >
+                  <span className="cn">{p.toolName || 'tool'}</span>
+                  <div className="res">
+                    {partFile(p)}
+                    {p.result !== undefined ? ` · ${String(p.result).slice(0, 120)}` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {live.map(p => {
+        const approval = p.approval
+        const needsApproval = !!approval && approval.approved === undefined
+        return (
+          <React.Fragment key={p.toolCallId}>
+            <div className="rt-line is-running">
+              <span className="rt-line-spin" />
+              <span className="rt-line-text">
+                {toolVerbIng(p.toolName)} <span className="nm">{partFile(p)}</span>
+              </span>
+            </div>
+            {needsApproval && approval?.id && (
+              <div className="rt-tool-approval" role="group" aria-label={t('security.title')}>
+                {approval.reason && (
+                  <div className="rt-tool-approval-reason">{approval.reason}</div>
+                )}
+                <div className="rt-tool-approval-actions">
+                  <button
+                    type="button"
+                    className="rt-tool-approval-btn is-primary"
+                    onClick={() => {
+                      if (approval.id) void approveOnceSecurity(approval.id)
+                      onApprove?.(approval.id ?? '', p.toolName || 'tool')
+                    }}
+                  >
+                    {t('security.allowOnce')}
+                  </button>
+                  <button
+                    type="button"
+                    className="rt-tool-approval-btn"
+                    onClick={() => {
+                      if (approval.id) {
+                        void approveSessionSecurity(approval.id, p.toolName || 'tool')
+                      }
+                      onApprove?.(approval.id ?? '', p.toolName || 'tool')
+                    }}
+                  >
+                    {t('security.allowSession')}
+                  </button>
+                  <button
+                    type="button"
+                    className="rt-tool-approval-btn is-danger"
+                    onClick={() => {
+                      if (approval.id) void rejectSecurity(approval.id)
+                      onReject?.(approval.id ?? '')
+                    }}
+                  >
+                    {t('security.deny')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </React.Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
 export function ChatPanel({
   messages: messageRecords,
   timeline = [],
@@ -366,22 +700,36 @@ export function ChatPanel({
   onCommand,
   mode,
   onSetMode,
+  onModeSwitchError,
   onManageCustomAgents,
+  onOpenResearch,
   onManageExternalAgents,
   onExternalAgentNotice,
   onToggleWorkAgentMode,
   startupStats,
   isWorkflowRunning,
   onOpenSettings,
+  onOpenPalette,
+  onOpenUpdate,
+  updateAvailable,
   appearanceOpen,
   onAppearanceDismiss,
   onRate,
   execIndicator,
   mainExecTitle,
+  planData,
+  taskRuns,
+  workflowStepCount = 0,
+  workflowPanelOpen = false,
+  workflowPaused = false,
+  onToggleWorkflowPanel,
+  onOpenPlanDetails,
   onShowExecTrace,
 }: ChatPanelProps) {
   const messages = useMemo(() => composeAssistantReplies(messageRecords), [messageRecords])
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
+  /** 侧栏页脚的主题切换（harness 页脚右端那枚太阳/月亮）：直接走 ThemeProvider */
+  const { theme, toggleTheme } = useTheme()
   // ── 执行态谓词（同一来源 executionStage 的两个派生，禁止再引入第二个来源）──
   // isProcessing：主循环在迭代中 —— 气泡光标 / 思考条呼吸 / 「发送=追加」提示。
   // backendLocked：后端仍占用（Running ∨ Finalizing）—— 会话 rail 锁 / mode 锁 / 终止按钮。
@@ -396,7 +744,15 @@ export function ChatPanel({
   useEffect(() => {
     if (timeline && timeline.length) processSnapshotRef.current = timeline
   }, [timeline])
-  const processTimeline = timeline && timeline.length ? timeline : processSnapshotRef.current
+  // 冻结快照只在「轮间窗口」生效——收尾后到下一次发送前，过程行继续挂在末条
+  // assistant 上。新回合一开工（isProcessing）即停用：此时 live timeline 已被
+  // handleSend 清空，若继续拿冻结值，新气泡会继承**上一轮**的 turnSegments，
+  // 把上一条回复的正文渲染进新气泡（首个 delta 到达又瞬间换掉），末条回复
+  // 也跟着在「timeline 源 / content 源」之间反复横跳（2026-11-28 实测回归：
+  // 发消息后上一条回复"复制"一份到新气泡，随后消失）。轮中以 live 为准，
+  // 没有 live 数据就是没有——不向上轮借。
+  const processTimeline =
+    timeline && timeline.length ? timeline : isProcessing ? [] : processSnapshotRef.current
 
   // 最后一条 assistant 消息的下标（过程流的挂载点，见 messages.map 内 isLastAssistant）
   const lastAssistantIdx = useMemo(() => {
@@ -405,6 +761,24 @@ export function ChatPanel({
     }
     return -1
   }, [messages])
+
+  // 本回合的 live 气泡是否被 composed 列表隐去（空 content，见
+  // composeAssistantReplies 的过滤：live 且无正文/图片/语音的气泡不渲染）。
+  //
+  // 为什么必须单独判：空 content 的 live 气泡不在 messages 里，于是
+  // lastAssistantIdx 指向的是**上一条已封口的回复**。此时若把本回合的过程流 /
+  // turnSegments / toolParts / planData 挂给它，就会把它的正文整个顶掉——
+  // 2026-11-29 实测（正式版 19:19 构建）：发新消息后上一个回复只剩
+  // "Used 2 tools"、正文消失，本回合封口后 live 气泡出现它又"自己回来"。
+  // 即「回复消失一段时间又恢复」的**另一半方向**（上次修的是冻结快照漏进
+  // 新气泡，这次是 live 数据漏进旧气泡）。
+  //
+  // 为 true 时，所有 isLastAssistant 消费点一律熄火，本回合的过程流改挂
+  // 尾部插槽（.turn-tail-slot，与 ThinkingTailRow 同排）。
+  const liveOwnerHidden = useMemo(
+    () => isLiveTurnOwnerHidden(messageRecords, messages),
+    [messageRecords, messages],
+  )
 
   // 当前正在执行的工具（大王 2026-10-22 定）：气泡执行态提示只跟随**这一条**——
   // 工具结束（成功或失败）立即消失，不等整轮结束。取 timeline 最后一条 running 的
@@ -427,8 +801,7 @@ export function ChatPanel({
   const [pausing, setPausing] = useState(false)
   const [showPauseLocal, setShowPauseLocal] = useState(false)
 
-  // ── 文件预览覆盖层（AI 回复路径点击） ──
-  const [previewPath, setPreviewPath] = useState<string | null>(null)
+  // ── 文件预览：聊天/引用栏/Agent 产物统一进右侧 files 面板，不再全屏覆盖 ──
 
   // ── 远程链接点击 → 统一进 Agent 浏览器（CDP），不再走系统浏览器 ──
   // 2026-10-09 大王定调：点外链的常见动机是「Agent 让我登录某个网站」，登录态必须落在
@@ -441,7 +814,7 @@ export function ChatPanel({
   }, [])
 
   /**
-   * header 浏览器按钮：把 Agent 浏览器（Nuphus 的 CDP 实例）提到前台。
+   * header 浏览器按钮：把 Agent 浏览器（ClawsNext 的 CDP 实例）提到前台。
    *
    * 它与系统浏览器是两件事：外链走 open_external 给人看，这个窗口是 Agent
    * 自动化真正干活的地方（独立 profile）——想看它进行到哪一步时置前。
@@ -457,10 +830,13 @@ export function ChatPanel({
     browserOpeningRef.current = true
     setBrowserOpening(true)
     hudUpdate(t('browser.starting'), 'info')
-    // 默认页 = Nuphus 官网：只在冷启动/空白页时被后端采纳（就地导航，不新开标签）；
+    // 默认页 = 用户配置的官网：只在冷启动/空白页时被后端采纳（就地导航，不新开标签）；
     // Agent 执行中不传——执行里浏览器页就是工作页，唤出绝不导航，防止顶掉正在
     // 自动化的页面。窗口已有真实页面时后端同样忽略此参数。
-    const show = isProcessing ? browserShowWindow() : browserShowWindow('https://www.nuphus.com/')
+    // 默认落地页用用户配置的官网；未配置则开空白页（不跳去别的品牌的站点）
+    const show = isProcessing
+      ? browserShowWindow()
+      : browserShowWindow(loadBrandLinks().website || undefined)
     show
       .catch(e => {
         hudUpdate(friendlyIpcError(e, '打开浏览器失败'), 'warning')
@@ -501,8 +877,8 @@ export function ChatPanel({
    * localStorage 不是响应式的：把它作为 effect 依赖，「用户在设置页换头像」
    * 体现为这两个字符串变化 → effect 重跑 → 重新解析 URL。比自建版本号可靠。
    */
-  const userAvatarPath = localStorage.getItem('nuphus_user_avatar') || ''
-  const nuphusAvatarPath = localStorage.getItem('nuphus_nuphus_avatar') || ''
+  const userAvatarPath = localStorage.getItem('clawsnext_user_avatar') || ''
+  const nuphusAvatarPath = localStorage.getItem('clawsnext_avatar') || ''
 
   /**
    * 预解析自定义头像：本地路径 → 可渲染 URL。
@@ -758,6 +1134,33 @@ export function ChatPanel({
      这里同步展开；收起时回写，保证「收起 → 再按 Ctrl+K」仍是一次有效跳变。
      slash 菜单的 /themes 不走外部态，直接本地开（见 executeSlash）。 */
   const [showAppearance, setShowAppearance] = useState(false)
+  // v4 左栏壳：收起态（宽度动画到 0）与「⋯」菜单开合
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sideMenuOpen, setSideMenuOpen] = useState(false)
+  // 头部 ⋯ 菜单（aui header 的 MoreHorizontal）与它的定位锚点：
+  //   fixed 定位 + getBoundingClientRect，避免被 .chat-panel 的 overflow 裁切。
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
+  const headerMoreRef = useRef<HTMLButtonElement>(null)
+  const sideMenuBtnRef = useRef<HTMLButtonElement>(null)
+
+  /**
+   * fixed 菜单的定位：按触发钮两侧的**剩余空间**决定展开方向。
+   *
+   * 原来只有一种方向——向上（`bottom = innerHeight - r.top + 6`）。那对侧栏底部
+   * 的 ⋯ 是对的（实测触发钮 y=752，上方有 746px），对**顶栏**的 ⋯ 是灾难：
+   * 触发钮就在窗口最上沿（y=6），上方剩余 0px，于是一块 214px 高的菜单从
+   * y=-214 挂到 y=0，整块在窗口外。用户看到的就是「点了没反应」——其实
+   * aria-expanded 确实翻成了 true，只是菜单渲染在看不见的地方（2026-11-26 用
+   * CDP 量到 rect.top=-214 / bottom=0 才定位到）。
+   *
+   * 实现搬到了 ./menuAnchor（要可测：几何这类 bug 源码字符串断言抓不到），
+   * 这里只做 ref → 矩形的一层转接。
+   */
+  const anchorMenu = (el: HTMLElement | null): React.CSSProperties | undefined => {
+    const r = el?.getBoundingClientRect()
+    if (!r) return undefined
+    return menuAnchor({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }, window.innerWidth, window.innerHeight)
+  }
   const appearanceToggleRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (appearanceOpen) setShowAppearance(true)
@@ -779,59 +1182,45 @@ export function ChatPanel({
   // ── 临时对话（Side Chat）──
   // key 由本组件在打开时生成（面板关闭 / 主会话切换即销毁，见 closeSideChat）；
   // 用 ref 镜像一份：关闭路径可能来自事件回调，不能依赖渲染闭包里的旧 state。
-  // 刷新续命：key / 最小化态 / 消息都落 localStorage——webview 刷新不重载 Rust
-  // 进程，后端会话与执行体仍活着，挂回同一个 key 即无缝继续（见 sideChatStorage）。
+  // 刷新续命：key 与消息都落 localStorage——webview 刷新不重载 Rust 进程，
+  // 后端会话与执行体仍活着，挂回同一个 key 即无缝继续（见 sideChatStorage）。
+  //
+  // 2026-11-24：入口搬到顶栏 ⋯ 菜单、面板落点改为右栏 tab（见下方注册处）。
+  // 随之删掉两样只服务旧浮动态的东西：
+  //   · sideChatMinimized / minimizeSideChat / toggleSideChat —— 右栏里
+  //     「最小化」就是切到别的 tab，语义重复；
+  //   · sideChatSending —— 它唯一用途是驱动左下角浮动钮的状态角标，钮已删。
   const [sideChatKey, setSideChatKey] = useState<string | null>(() => loadSideChatKey())
-  /** 收起（最小化）：key 保留、消息保留，只切显示态；左下角入口出状态角标 */
-  const [sideChatMinimized, setSideChatMinimized] = useState(() => loadSideChatMinimized())
-  /** 临时伙伴是否在途执行：驱动左下角入口角标的状态（执行中 / 空闲） */
-  const [sideChatSending, setSideChatSending] = useState(false)
   const sideChatKeyRef = useRef<string | null>(sideChatKey)
   const openSideChat = useCallback(() => {
-    if (sideChatKeyRef.current) {
-      // 已存在（最小化中）→ 原地恢复，不新建会话、不清空消息
-      setSideChatMinimized(false)
-      saveSideChatMinimized(false)
-      return
-    }
+    // 已有会话就不新建、不清空消息：从 ⋯ 菜单再点一次是「回到那一轮」
+    if (sideChatKeyRef.current) return
     const key = crypto.randomUUID()
     sideChatKeyRef.current = key
     setSideChatKey(key)
     saveSideChatKey(key)
-    saveSideChatMinimized(false)
   }, [])
   const closeSideChat = useCallback(() => {
     const key = sideChatKeyRef.current
     sideChatKeyRef.current = null
     setSideChatKey(null)
-    setSideChatMinimized(false)
-    // 在途态上报归零：面板随即卸载，不会再有机会经 onSendingChange 补一个
-    // false——不在此复位的话，左下角入口的「执行中」脉冲会永驻（用户关了窗口
-    // 也消不掉，只能刷新）。关闭销毁的是后端壳，前端这份投影必须同时清。
-    setSideChatSending(false)
     // 后端销毁临时会话（含在途执行）；失败不影响前端关闭
     if (key) {
       clearSideChatStorage(key)
       void sideChatClose(key).catch(err => console.warn('[SideChat] close failed:', err))
     }
   }, [])
-  const minimizeSideChat = useCallback(() => {
-    setSideChatMinimized(true)
-    saveSideChatMinimized(true)
-  }, [])
-  const toggleSideChat = useCallback(() => {
-    if (sideChatKeyRef.current) {
-      setSideChatMinimized(m => {
-        saveSideChatMinimized(!m)
-        return !m
-      })
-    } else openSideChat()
-  }, [openSideChat])
   /** 主会话切换 / 新建成功：临时会话跟随主会话生命周期，一并销毁 */
   const handleChatReplaced = useCallback(() => {
     closeSideChat()
     onChatReplaced?.()
   }, [closeSideChat, onChatReplaced])
+
+  /** ⋯ 菜单的 Side Chat 项：确保有会话，再把右栏切到那个 tab */
+  const openSideChatRail = useCallback(() => {
+    openSideChat()
+    openRailPanel('sidechat')
+  }, [openSideChat])
   const [switchingId, setSwitchingId] = useState<string | null>(null)
   const [modelSwitchError, setModelSwitchError] = useState<string | null>(null)
   const [hoveredProvider, setHoveredProvider] = useState<string | null>(null)
@@ -910,33 +1299,15 @@ export function ChatPanel({
     if (el) el.scrollIntoView({ block: 'nearest' })
   }, [cmdIdx])
 
-  // ── Hints ──
-  const HINTS = useMemo(
-    () => [
-      t('input.hint.shortcuts'),
-      t('input.hint.commandsQueue'),
-      t('input.hint.modes'),
-      t('input.hint.desktop'),
-    ],
-    [t],
-  )
-  const [hintIndex, setHintIndex] = useState(0)
-  const [hintFade, setHintFade] = useState(true)
-  useEffect(() => {
-    const t = setInterval(() => {
-      setHintFade(false)
-      setTimeout(() => {
-        setHintIndex(i => (i + 1) % HINTS.length)
-        setHintFade(true)
-      }, 500)
-    }, 30000)
-    return () => clearInterval(t)
-  }, [HINTS.length])
-
   // ── 当前工作目录（输入框 chip 的展示态）──
   // 数据源为后端配置（preferences 是当前目录与书签的单一事实源）；本组件只持有
   // chip 的展示目录，书签的消费方是会话工作台「项目」行与「创建项目」弹窗。
   const [projectDir, setProjectDir] = useState('')
+  // 顶栏标题用的项目**显示名**（getProjectDir 的 name 字段）。
+  // 为什么不是写死的 "New chat"：新会话本来就没有标题，头部挂一句永不变化的
+  // 英文死值，既没用还撞眼；改成跟当前项目走——「我现在在哪个项目里」是这条
+  // 标题唯一答得上来的问题（2026-11-29 大王定）。
+  const [projectName, setProjectName] = useState('')
 
   // 启动加载当前项目目录（输入框 chip 需在弹窗/切换前即可显示归属文件夹名）
   // + 一次性迁移旧版 localStorage 书签（旧版两套键互不相通 → 合并进后端）。
@@ -948,6 +1319,7 @@ export function ChatPanel({
         const [state, bookmarks] = await Promise.all([getProjectDir(), getProjectBookmarks()])
         if (cancelled) return
         setProjectDir(state.path)
+        setProjectName(state.name)
         const merged = migrateLegacyProjectBookmarks(bookmarks)
         if (merged) await setProjectBookmarksCmd(merged)
       } catch {
@@ -966,6 +1338,7 @@ export function ChatPanel({
     try {
       const state = await setProjectDirCmd(path)
       setProjectDir(state.path)
+      setProjectName(state.name)
       hudUpdate(`项目已切换：${state.name}`, 'info')
       return true
     } catch (e) {
@@ -1010,7 +1383,7 @@ export function ChatPanel({
       // 也要出现在弹窗里（刚创建、尚未选模型的实例必须可见可选），model 空串即可。
       let currentModel = ''
       try {
-        currentModel = localStorage.getItem(`nuphus_current_model_${p.id}`) || ''
+        currentModel = localStorage.getItem(`clawsnext_current_model_${p.id}`) || ''
       } catch {
         /* localStorage 读取失败按未配置处理 */
       }
@@ -1156,7 +1529,7 @@ export function ChatPanel({
         setModelLabel(cfg.model)
         // 同步持久化该 provider 的当前 model,保持与 /models 切换一致
         try {
-          localStorage.setItem(`nuphus_current_model_${cfg.provider}`, cfg.model)
+          localStorage.setItem(`clawsnext_current_model_${cfg.provider}`, cfg.model)
         } catch {
           /* localStorage 写入失败不阻塞切换流程 */
         }
@@ -1297,7 +1670,7 @@ export function ChatPanel({
     })
     return set
   }, [refineSegments, expandedRefineIds])
-  // followReset 回填：useEvents 在 App 层（本组件之上）监听 nuphus-event，
+  // followReset 回填：useEvents 在 App 层（本组件之上）监听 clawsnext-event，
   // execution_started（新轮次恢复跟随后续流式）/ execution_completed（完成瞬间补拉）
   // 都要拉回底部 —— 函数不能经 props 上行，父层下发 followResetRef、本组件把最新闭包
   // 写进去（useEvents 事件时读 .current，与 useEvents 的 refineStateRef 同一思路）。
@@ -1325,12 +1698,12 @@ export function ChatPanel({
 
   // 首次启动引导检测
   useEffect(() => {
-    const done = localStorage.getItem('nuphus_onboarding_done')
+    const done = localStorage.getItem('clawsnext_onboarding_done')
     if (done === 'true') return
     isLlmConfigured()
       .then(ok => {
         if (ok) {
-          localStorage.setItem('nuphus_onboarding_done', 'true')
+          localStorage.setItem('clawsnext_onboarding_done', 'true')
         } else {
           setShowOnboarding(true)
         }
@@ -1362,7 +1735,7 @@ export function ChatPanel({
   const currentModelEfforts = useMemo(() => {
     const id = modelLabel || modelName || ''
     if (!id || !currentProvider) return []
-    return (
+  return (
       allModels.find(m => m.id === id && m.provider === currentProvider)?.reasoning_efforts ?? []
     )
   }, [allModels, modelLabel, modelName, currentProvider])
@@ -1412,7 +1785,7 @@ export function ChatPanel({
       if (text) {
         setInput(prev => (prev ? prev + '\n' + text : text))
         autoResize()
-        // 追加后聚焦输入框并置光标到末尾（右键「问问 Nuphus」/工作流导出体验一致）。
+        // 追加后聚焦输入框并置光标到末尾（右键「问问 ClawsNext」/工作流导出体验一致）。
         // 聚焦语义与引用入栏共用一份实现（inputFocus.ts）——两条链都是
         // 「内容进输入区后焦点交给输入框」。
         requestAnimationFrame(() => focusInputAtEnd(textareaRef.current))
@@ -1663,7 +2036,7 @@ export function ChatPanel({
    * 引用入栏（统一入口）：加 chip + 聚焦输入框、光标置末尾。
    *
    * 两条来源共用：右键菜单「引用这段」（`nuphus:add-quote-reference` 事件）
-   * 与预览浮层「发送给 Agent」（PreviewOverlay.onSendAnnotations）。
+   * 与侧板/其它模块发出的引用事件。
    * 聚焦是必需语义而非锦上添花——同族 append-to-chat 一直聚焦，
    * 引用通道漏了它会让用户入栏后必须再点一次输入框才能打字
    * （仓库 issue #98）。rAF 理由见 inputFocus.ts 头注。
@@ -1726,6 +2099,48 @@ export function ChatPanel({
     },
     [t],
   )
+
+  // ── Side Chat 在右栏的注册 ──
+  // 面板定义必须由**持有会话状态的本组件**注册：sessionKey、销毁回调、
+  // 「送入主对话」的引用通道全在这里，RightRail 拿不到。
+  // 与 tree / tokens 同一套机制（registerRailPanel 返回退订函数），
+  // 依赖一变就重新注册——注册表按同 id 覆盖，不会堆积。
+  // 放在两个 handle* 之后：render 闭包要用它们，const 没有提升。
+  //
+  // 注册是**无条件**的（不管有没有会话）：这样 ⋯ 菜单里点 Side Chat 时
+  // `openRailPanel('sidechat')` 必然命中，不存在「先建会话、等 effect 跑完
+  // 再开面板」的竞态。没有会话时面板自己渲染空态 + 开局钮。
+  useEffect(() => {
+    const unregister = registerRailPanel({
+      id: 'sidechat',
+      label: t('sideChat.railName'),
+      icon: <RailIconSideChat size={14} />,
+      // 排在 tools（15）之后：它是最后一个槽，也最「重」
+      order: 16,
+      render: (): ReactNode => (
+        <RailSideChatPanel
+          sessionKey={sideChatKey}
+          modelName={modelName}
+          onClose={closeSideChat}
+          onStart={openSideChat}
+          onSendToMain={handleSideChatToMain}
+          onSubmitToMain={handleSideChatSubmit}
+          mainExecTitle={mainExecTitle}
+          t={t}
+        />
+      ),
+    })
+    return unregister
+  }, [
+    t,
+    sideChatKey,
+    modelName,
+    closeSideChat,
+    openSideChat,
+    handleSideChatToMain,
+    handleSideChatSubmit,
+    mainExecTitle,
+  ])
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -1905,107 +2320,679 @@ export function ChatPanel({
     }
   }
 
-  return (
-    <div className="chat-panel">
-      {/* ── Session Rail：面板级左缘挂载（收起态 = 左缘一枚色块，点击滑出左侧抽屉）── */}
-      {onChatReplaced && (
-        <SessionRail
-          onSessionChanged={handleChatReplaced}
-          onNewChat={onNewChat}
-          onSwitchProjectDir={switchProject}
-          onModeSwitched={onModeSwitched}
-          // rail 锁定直接来自唯一执行态（Running ∨ Finalizing 都锁），
-          // 不再与 can_switch 做 OR 派生（见 SessionRail.hardLocked）
-          locked={backendLocked}
-          mood={mood}
-        />
-      )}
-      {/* ── 临时伙伴（Side Chat）：从对话区左侧滑出的一次性 Agent 面板 ──
-           绝对定位浮在消息区之上（.scp-panel），不挤压主对话布局；
-           跟随主会话生命周期：面板关闭 / 会话切换即销毁（closeSideChat）。 */}
-      {sideChatKey && (
-        <SideChatPanel
-          sessionKey={sideChatKey}
-          modelName={modelName}
-          onClose={closeSideChat}
-          onMinimize={minimizeSideChat}
-          minimized={sideChatMinimized}
-          onSendToMain={handleSideChatToMain}
-          onSubmitToMain={handleSideChatSubmit}
-          mainExecTitle={mainExecTitle}
-          onSendingChange={setSideChatSending}
-        />
-      )}
-      {/* ── 临时伙伴入口：对话窗口左下角浮动 ──
-           刻意不放输入框操作组（那里只放 + / 语音 / 发送）；放在左缘，避开
-           输入栏的固定几何（.chat-input-area 居中且 min-width 800px）。
-           收起（最小化）不销毁会话，只切显示态——此时按钮出角标提示「有未处理的
-           临时对话」，点一下原地恢复。 */}
-      <button
-        type="button"
-        className={`chat-side-chat-fab${sideChatKey ? ' is-open' : ''}${
-          sideChatSending ? ' is-busy' : ''
-        }`}
-        aria-label={t('sideChat.title')}
-        title={t('sideChat.title')}
-        onClick={toggleSideChat}
-      >
-        <IconBot size={18} />
-        {/* 状态角标：有会话即亮。is-busy = 执行中（脉冲强调色），is-idle = 空闲
-            （中性灰）——刻意不用错误红，避免被误读为异常。面板打开时被面板
-            （z-60）遮住也无妨：展开态用户直接看得见过程。 */}
-        {sideChatKey && (
-          <span className={`chat-side-chat-badge${sideChatSending ? ' is-busy' : ' is-idle'}`} />
-        )}
-      </button>
-      {/* ── Chat Header：右上角按钮列（设置 + 外观）──
-          齿轮 = 全应用唯一设置入口（打开设置中心弹窗）；
-          调色板 = 外观浮窗（主题 / 微调 / 我的主题 / 语言，非模态常驻）。 */}
-      <div className="chat-header">
-        {/* 左上角：App 层组合的常驻 chrome 槽位（Exec 执行指示器）。
-            内部元素以 absolute 落位，故不会把 header 撑高（右侧三钮位置零变化）。 */}
-        <div className="chat-header-left">{execIndicator}</div>
-        {/* island 落点锚点：左右两组之间的中央留白（几何见 styles/app-pill.css 的
-            .island-slot：绝对定位铺满 header 的 padding box 并 flex 居中，不参与
-            space-between 排布 → 两侧内容位置不变）。
-            AppIsland 经 portal 渲染到这里；锚点不存在时（聊天视图未挂载）岛按
-            锚点优先级回落 —— 见 ui/islandChannel.ts 的「落点锚点」。 */}
+  /* 头部节点：优先投影到顶栏插槽（见 shell/TitleBarSlot）。没有插槽时
+     （单测只渲染 ChatPanel / 顶栏尚未挂载）就地降级渲染 —— 收起展开侧栏、
+     更多菜单、右栏开关都挂在这上面，绝不能整块消失。 */
+  /**
+ * 工具名 → 思考球形态（StatG2 的 TOOL_THINK 口径，按 Nuphus 自己的工具名重列）。
+ *
+ * 未登记的工具走兜底 `connecting`——球不该因为叫不出名字就退回默认态。
+ * 键名与后端 `src/tools/definitions/*` 的 `name:` 一致（Read / Write / Edit 是首字母
+ * 大写的那个口径，不是 read_file）。
+ */
+const TOOL_THINK: Record<string, OrbState> = {
+  // 读 / 查：环视扫过
+  Read: 'searching',
+  ListDir: 'searching',
+  Glob: 'searching',
+  Grep: 'searching',
+  FilesInfo: 'searching',
+  Diff: 'searching',
+  memory_search: 'searching',
+  memory_recent: 'searching',
+  memory_session_context: 'searching',
+  memory_stats: 'searching',
+  knowledge_search: 'searching',
+  annotation_search: 'searching',
+  search_timeline: 'searching',
+  recent_timeline: 'searching',
+  session_context: 'searching',
+  skill_query: 'searching',
+  skill_read: 'searching',
+  experience_query: 'searching',
+  web_search: 'searching',
+  web_extract: 'searching',
+  http_request: 'searching',
+  // 写 / 改：塑形
+  Write: 'shaping',
+  Edit: 'shaping',
+  Append: 'shaping',
+  CreateDir: 'shaping',
+  Delete: 'shaping',
+  Rename: 'shaping',
+  Copy: 'shaping',
+  RemoveDir: 'shaping',
+  memory_update: 'shaping',
+  annotation_add: 'shaping',
+  annotation_remove: 'shaping',
+  tenet_add: 'shaping',
+  experience_save: 'shaping',
+  experience_delete: 'shaping',
+  ui_maps_save_experience: 'shaping',
+  ui_maps_save_screen: 'shaping',
+  // 跑命令：解谜
+  system_shell: 'solving',
+  execute_shell: 'solving',
+  process_list: 'solving',
+  process_kill: 'solving',
+  system_sleep: 'solving',
+  // 浏览器 / 桌面：勘察
+  browser_goto: 'working',
+  browser_click: 'working',
+  browser_fill: 'working',
+  browser_eval: 'working',
+  browser_screenshot: 'working',
+  browser_extract: 'working',
+  desktop_screenshot: 'working',
+  desktop_vision: 'working',
+  desktop_perceive: 'working',
+  desktop_mouse: 'working',
+  desktop_input: 'working',
+  desktop_semantic_observe: 'working',
+  desktop_semantic_candidate: 'working',
+  desktop_semantic_execute: 'working',
+  desktop_agent_step: 'working',
+  // 派发 / 委派 / 计划：编织
+  task_dispatch: 'weaving',
+  agent_dispatch: 'weaving',
+  side_chat_dispatch: 'weaving',
+  delegate_agent: 'weaving',
+  sub_task: 'weaving',
+  planner_create: 'weaving',
+  planner_parse: 'weaving',
+  planner_list: 'weaving',
+  planner_archive: 'weaving',
+  schedule_cron: 'weaving',
+  workflow_run: 'weaving',
+  workflow_validate: 'weaving',
+  // 兜底：外挂能力接通中
+  mcp_call: 'connecting',
+  mcp_list_tools: 'connecting',
+}
+/** 同屏多工具时的形态优先级（从高到低） */
+const ORB_PRIORITY: readonly OrbState[] = [
+  'solving',
+  'working',
+  'searching',
+  'shaping',
+  'connecting',
+  'weaving',
+]
+
+/* 主区顶栏（方案 B）：整窗顶部只有这一条 40px 带 —— 左侧是侧栏的品牌行，
+     这里是会话名 + 更多菜单 + 右栏开关 + 窗口控制。 */
+  // 右栏开合状态由 RightRail 单向镜像过来：图标方向与 aria-expanded 都按它走。
+  const railOpen = useRailPanelOpen()
+  /**
+   * runtime 视角的 messages：在原 ChatMessage 映射结果上，把**当前回合**的
+   * 工具调用（timeline tool_call）挂到最后一条 assistant 消息的 content 里，
+   * 形状就是 assistant-ui 的 tool-call part。渲染侧从 message.parts 读，
+   * 数据源仍是 useEvents 写的 timeline，没有第二份状态。
+   */
+  const runtimeMessages = useMemo(() => {
+    // 安全审批（security_check）挂到同名工具 part 上，渲染成内联审批卡。
+    const toolParts = attachSecurityApproval(timelineToToolParts(processTimeline), security)
+    return messages.map((m, idx) => {
+      const base = convertChatMessage(m)
+      // live 气泡被隐去时 lastAssistantIdx 指的是上一条已封口回复，绝不可把
+      // 本回合的 toolParts 注入它（会把它的正文挤成 "Used 2 tools" 一行，
+      // 2026-11-29 实测）——见 liveOwnerHidden 注释。
+      if (
+        m.role !== 'assistant' ||
+        idx !== lastAssistantIdx ||
+        liveOwnerHidden ||
+        toolParts.length === 0
+      )
+        return base
+      const content = Array.isArray(base.content) ? base.content : []
+      return { ...base, content: [...toolParts, ...content] }
+    })
+  }, [messages, processTimeline, lastAssistantIdx, liveOwnerHidden, security])
+
+  // 内联审批卡接管时，输入栏那枚模态 SecurityPrompt 不再重复弹。
+  const hasRuntimeToolRows = processTimeline.some(e => e.kind === 'tool_call')
+
+  /* ── 尾部思考行（StatG 口径）的数据 ──
+     thinking 段只来自本回合 timeline（后端不把 reasoning 写进消息正文）；
+     耗时由 ThinkingTailRow 自行按 resolveTurnDuration 走表（本组件不持有计时）。 */
+  const reasoningText = useMemo(
+    () =>
+      processTimeline
+        .filter(e => e.kind === 'thinking')
+        .map(e => e.text || '')
+        .join(''),
+    [processTimeline],
+  )
+  const runningToolCount = processTimeline.filter(
+    e => e.kind === 'tool_call' && e.status === 'running',
+  ).length
+  /* 当前回合的交错流：工具段（单行累积）/ 中间结论文本段，按 timeline 顺序。
+     thinking 不在其中（尾部思考行承担），history 没 timeline 时回落到 msg.content。 */
+  const turnSegments = useMemo(
+    () => buildTurnSegments(processTimeline, security),
+    [processTimeline, security],
+  )
+  const hasStreamedText = processTimeline.some(e => e.kind === 'text' && !!e.text?.trim())
+  /* 球形态：由「正在跑的工具」决定（StatG2 的 TOOL_THINK 口径搬过来）。
+     官方包给九态，此前这里只用了 weaving / solving / composing 三态，
+     working / searching / shaping / connecting 四种形态从未出现过。 */
+  const runningToolNames = useMemo(
+    () =>
+      processTimeline
+        .filter(e => e.kind === 'tool_call' && e.status === 'running')
+        .map(e => e.toolName || ''),
+    [processTimeline],
+  )
+  const thinkingOrbState = useMemo<OrbState>(() => {
+    // 一轮里可能同时跑多个工具，球只能显示一个形态 → 按优先级从高到低取第一个命中，
+    // 取最能说明「此刻在干什么」的那个。
+    for (const state of ORB_PRIORITY) {
+      if (runningToolNames.some(n => TOOL_THINK[n] === state)) return state
+    }
+    // 有工具在跑但没登记 → 兜底 connecting（外挂能力接通中）
+    if (runningToolNames.length > 0) return 'connecting'
+    return hasStreamedText && isProcessing ? 'composing' : 'weaving'
+  }, [runningToolNames, hasStreamedText, isProcessing])
+  // 正文末尾**不放任何尾部节点**（2026-11-21 大王定案）：
+  // 原先这里挂一枚打字光标「|」，用户实拍把它认成旧版 nuphus 的加载动画，要求换成
+  // 思考球；又确认「去掉 |」——球只留在尾部状态行行首，正文末尾保持干净。
+  // 连带修掉一个泄漏：新回合 execution_started 会清空 timeline（turnSegments 为空），
+  // 末条 assistant 落进历史渲染分支，旧代码无条件挂 tailSlot → 光标/球跑到上一轮
+  // 已定稿的答复句末（实拍：回复显示「用时 3.7s」，句末仍有一根闪烁光标）。
+  // 现整条链上不再有尾部节点，泄漏面随之消失。
+  // 计时也已随状态下放到 ThinkingTailRow：本组件不再每 100ms setState。
+
+  /**
+   * 当前回合是否仍在主循环里 —— 尾部思考行的唯一显隐判据。
+   *
+   * `executionStage === 'running'`：主循环在迭代中。finalizing（主循环已退出、后端在
+   * 收尾）与已完成都不算——状态行只描述「正在进行」，停了就该消失。发送侧仍由
+   * ChatInputBar 按 finalizing 拒收，两者不混成一个开关。
+   *
+   * `turnMeta?.durationMs == null`：本轮未封口。已封口说明后端给出了权威总耗时，
+   * 计时该定格（resolveTurnDuration 也优先取它），行不该继续显示。
+   *
+   * 注意这里**不判断归属**：行挂在消息流末尾（.turn-tail-slot），不属于任何一条气泡，
+   * 所以不需要「哪条消息属于本回合」这种判据。曾经挂在气泡内，因而需要
+   * `msg.meta.startedAtMs === turnMeta.startedAtMs`——那条路已经废了，原因见
+   * .chat-messages-inner 内 turn-tail-slot 处的注释（空 content 气泡整条不渲染）。
+   */
+  const turnLive = executionStage === 'running' && turnMeta?.durationMs == null
+
+  /**
+   * assistant-ui runtime（external store 模式）：
+   * - messages / isRunning 都来自 App 的现有状态，**不接管**发送与取消；
+   *   气泡、refine、过程流仍由 useSession + useEvents 写，runtime 只读。
+   * - onNew 仅为 runtime 的 composer / 建议入口留的出口，走同一条 onSend；
+   *   现有 ChatInputBar 仍直接调 onSend，两边行为一致。
+   */
+  const chatRuntime = useExternalStoreRuntime<ThreadMessageLike>({
+    messages: runtimeMessages,
+    isRunning: executionStage === 'running',
+    convertMessage: m => m,
+    // 开场胶囊交给 runtime 的 suggestions 通道：渲染侧走 ThreadPrimitive.Suggestions，
+    // 点击仍调 onSend（external store 里 runtime 不接管发送）。
+    suggestions: (SUGGESTIONS[lang] ?? SUGGESTIONS.zh).map(prompt => ({ prompt })),
+    onNew: async (m: AppendMessage) => {
+      const text = m.content
+        .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+        .map(p => p.text)
+        .join('')
+      if (text.trim()) await onSend(text)
+    },
+  })
+  /* 消息行渲染器：由 assistant-ui ThreadPrimitive.Messages 按消息 id 调用。
+     原先是 messages.map 的内联回调，整段原样搬出 —— 300 行气泡 JSX
+     （图片 / 引用 chip / 评分 / 回溯 / refine 折叠）一行不改。 */
+  const renderMessageRow = (
+    msg: ChatMessage,
+    idx: number,
+    toolParts: readonly RuntimePart[] = [],
+  ) => {
+                      // Refine 折叠：未展开的 refine 前历史消息跳过渲染（小巧折叠条代替），
+                      // 解决多轮 refine 后前端历史气泡累积卡顿。
+                      if (collapsedBeforeIds.has(idx)) return null
+                      // Refine message → render SessionDivider, skip normal message-row
+                      if (msg.role === 'refine') {
+                        const seg = refineSegments.find(s => s.refineId === msg.id)
+                        const segExpanded = expandedRefineIds.has(msg.id)
+                        return (
+                          <React.Fragment key={msg.id}>
+                            {seg && seg.count > 0 && !segExpanded && !seg.streaming && (
+                              <RefineCollapseBar
+                                count={seg.count}
+                                expanded={false}
+                                onToggle={() => toggleRefineExpand(msg.id)}
+                              />
+                            )}
+                            <SessionDivider
+                              summary={msg.refineStatus === 'completed' ? msg.content : ''}
+                              messageCount={msg.messageCount ?? 0}
+                              sessionId={msg.sessionId ?? ''}
+                              anchorId={msg.id}
+                              streamingContent={
+                                msg.refineStatus === 'streaming' ? msg.content || null : null
+                              }
+                            />
+                          </React.Fragment>
+                        )
+                      }
+  const isCurrentAgent = msg.role === 'assistant' && idx === messages.length - 1
+                        // 最后一条 assistant 消息：过程流挂在它上面，而不是「数组最后
+                        // 一项」——回合结束后系统可能再追加消息（例如中断提示），
+                        // 挂在末位会让过程行一结束就消失。
+                        const isLastAssistant = msg.role === 'assistant' && idx === lastAssistantIdx
+                      // Avatar settings
+                      const showAvatar = localStorage.getItem('clawsnext_show_avatar') === 'true'
+                      // 是否配了皮肤背景：气泡底色（--msg-*-bg）是不透明实色，背景图下
+                      // 会盖住图；`with-skin` 让气泡改用 glass-bg 半透明，让背景透出来
+                      // （见 chat-messages.css 的 .message-bubble.with-skin）。仅此一处消费。
+                      const skinBg = localStorage.getItem('clawsnext_skin_bg') || ''
+
+                      // 自定义头像的**可渲染 URL** 由顶层预解析（avatarUrls）—— 异步，
+                      // 不能在消息渲染热路径里同步取；无自定义头像时用字母头像
+                      const AvatarComp =
+                        msg.role === 'user' ? (
+                          avatarUrls.user ? (
+                            <img src={avatarUrls.user} alt="" className="msg-avatar-img" />
+                          ) : (
+                            <LetterAvatar letter="U" size={36} />
+                          )
+                        ) : avatarUrls.nuphus ? (
+                          <img src={avatarUrls.nuphus} alt="" className="msg-avatar-img" />
+                        ) : (
+                          <LetterAvatar letter="A" size={36} />
+                        )
+
+                      return (
+                        <React.Fragment key={`row-${msg.id}`}>
+                          {/* 过程流（StatG 式行式过程流）：过程行 / 任务行 / 合计行 /
+                              常驻状态行，落在消息流里、最终答复之前。 */}
+                          {/* live 气泡被隐去时熄火：挂点会是上一条已封口回复，
+                              把本回合过程流渲染到它身上（2026-11-29 实测回归）。
+                              该窗口内过程流改挂 .turn-tail-slot。 */}
+                          {isLastAssistant && !liveOwnerHidden && (
+                            <ProcessStream
+                              /* 工具调用已作为 tool-call part 进入消息正文（批次行）；
+                                 thinking 已由正文尾部的 ThinkingTailRow 承担，
+                                 过程流只留 task / reminder，避免同一段渲染两遍。 */
+                              timeline={processTimeline.filter(
+                                e => e.kind !== 'tool_call' && e.kind !== 'thinking',
+                              )}
+                              toolCallCount={turnMeta?.toolCalls}
+                              isThinking={isProcessing}
+                              completed={!isProcessing && processTimeline.length > 0}
+                              onExpand={() => onShowExecTrace?.(processTimeline)}
+                            />
+                          )}
+                          <div
+                            key={msg.id}
+                            id={msg.role === 'user' ? `turn-anchor-${msg.id}` : undefined}
+                            className={`message-row ${msg.role} ${showAvatar ? 'with-avatar' : ''}`}
+                          >
+                            {msg.role === 'assistant' && showAvatar && (
+                              <div className="message-avatar">{AvatarComp}</div>
+                            )}
+                            <div
+                              className={`message-bubble ${msg.role} ${showAvatar ? 'with-avatar' : ''} ${skinBg ? 'with-skin' : ''}`}
+                            >
+                              <div className="message-header">
+                                <span className={`message-label ${msg.role}`}>
+                                  {msg.role === 'user' ? (
+                                    relation.userLabel
+                                  ) : msg.role === 'assistant' ? (
+                                    relation.assistantName
+                                  ) : (
+                                    <span style={{ color: 'var(--warning)' }}>
+                                      {t('chat.systemLabel')}
+                                    </span>
+                                  )}
+                                </span>
+                                {msg.sourceLabel && (
+                                  <span
+                                    className="message-source-badge"
+                                    title={`来自插件 ${msg.sourceLabel}`}
+                                  >
+                                    {msg.sourceLabel}
+                                  </span>
+                                )}
+                                <span className="message-time">
+                                  {new Date(msg.timestamp).toLocaleTimeString()}
+                                </span>
+                              </div>
+                              {/* 工具状态行：来自 runtime 的 tool-call part（本回合），
+                                  在正文之前逐条列出 —— running / ✓ / ✕ + 可展开详情。 */}
+                              {/* 工具行不再单独置顶：当前回合按 timeline 顺序在正文里
+                                  交错渲染（turnSegments），工具段各自成行。 */}
+                              <div className={`message-content ${msg.role}`}>
+                                {/* ── 图片附件：capability/none 时图片走路径注入，
+                                        主模型上下文不含图片 → 占位而非破图 ── */}
+                                {msg.images &&
+                                  msg.images.length > 0 &&
+                                  (showsImagesInline(visionResolution) ? (
+                                    <div className="msg-images">
+                                      {msg.images.map((img, i) => (
+                                        <img
+                                          key={i}
+                                          src={img}
+                                          alt={`图片 ${i + 1}`}
+                                          className="msg-image"
+                                          onClick={() => setLightboxUrl(img)}
+                                          onError={e => {
+                                            ;(e.target as HTMLImageElement).style.display = 'none'
+                                          }}
+                                        />
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <VisionHint resolution={visionResolution} variant="bubble" />
+                                  ))}
+                                {/* ── 内容引用（quote/skill/knowledge/workflow）──
+                                    正文上方展示，先看引用的哪段、再看提问，符合阅读顺序。
+                                    quote 只截断显示、全文进 title：引文上限 2000 字符，
+                                    在气泡内铺全文会撑爆布局（发送时后端注入的是 label 全文）。 */}
+                                {msg.references &&
+                                  msg.references.some(r => r.type !== 'capture') && (
+                                    <div className="msg-refs">
+                                      {msg.references
+                                        .filter(r => r.type !== 'capture')
+                                        .map((r, i) => {
+                                          const short =
+                                            r.label.length > 60
+                                              ? r.label.slice(0, 60) + '…'
+                                              : r.label
+                                          return (
+                                            <span
+                                              key={`ref-${r.type}-${r.id}-${i}`}
+                                              className={`msg-ref-chip msg-ref-chip--${r.type}`}
+                                              title={r.label}
+                                            >
+                                              <span
+                                                className="msg-ref-chip-icon"
+                                                aria-hidden="true"
+                                              >
+                                                <RefIcon type={r.type} size={12} />
+                                              </span>
+                                              <span className="msg-ref-chip-label">{short}</span>
+                                            </span>
+                                          )
+                                        })}
+                                    </div>
+                                  )}
+                                {/* ── 截图引用（桌面工具条截图：本地文件路径经 asset 协议显示）── */}
+                                {msg.references &&
+                                  msg.references.some(r => r.type === 'capture') && (
+                                    <div className="msg-images">
+                                      {msg.references
+                                        .filter(r => r.type === 'capture')
+                                        .map((r, i) => {
+                                          const src = r.meta?.base64 || toAssetUrl(r.id)
+                                          if (!src) return null
+                                          return (
+                                            <img
+                                              key={`cap-${i}`}
+                                              src={src}
+                                              data-file-path={r.id}
+                                              alt={r.label || `截图 ${i + 1}`}
+                                              className="msg-image"
+                                              onClick={() => setLightboxUrl(src)}
+                                              onError={e => {
+                                                ;(e.target as HTMLImageElement).style.display =
+                                                  'none'
+                                              }}
+                                            />
+                                          )
+                                        })}
+                                    </div>
+                                  )}
+                                {/* ── 音频附件 ── */}
+                                {msg.audio && msg.audio.length > 0 && (
+                                  <div className="msg-audio-list">
+                                    {msg.audio.map((aud, i) => (
+                                      <audio
+                                        key={i}
+                                        controls
+                                        className="msg-audio"
+                                        preload="metadata"
+                                      >
+                                        <source src={aud} />
+                                      </audio>
+                                    ))}
+                                  </div>
+                                )}
+                                {/* ── 文本内容 ──
+                                    当前回合走「交错流」：工具段 / 中间结论 / 最终答复按
+                                    timeline 顺序排列，工具段两两之间的调用合成同一行累积显示。
+                                    历史消息没有 timeline，回落到 msg.content。 */}
+                                {msg.role === 'assistant' &&
+                                isLastAssistant &&
+                                !liveOwnerHidden &&
+                                turnSegments.length > 0 ? (
+                                  <>
+                                    {turnSegments.map((seg, segIdx) => {
+                                      if (seg.kind !== 'text') {
+                                        return (
+                                          <RuntimeToolRows
+                                            key={seg.id}
+                                            parts={seg.parts}
+                                            onApprove={id => onApproveSecurity?.(id)}
+                                            onReject={id => onRejectSecurity?.(id)}
+                                          />
+                                        )
+                                      }
+                                      const isFinal = segIdx === turnSegments.length - 1
+                                      // 流式期间末段走轻量渲染（纯分段），完成后换回完整
+                                      // Markdown——否则每个 token 都要把整篇全文重新解析一遍。
+                                      const body = isFinal && isProcessing ? (
+                                        <StreamingPlain content={seg.text} />
+                                      ) : (
+                                        <MarkdownContent
+                                          content={seg.text}
+                                          onFileClick={openRailFile}
+                                          onUrlClick={openUrl}
+                                        />
+                                      )
+                                      // 最终答复（末段）保持正文口径；夹在工具调用之间的
+                                      // 过程性文本降一级字号与灰度（v58 A 方案），
+                                      // 让「中间结论」与「交付结论」一眼分得开。
+                                      return isFinal ? (
+                                        <React.Fragment key={seg.id}>{body}</React.Fragment>
+                                      ) : (
+                                        <div key={seg.id} className="turn-seg-inter">
+                                          {body}
+                                        </div>
+                                      )
+                                    })}
+                                  </>
+                                ) : msg.role === 'assistant' ? (
+                                  msg.content.trim() ? (
+                                    <MarkdownContent
+                                      content={msg.content}
+                                      onFileClick={openRailFile}
+                                      onUrlClick={openUrl}
+                                    />
+                                  ) : (
+                                    // 已封口但无正文（完成事件丢失 / 只走 reasoning
+                                    // 通道 / 首 token 前被打断）：保留气泡 + 弱化占位，
+                                    // 绝不渲染成空白盒——用户需要看到「这一轮存在」
+                                    // （meta 条的耗时/步数仍可读）。
+                                    <span className="msg-empty-note">
+                                      {t('chat.emptyTurnNote')}
+                                    </span>
+                                  )
+                                ) : msg.content ? (
+                                  <span className="msg-plain-text">{msg.content}</span>
+                                ) : null}
+                                {/* ── 计划内联卡片（plan 流式记录）──
+                                    只挂最后一条 assistant：计划属于创建它的那一轮
+                                    （useEvents 在新回合 execution_started 归零，新会话
+                                    同样归零），任务执行状态随 task_runs 快照实时刷新——
+                                    状态由服务端台账写，不靠模型自报。完整详情经卡片
+                                    上的「展开」按需打开，不自动弹窗。 */}
+                                {msg.role === 'assistant' &&
+                                  isLastAssistant &&
+                                  !liveOwnerHidden &&
+                                  planData && (
+                                  <PlanInlineCard
+                                    plan={planData}
+                                    runs={taskRuns ?? []}
+                                    onOpenDetails={onOpenPlanDetails}
+                                  />
+                                )}
+                              </div>
+                              {/* 尾部思考行原先挂在这里（消息气泡内）。已整体移到消息流
+                                  末尾（见 .chat-messages-inner 内的 turn-tail-slot）——
+                                  气泡内挂法依赖「有一条 assistant 消息」，而 assistant-ui 的
+                                  fromThreadMessageLike 会把空文本 part 丢掉
+                                  （`if (!part.text.trim()) return null`），content 为 '' 的流式
+                                  气泡整条不渲染。发送空窗 / execution_started 之后、首 token
+                                  之前，恰好就是空 content → 行与球一起消失（2026-11-22 实测：
+                                  发消息后界面什么都没有）。挂到消息流末尾就不再依赖气泡存在。 */}
+                              {msg.role === 'assistant' && (
+                                <div className="message-footer-row">
+                                  {/* ── 本轮元数据（耗时 / 令牌 / 步数）──
+                                       常驻：不随 hover——执行中也能看到耗时/步数实时在涨。
+                                       数据源 = ChatMessage.meta（后端 TurnMeta）：实时轮次由
+                                       useEvents 写入、历史由 applyHistory 还原。
+                                       空数据由组件判空后不渲染，不留空位。 */}
+                                  <TurnMetaBar
+                                    meta={msg.meta}
+                                    activeTool={activeTool}
+                                    className="turn-meta-bar--actions"
+                                  />
+                                  {/* 动作按钮（复制/点评/执行回溯）跟在执行数据后，同行显示
+                                      （2026-10-24 大王定；执行完成才显示） */}
+                                  {!(isCurrentAgent && isProcessing) && (
+                                    <div className="message-actions">
+                                      <IconButton
+                                        variant="msg-action"
+                                        label="复制"
+                                        title={copiedMsgId === msg.id ? '已复制' : '复制内容'}
+                                        onClick={() => handleCopy(msg.id, msg.content)}
+                                      >
+                                        {copiedMsgId === msg.id ? (
+                                          <IconCheck size={14} />
+                                        ) : (
+                                          <IconCopy size={14} />
+                                        )}
+                                      </IconButton>
+                                      <IconButton
+                                        variant="msg-action"
+                                        label="点评"
+                                        title="点评"
+                                        onClick={() => {
+                                          const userMsg =
+                                            [...messages.slice(0, idx)]
+                                              .reverse()
+                                              .find(m => m.role === 'user')?.content ?? ''
+                                          setRatingMsg({
+                                            id: msg.id,
+                                            content: msg.content,
+                                            userQuestion: userMsg,
+                                          })
+                                        }}
+                                      >
+                                        <IconStar size={14} />
+                                      </IconButton>
+                                      {msg.traceItems && msg.traceItems.length > 0 && (
+                                        <IconButton
+                                          variant="msg-action"
+                                          label="执行回溯"
+                                          title="查看该轮执行过程"
+                                          onClick={() => onShowExecTrace?.(msg.traceItems!)}
+                                        >
+                                          <IconHistory size={14} />
+                                        </IconButton>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              {/* user 消息首轮 LLM 失败：hover 显示重试（优雅停止气泡无此标记） */}
+                              {msg.role === 'user' && msg.failed && !isProcessing && onRetry && (
+                                <div className="message-retry-user">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleRetry(msg)}
+                                  >
+                                    {t('chat.retry')}
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                            {msg.role === 'user' && showAvatar && (
+                              <div className="message-avatar user-side">{AvatarComp}</div>
+                            )}
+                          </div>
+                        </React.Fragment>
+                      )
+  }
+
+  const headerNode = (
+      /* data-tauri-drag-region="deep"：整条 40px 顶栏都是窗口拖动区。
+         Tauri 2.11 的 drag.js 会向上走 composedPath，碰到 button / a / input
+         等可点击元素且自身没有该属性时视为「不可拖」，所以按钮照常点击。
+         删掉的 TitleBar 曾承担这个职责，换成单条顶栏后漏了，窗口拖不动。 */
+      <div className="chat-header" data-tauri-drag-region="deep">
+        <div className="chat-header-left">
+          {/* 侧栏收起态下的展开入口（收起后侧栏顶行也不可见了，只能在这里） */}
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              className="chat-header-expand-btn"
+              title={t('sidebar.expand')}
+              aria-label={t('sidebar.expand')}
+              onClick={() => setSidebarCollapsed(false)}
+            >
+              <IconPanelToggle size={16} side="left" dir="right" />
+            </button>
+          )}
+          {/* 顶栏标题：当前**项目名**（原先是写死的 "New chat" 死值）。
+              新会话没有标题，与其挂一句永不变化的英文，不如显示「我在哪个项目」。
+              兜底链：项目显示名 → 目录 basename → 空（getProjectDir 失败的极端情况，
+              头部其余元素不受影响）。 */}
+          <h2 className="chat-header-title">
+            {projectName || projectDir.split(/[\\/]/).filter(Boolean).pop() || ''}
+          </h2>
+        </div>
+        {/* island 落点锚点：左右两组之间的中央留白（几何见 styles/app-pill.css）。 */}
         <div className="island-slot" ref={setIslandAnchor} />
-        {/* 右侧按钮列：设置（齿轮）→ 外观（调色板）→ 浏览器（罗盘）纵向同一 DOM 排布；
-            refine chip 有值时挂在这一列尾部自然下延 —— 它原先 absolute 在
-            header 外（top:50px/right:16px/z-index:20），与 header 内的其它浮层
-            互相抢层级；并入本列后改为 in-flow，z-index 竞争随之消失 */}
         <div className="chat-header-right">
+          <WorkflowHeaderButton
+            stepCount={workflowStepCount}
+            open={workflowPanelOpen}
+            paused={workflowPaused}
+            onToggle={() => onToggleWorkflowPanel?.()}
+          />
+          <TaskSummary
+            tasks={taskRuns ?? []}
+            onOpenTrace={
+              onShowExecTrace ? () => onShowExecTrace(processTimeline) : undefined
+            }
+          />
           <button
-            className="chat-header-settings-btn"
-            aria-label={t('app.settings')}
-            onClick={() => onOpenSettings?.()}
+            type="button"
+            ref={headerMoreRef}
+            className="chat-header-btn"
+            aria-label={t('chat.more')}
+            title={t('chat.more')}
+            aria-haspopup="menu"
+            aria-expanded={headerMenuOpen}
+            onClick={() => setHeaderMenuOpen(o => !o)}
           >
-            <IconSettings size={15} />
-            <span className="chat-header-btn-label">{t('app.settings')}</span>
+            <IconMoreHorizontal size={16} strokeWidth={1.6} />
           </button>
+          {/* ⤢ = 右侧面板开合：图标方向、文案与 aria-expanded 都跟随真实状态 */}
           <button
-            ref={appearanceToggleRef}
-            className="chat-header-appearance-btn"
-            aria-label={t('app.appearance')}
-            onClick={() => setShowAppearance(o => !o)}
+            type="button"
+            className="chat-header-btn"
+            aria-label={t(railOpen ? 'rail.hidePanel' : 'rail.showPanel')}
+            title={t(railOpen ? 'rail.hidePanel' : 'rail.showPanel')}
+            aria-expanded={railOpen}
+            onClick={() => (railOpen ? closeRailPanel() : openRailPanel('home'))}
           >
-            <IconPalette size={15} />
-            <span className="chat-header-btn-label">{t('app.appearance')}</span>
-          </button>
-          {/* 浏览器窗口：配了指纹浏览器时是用户那个（attach_external，绝不自启
-              自管 Chrome），未配时是 Nuphus 自管 CDP Chrome、独立 profile。这里
-              只做「唤出/置前」，Agent 的浏览与自动化都在这个窗口内进行。启动中
-              禁用（is-busy），避免连点把单槽串行的后端排成长队。 */}
-          <button
-            className={`chat-header-browser-btn${browserOpening ? ' is-busy' : ''}`}
-            aria-label={t('browser.toggle')}
-            aria-busy={browserOpening}
-            disabled={browserOpening}
-            onClick={showBrowserWindow}
-          >
-            <IconBrowser size={15} />
-            <span className="chat-header-btn-label">{t('browser.toggleTitle')}</span>
+            <IconPanelToggle size={16} side="right" dir={railOpen ? 'right' : 'left'} />
           </button>
           {pendingRefine && !refineState && !refining && (
             <div className="refine-pending-area">
@@ -2110,9 +3097,223 @@ export function ChatPanel({
             </div>
           )}
         </div>
+        {/* 窗口控制（最小化 / 最大化 / 关闭）并入主区顶栏最右端 ——
+            方案 B：整窗顶部只有一条，窗口按钮不再单独占一条 40px 标题栏。
+            它是 header 的直接子元素（不在 .chat-header-right 按钮列里），
+            这样按钮列仍以 refine chip 收尾，chip 的「自然下延」契约不变。 */}
+        <WindowControls />
       </div>
+  )
+
+  return (
+    <AssistantRuntimeProvider runtime={chatRuntime}>
+    <div className="chat-shell">
+      {/* ── 左：常驻会话栏（A+ 三栏骨架）──
+          仍复用 SessionRail 同一个组件，只靠 .chat-sidebar 作用域的 CSS 覆盖
+          「色块 + 滑出抽屉」的定位与开合态，不改它内部的 rail/chip/drawer 逻辑。
+          回滚代价：删掉这层 .chat-shell / .chat-sidebar 壳即可。 */}
+      <aside className={`chat-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`}>
+        {/* ── 左栏壳（对齐 assistant-ui ThreadList 的 48px 行）─────────────
+            顶部：产品名 ClawsNext（16px 线性图标 + 14px/500）+ 搜索 / 收起；
+            中部：列表主体仍是 SessionRail（浮层式的抽屉头部已由 chat-shell.css
+                  隐藏，新建入口是列表首行的 + New thread）；
+            底部：⋯ 菜单（设置 / 外观 / 浏览器窗口 / 检查更新）+ 主题切换。
+            回滚：删掉 .sb-top / .sb-foot / .sb-menu 三块即可回到旧左栏。 */}
+        {/* 侧栏顶部：只剩两个图标动作。品牌名上移到标题栏（见 TitleBar）——
+            那 40px 的空条原来是纯拖拽区，把品牌放进去正好填满，
+            侧栏这边不再重复一遍产品名。 */}
+        {/* 侧栏顶行（方案 B）：品牌在**侧栏内**（assistant-ui 原生位置），
+            右侧一枚收起钮。整窗顶部因此只有一条 40px 带。 */}
+        <div className="sb-top" data-tauri-drag-region="deep">
+          <ModeSwitcher
+            mode={mode}
+            executing={backendLocked}
+            onSetMode={onSetMode}
+            onOpenResearch={onOpenResearch}
+          />
+          <div className="sb-tools">
+            <button
+              type="button"
+              className="sb-ibtn"
+              title={t('sidebar.collapse')}
+              aria-label={t('sidebar.collapse')}
+              onClick={() => setSidebarCollapsed(true)}
+            >
+              <IconPanelToggle size={16} side="left" dir="left" />
+            </button>
+          </div>
+        </div>
+        <div className="sb-body">
+          {onChatReplaced && (
+            <SessionRail
+              onSessionChanged={handleChatReplaced}
+              onNewChat={onNewChat}
+              onSwitchProjectDir={switchProject}
+              onModeSwitched={onModeSwitched}
+              // rail 锁定直接来自唯一执行态（Running ∨ Finalizing 都锁），
+              // 不再与 can_switch 做 OR 派生（见 SessionRail.hardLocked）
+              locked={backendLocked}
+              mood={mood}
+            />
+          )}
+        </div>
+        {/* 底部：设置行（flex-1，齿轮 + 文案）+ 主题切换。
+            设置行打开 ⋯ 菜单（控制面板 / 外观 / 浏览器窗口 / 检查更新），
+            与头部 ⋯ 菜单共用同一组动作。 */}
+        <div className="sb-foot">
+          <button
+            type="button"
+            ref={sideMenuBtnRef}
+            className="sb-set"
+            title={t('sidebar.more')}
+            aria-label={t('sidebar.more')}
+            aria-expanded={sideMenuOpen}
+            onClick={() => setSideMenuOpen(o => !o)}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span className="sb-set-label">{t('app.settings')}</span>
+          </button>
+          {updateAvailable && (
+            <button
+              type="button"
+              className="sb-upd"
+              onClick={() => onOpenUpdate?.()}
+              disabled={!onOpenUpdate}
+            >
+              {t('sidebar.update')}
+            </button>
+          )}
+          {/* 主题切换（harness 页脚右端的太阳/月亮位）：走 ThemeProvider 的 toggleTheme，
+              不改 App 层任何状态。深色下显示太阳（点了转浅色），浅色下显示月亮。 */}
+          <button
+            type="button"
+            className="sb-theme"
+            title={theme === 'dark' ? t('app.themeLight') : t('app.themeDark')}
+            aria-label={theme === 'dark' ? t('app.themeLight') : t('app.themeDark')}
+            onClick={() => void toggleTheme()}
+          >
+            {theme === 'dark' ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
+        </div>
+        {sideMenuOpen && (
+          <>
+            {/* 点空白处收起菜单（不阻塞下方列表交互） */}
+            <div className="sb-menu-scrim" onClick={() => setSideMenuOpen(false)} />
+            <div className="sb-menu" style={anchorMenu(sideMenuBtnRef.current)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSideMenuOpen(false)
+                  onOpenSettings?.()
+                }}
+              >
+                {t('app.settings')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSideMenuOpen(false)
+                  setShowAppearance(true)
+                }}
+              >
+                {t('app.appearance')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSideMenuOpen(false)
+                  showBrowserWindow()
+                }}
+              >
+                {t('browser.toggleTitle')}
+              </button>
+              <div className="sb-menu-sep" />
+              <button
+                type="button"
+                disabled={!onOpenUpdate}
+                onClick={() => {
+                  setSideMenuOpen(false)
+                  onOpenUpdate?.()
+                }}
+              >
+                {t('cmd.checkUpdate')}
+              </button>
+            </div>
+          </>
+        )}
+      </aside>
+      <div className="chat-panel">
+      {/* v4：左栏收起后的恢复入口已并入顶栏左侧的 .chat-header-expand-btn ——
+          原先这里还有一个 fixed 定位的恢复浮钮，与顶栏那枚完全重叠，且自带
+          accent 底色（看起来像一枚「高光」），又比顶栏低 4px。2026-11-19 删除，
+          收起态只剩顶栏那一枚，两端的开关因此同高。 */}
+      {/* ── 临时伙伴（Side Chat）──
+           原先是绝对定位浮在消息区上的独立面板 + 左下角浮动入口钮。
+           2026-11-24 起改为右侧 Tab 面板的一项（id = sidechat）：入口搬到顶栏
+           ⋯ 菜单，面板由下方 registerRailPanel 注册，DOM 渲染在 RightRail 里。
+           好处：不再常驻占一块对话区版面；右栏本就是「主对话旁边再开一件事」
+           的容器，且可全屏、可随窗口拖拽调宽。 */}
+      {/* ── Chat Header：assistant-ui Thread header（48px）──
+          左：侧栏展开钮（收起态才出现）+ 当前项目名（2026-11-29 起，原为写死的 "New chat"）；
+          右：⋯（设置 / 外观 / 浏览器 / 检查更新）与 ⤢（展开右侧面板）。
+          原「设置齿轮 / 外观调色板 / 浏览器」三枚磨砂圆钮已并入 ⋯ 菜单。 */}
+      {/* 头部内容**投影**到顶栏（Portal）：见 shell/TitleBarSlot。
+          顶部只保留一条整合标题栏 —— logo + 品牌 + 菜单 | 会话名 + 动作 | 窗口按钮。
+          这里的节点仍是 ChatPanel 的（状态、ref、弹层都在原处），只是 DOM 换了位置。 */}
+      {/* 头部节点：优先投影到顶栏插槽；没有插槽（单测里只渲染 ChatPanel、
+          或顶栏尚未挂载）时**就地降级渲染**，不能整块消失 —— 收起/展开侧栏、
+          更多菜单、右栏开关都挂在这上面。 */}
+      {headerNode}
+      {headerMenuOpen && (
+        <>
+          <div className="sb-menu-scrim" onClick={() => setHeaderMenuOpen(false)} />
+          <div className="sb-menu" role="menu" style={anchorMenu(headerMoreRef.current)}>
+            {/* 当前工作区：原来常驻在侧栏页脚（「nuphus-main」那枚 chip），会把
+                「控制面板」挤到只剩「控…」。aui 的页脚只有 Settings + 主题两件事，
+                所以工作区信息降级成菜单里的只读一行 —— 信息仍在，不占版面。 */}
+            {projectDir && (
+              <div className="sb-menu-note" title={projectDir}>
+                <span className="sb-menu-note-k">{t('sidebar.workspace')}</span>
+                <span className="sb-menu-note-v">
+                  {projectDir.split(/[\/]/).filter(Boolean).pop() || projectDir}
+                </span>
+              </div>
+            )}
+            {/* Side Chat：临时伙伴。入口从「对话区左下角浮动钮」搬来此处，
+                面板落在右栏（id=sidechat）。有会话即回到那一轮，没有就现开一个。
+
+                2026-11-26：原先并排的「控制面板 / 外观 / 打开·唤出浏览器窗口 /
+                检查版本」四项全部移出本菜单。前两项与设置中心重复（控制面板就是
+                设置中心本身；检查版本 = 设置中心「更新」分区），侧栏页脚还有一枚
+                ⚙ 控制面板，三重入口。后两项设置中心里没有对应物，改由**侧栏那枚
+                ⋯** 继续提供——本菜单因此只剩 Side Chat 一件事。 */}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setHeaderMenuOpen(false)
+                openSideChatRail()
+              }}
+            >
+              {t('sideChat.railName')}
+            </button>
+          </div>
+        </>
+      )}
       {/* 外观浮窗：开关 state 在本组件内（保活不卸载），挂在 chat-header 之后、
-          与 refine 列同级；面板自身 fixed，不受父级布局影响 */}
+          面板自身 fixed，不受父级布局影响 */}
       <AppearancePanel
         open={showAppearance}
         onClose={closeAppearance}
@@ -2130,332 +3331,79 @@ export function ChatPanel({
           }}
         >
           {messages.length === 0 ? (
-            <WelcomeScreen
-              onSend={onSend}
-              startupStats={startupStats}
-              onResume={onResumeLast ?? onChatReplaced}
-            />
+            /* 空态由 runtime 的 thread 空态判定（external store 与 messages 同源） */
+            <ThreadPrimitive.Empty>
+              <WelcomeScreen
+                onSend={onSend}
+                startupStats={startupStats}
+                onResume={onResumeLast ?? onChatReplaced}
+              />
+            </ThreadPrimitive.Empty>
           ) : (
             <div className="chat-messages-inner">
-              {(() => {
-                return (
-                  <>
-                    {messages.map((msg, idx) => {
-                      // Refine 折叠：未展开的 refine 前历史消息跳过渲染（小巧折叠条代替），
-                      // 解决多轮 refine 后前端历史气泡累积卡顿。
-                      if (collapsedBeforeIds.has(idx)) return null
-                      // Refine message → render SessionDivider, skip normal message-row
-                      if (msg.role === 'refine') {
-                        const seg = refineSegments.find(s => s.refineId === msg.id)
-                        const segExpanded = expandedRefineIds.has(msg.id)
-                        return (
-                          <React.Fragment key={msg.id}>
-                            {seg && seg.count > 0 && !segExpanded && !seg.streaming && (
-                              <RefineCollapseBar
-                                count={seg.count}
-                                expanded={false}
-                                onToggle={() => toggleRefineExpand(msg.id)}
-                              />
-                            )}
-                            <SessionDivider
-                              summary={msg.refineStatus === 'completed' ? msg.content : ''}
-                              messageCount={msg.messageCount ?? 0}
-                              sessionId={msg.sessionId ?? ''}
-                              anchorId={msg.id}
-                              streamingContent={
-                                msg.refineStatus === 'streaming' ? msg.content || null : null
-                              }
-                            />
-                          </React.Fragment>
-                        )
-                      }
-  const isCurrentAgent = msg.role === 'assistant' && idx === messages.length - 1
-                        // 最后一条 assistant 消息：过程流挂在它上面，而不是「数组最后
-                        // 一项」——回合结束后系统可能再追加消息（例如中断提示），
-                        // 挂在末位会让过程行一结束就消失。
-                        const isLastAssistant = msg.role === 'assistant' && idx === lastAssistantIdx
-                      // Avatar settings
-                      const showAvatar = localStorage.getItem('nuphus_show_avatar') === 'true'
-                      // 是否配了皮肤背景：气泡底色（--msg-*-bg）是不透明实色，背景图下
-                      // 会盖住图；`with-skin` 让气泡改用 glass-bg 半透明，让背景透出来
-                      // （见 chat-messages.css 的 .message-bubble.with-skin）。仅此一处消费。
-                      const skinBg = localStorage.getItem('nuphus_skin_bg') || ''
+                <ThreadPrimitive.Messages>
+                  {({ message }) => {
+                    const idx = messages.findIndex(mm => mm.id === message.id)
+                    if (idx < 0) return null
+                    const toolParts = message.parts.filter(p => p.type === 'tool-call')
+                    return renderMessageRow(messages[idx], idx, toolParts)
+                  }}
+                </ThreadPrimitive.Messages>
+                {/* ── 尾部思考行：状态球 + 耗时 · Thinking… ──
+                    挂在**消息流末尾**，不挂在任何一条气泡里。两个原因：
+                    ① StatG 口径「思考状态栏一直在末尾」，流到哪里它就在哪里；
+                    ② 更关键——不能依赖气泡存在。assistant-ui 的 fromThreadMessageLike
+                       会把空文本 part 丢掉（`if (!part.text.trim()) return null`），
+                       content 为 '' 的流式气泡整条不渲染。发送空窗、以及
+                       execution_started 之后到首 token 之前，恰好都是空 content，
+                       挂在气泡内会让行和球一起消失（2026-11-22 实测：发消息后
+                       界面什么都没有，球始终不现）。
 
-                      // 自定义头像的**可渲染 URL** 由顶层预解析（avatarUrls）—— 异步，
-                      // 不能在消息渲染热路径里同步取；无自定义头像时用字母头像
-                      const AvatarComp =
-                        msg.role === 'user' ? (
-                          avatarUrls.user ? (
-                            <img src={avatarUrls.user} alt="" className="msg-avatar-img" />
-                          ) : (
-                            <LetterAvatar letter="U" size={36} />
-                          )
-                        ) : avatarUrls.nuphus ? (
-                          <img src={avatarUrls.nuphus} alt="" className="msg-avatar-img" />
-                        ) : (
-                          <LetterAvatar letter="A" size={36} />
-                        )
-
-                      return (
-                        <React.Fragment key={`row-${msg.id}`}>
-                          {/* 过程流（StatG 式行式过程流）：过程行 / 任务行 / 合计行 /
-                              常驻状态行，落在消息流里、最终答复之前。 */}
-                          {isLastAssistant && (
-                            <ProcessStream
-                              timeline={processTimeline}
-                              toolCallCount={turnMeta?.toolCalls}
-                              isThinking={isProcessing}
-                              completed={!isProcessing && processTimeline.length > 0}
-                              onExpand={() => onShowExecTrace?.(processTimeline)}
-                            />
-                          )}
-                          <div
-                            key={msg.id}
-                            id={msg.role === 'user' ? `turn-anchor-${msg.id}` : undefined}
-                            className={`message-row ${msg.role} ${showAvatar ? 'with-avatar' : ''}`}
-                          >
-                            {msg.role === 'assistant' && showAvatar && (
-                              <div className="message-avatar">{AvatarComp}</div>
-                            )}
-                            <div
-                              className={`message-bubble ${msg.role} ${showAvatar ? 'with-avatar' : ''} ${skinBg ? 'with-skin' : ''}`}
-                            >
-                              <div className="message-header">
-                                <span className={`message-label ${msg.role}`}>
-                                  {msg.role === 'user' ? (
-                                    relation.userLabel
-                                  ) : msg.role === 'assistant' ? (
-                                    relation.assistantName
-                                  ) : (
-                                    <span style={{ color: 'var(--warning)' }}>
-                                      {t('chat.systemLabel')}
-                                    </span>
-                                  )}
-                                </span>
-                                {msg.sourceLabel && (
-                                  <span
-                                    className="message-source-badge"
-                                    title={`来自插件 ${msg.sourceLabel}`}
-                                  >
-                                    {msg.sourceLabel}
-                                  </span>
-                                )}
-                                <span className="message-time">
-                                  {new Date(msg.timestamp).toLocaleTimeString()}
-                                </span>
-                              </div>
-                              <div className={`message-content ${msg.role}`}>
-                                {/* ── 图片附件：capability/none 时图片走路径注入，
-                                        主模型上下文不含图片 → 占位而非破图 ── */}
-                                {msg.images &&
-                                  msg.images.length > 0 &&
-                                  (showsImagesInline(visionResolution) ? (
-                                    <div className="msg-images">
-                                      {msg.images.map((img, i) => (
-                                        <img
-                                          key={i}
-                                          src={img}
-                                          alt={`图片 ${i + 1}`}
-                                          className="msg-image"
-                                          onClick={() => setLightboxUrl(img)}
-                                          onError={e => {
-                                            ;(e.target as HTMLImageElement).style.display = 'none'
-                                          }}
-                                        />
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <VisionHint resolution={visionResolution} variant="bubble" />
-                                  ))}
-                                {/* ── 内容引用（quote/skill/knowledge/workflow）──
-                                    正文上方展示，先看引用的哪段、再看提问，符合阅读顺序。
-                                    quote 只截断显示、全文进 title：引文上限 2000 字符，
-                                    在气泡内铺全文会撑爆布局（发送时后端注入的是 label 全文）。 */}
-                                {msg.references &&
-                                  msg.references.some(r => r.type !== 'capture') && (
-                                    <div className="msg-refs">
-                                      {msg.references
-                                        .filter(r => r.type !== 'capture')
-                                        .map((r, i) => {
-                                          const short =
-                                            r.label.length > 60
-                                              ? r.label.slice(0, 60) + '…'
-                                              : r.label
-                                          return (
-                                            <span
-                                              key={`ref-${r.type}-${r.id}-${i}`}
-                                              className={`msg-ref-chip msg-ref-chip--${r.type}`}
-                                              title={r.label}
-                                            >
-                                              <span
-                                                className="msg-ref-chip-icon"
-                                                aria-hidden="true"
-                                              >
-                                                <RefIcon type={r.type} size={12} />
-                                              </span>
-                                              <span className="msg-ref-chip-label">{short}</span>
-                                            </span>
-                                          )
-                                        })}
-                                    </div>
-                                  )}
-                                {/* ── 截图引用（桌面工具条截图：本地文件路径经 asset 协议显示）── */}
-                                {msg.references &&
-                                  msg.references.some(r => r.type === 'capture') && (
-                                    <div className="msg-images">
-                                      {msg.references
-                                        .filter(r => r.type === 'capture')
-                                        .map((r, i) => {
-                                          const src = r.meta?.base64 || toAssetUrl(r.id)
-                                          if (!src) return null
-                                          return (
-                                            <img
-                                              key={`cap-${i}`}
-                                              src={src}
-                                              data-file-path={r.id}
-                                              alt={r.label || `截图 ${i + 1}`}
-                                              className="msg-image"
-                                              onClick={() => setLightboxUrl(src)}
-                                              onError={e => {
-                                                ;(e.target as HTMLImageElement).style.display =
-                                                  'none'
-                                              }}
-                                            />
-                                          )
-                                        })}
-                                    </div>
-                                  )}
-                                {/* ── 音频附件 ── */}
-                                {msg.audio && msg.audio.length > 0 && (
-                                  <div className="msg-audio-list">
-                                    {msg.audio.map((aud, i) => (
-                                      <audio
-                                        key={i}
-                                        controls
-                                        className="msg-audio"
-                                        preload="metadata"
-                                      >
-                                        <source src={aud} />
-                                      </audio>
-                                    ))}
-                                  </div>
-                                )}
-                                {/* ── 文本内容 ── */}
-                                {msg.role === 'assistant' ? (
-                                  (() => {
-                                    // Normal assistant message
-                                    return isCurrentAgent && isProcessing ? (
-                                      msg.content ? (
-                                        <>
-                                          <MarkdownContent
-                                            content={msg.content}
-                                            onFileClick={setPreviewPath}
-                                            onUrlClick={openUrl}
-                                          />
-                                          <span className="message-thinking-cursor" />
-                                        </>
-                                      ) : (
-                                        <span className="message-thinking-dots">
-                                          <span className="mtd" />
-                                          <span className="mtd" />
-                                          <span className="mtd" />
-                                        </span>
-                                      )
-                                    ) : (
-                                      <MarkdownContent
-                                        content={msg.content}
-                                        onFileClick={setPreviewPath}
-                                        onUrlClick={openUrl}
-                                      />
-                                    )
-                                  })()
-                                ) : msg.content ? (
-                                  <span className="msg-plain-text">{msg.content}</span>
-                                ) : null}
-                              </div>
-                              {msg.role === 'assistant' && (
-                                <div className="message-footer-row">
-                                  {/* ── 本轮元数据（耗时 / 令牌 / 步数）──
-                                       常驻：不随 hover——执行中也能看到耗时/步数实时在涨。
-                                       数据源 = ChatMessage.meta（后端 TurnMeta）：实时轮次由
-                                       useEvents 写入、历史由 applyHistory 还原。
-                                       空数据由组件判空后不渲染，不留空位。 */}
-                                  <TurnMetaBar
-                                    meta={msg.meta}
-                                    activeTool={activeTool}
-                                    className="turn-meta-bar--actions"
-                                  />
-                                  {/* 动作按钮（复制/点评/执行回溯）跟在执行数据后，同行显示
-                                      （2026-10-24 大王定；执行完成才显示） */}
-                                  {!(isCurrentAgent && isProcessing) && (
-                                    <div className="message-actions">
-                                      <IconButton
-                                        variant="msg-action"
-                                        label="复制"
-                                        title={copiedMsgId === msg.id ? '已复制' : '复制内容'}
-                                        onClick={() => handleCopy(msg.id, msg.content)}
-                                      >
-                                        {copiedMsgId === msg.id ? (
-                                          <IconCheck size={14} />
-                                        ) : (
-                                          <IconCopy size={14} />
-                                        )}
-                                      </IconButton>
-                                      <IconButton
-                                        variant="msg-action"
-                                        label="点评"
-                                        title="点评"
-                                        onClick={() => {
-                                          const userMsg =
-                                            [...messages.slice(0, idx)]
-                                              .reverse()
-                                              .find(m => m.role === 'user')?.content ?? ''
-                                          setRatingMsg({
-                                            id: msg.id,
-                                            content: msg.content,
-                                            userQuestion: userMsg,
-                                          })
-                                        }}
-                                      >
-                                        <IconStar size={14} />
-                                      </IconButton>
-                                      {msg.traceItems && msg.traceItems.length > 0 && (
-                                        <IconButton
-                                          variant="msg-action"
-                                          label="执行回溯"
-                                          title="查看该轮执行过程"
-                                          onClick={() => onShowExecTrace?.(msg.traceItems!)}
-                                        >
-                                          <IconHistory size={14} />
-                                        </IconButton>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                              {/* user 消息首轮 LLM 失败：hover 显示重试（优雅停止气泡无此标记） */}
-                              {msg.role === 'user' && msg.failed && !isProcessing && onRetry && (
-                                <div className="message-retry-user">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleRetry(msg)}
-                                  >
-                                    {t('chat.retry')}
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
-                            {msg.role === 'user' && showAvatar && (
-                              <div className="message-avatar user-side">{AvatarComp}</div>
+                    显隐用 turnLive：主循环在跑且本轮未封口。finalizing / 已完成都挡住
+                    （状态行只描述「正在进行」），发送仍由 ChatInputBar 按 finalizing
+                    拒收，两者不混成一个开关。 */}
+                {turnLive && (
+                  <div className="turn-tail-slot">
+                    {/* 本回合 live 气泡被隐去（空 content）期间，过程流挂这里——
+                        与 ThinkingTailRow 同排、通栏，绝不挂到上一条已封口的回复上
+                        （2026-11-29 实测：那样上一个回复的正文会被顶掉）。
+                        首 token 到达、live 气泡可见后，过程流回到它的片段里
+                        （位置连续：都在用户消息之后、气泡之上/旁）。 */}
+                    {liveOwnerHidden && (
+                      <>
+                        {turnSegments.some(seg => seg.kind === 'tools') && (
+                          <div className="turn-tail-tools">
+                            {turnSegments.map(seg =>
+                              seg.kind === 'tools' ? (
+                                <RuntimeToolRows
+                                  key={seg.id}
+                                  parts={seg.parts}
+                                  onApprove={id => onApproveSecurity?.(id)}
+                                  onReject={id => onRejectSecurity?.(id)}
+                                />
+                              ) : null,
                             )}
                           </div>
-                        </React.Fragment>
-                      )
-                    })}
-                  </>
-                )
-              })()}
+                        )}
+                        <ProcessStream
+                          timeline={processTimeline.filter(
+                            e => e.kind !== 'tool_call' && e.kind !== 'thinking',
+                          )}
+                          isThinking={isProcessing}
+                          completed={false}
+                          onExpand={() => onShowExecTrace?.(processTimeline)}
+                        />
+                      </>
+                    )}
+                    <ThinkingTailRow
+                      text={reasoningText}
+                      running
+                      turnMeta={turnMeta}
+                      orbState={thinkingOrbState}
+                      runningTasks={runningToolCount}
+                    />
+                  </div>
+                )}
             </div>
           )}
           {/* ── 回底按钮：冻结跟随时显示，点击立即滚底（定位几何见 .chat-messages-wrap）── */}
@@ -2735,8 +3683,12 @@ export function ChatPanel({
         />
       )}
 
-      {/* 输入区 dock：badge 与输入框共享同一定位几何，保证左边缘对齐 */}
-      <div className="chat-input-dock">
+      {/* 输入区 dock：badge 与输入框共享同一定位几何，保证左边缘对齐。
+          is-welcome：空会话（欢迎页）时输入条回到 2/3 收窄宽度，开聊后再放宽。 */}
+      <div className={`chat-input-dock${messages.length === 0 ? ' is-welcome' : ''}`}>
+        {/* 后台任务入口与输入框同 dock：绝对定位在输入框左上方，随主区宽度/侧栏开合移动，
+            不再用 fixed 钉在窗口右下角。只在确有保留任务时渲染，不占文档流。 */}
+        <BackgroundTasksPanel executionStage={executionStage} />
         <VideoProgressBadge />
         {/* 外部 Agent 悬浮胶囊：输入框外层右上角（absolute 定位，不占文档流） */}
         <ExternalAgentsStatusBar
@@ -2766,10 +3718,12 @@ export function ChatPanel({
           security={security ?? null}
           onApproveSecurity={onApproveSecurity}
           onRejectSecurity={onRejectSecurity}
+          suppressSecurityPrompt={!!security && hasRuntimeToolRows}
           mode={mode}
           onSetMode={onSetMode}
+          onToggleWorkflowMode={onToggleWorkAgentMode}
           onManageCustomAgents={onManageCustomAgents}
-          onToggleWorkAgentMode={onToggleWorkAgentMode}
+          onModeSwitchError={onModeSwitchError}
           modelLabel={modelLabel}
           modelName={modelName}
           effort={effort}
@@ -2795,20 +3749,33 @@ export function ChatPanel({
           onImageAttach={handleImageAttach}
           onFileAttach={handleFileAttach}
           onAttachNotice={(msg, level) => hudUpdate(msg, level === 'error' ? 'error' : 'info')}
-          projectDir={projectDir}
           onOpenPrinciples={onOpenPrinciples}
           onOpenAnnotations={onOpenAnnotations}
-          hints={HINTS}
-          hintIndex={hintIndex}
-          hintFade={hintFade}
           pendingReferences={pendingReferences}
           pendingImages={pendingImages}
           pendingFiles={pendingFiles}
           onRemoveReference={removeReference}
           onRemoveImage={removePendingImage}
           onRemoveFile={removePendingFile}
-          onPreviewFile={setPreviewPath}
+          onPreviewFile={openRailFile}
         />
+        {/* 开场胶囊：aui 把它们放在 **composer 下方**（不是标题下方），
+            仅空会话时出现；点击直接发送该句。 */}
+        {messages.length === 0 && (
+          <div className="welcome-suggestions">
+            <ThreadPrimitive.Suggestions>
+              {({ suggestion }) => (
+                <button
+                  type="button"
+                  className="welcome-suggestion"
+                  onClick={() => void onSend(suggestion.prompt)}
+                >
+                  {suggestion.title}
+                </button>
+              )}
+            </ThreadPrimitive.Suggestions>
+          </div>
+        )}
       </div>
 
       {/* ── Skills Manager Modal ── */}
@@ -2829,7 +3796,7 @@ export function ChatPanel({
                   <div className="cmd-modal-empty">
                     No skill packages installed yet.
                     <div className="cmd-modal-empty-hint">
-                      Skills extend Nuphus capabilities with domain-specific knowledge.
+                      Skills extend ClawsNext capabilities with domain-specific knowledge.
                     </div>
                   </div>
                 </div>
@@ -3226,14 +4193,35 @@ export function ChatPanel({
           document.body,
         )}
 
-      {/* ── 文件预览覆盖层（AI 回复路径点击，全屏对齐画布范式） ── */}
-      {previewPath && (
-        <PreviewOverlay
-          path={previewPath}
-          onClose={() => setPreviewPath(null)}
-          onSendAnnotations={addQuoteReference}
-        />
-      )}
+      </div>
+
+      {/* ── 右：运行面板已迁入 RightRail 的「会话树 / Token 用量」tab ──
+          数据由 App.tsx 经 RightRail 的 props 注入，这里不再渲染第三列。 */}
     </div>
+    </AssistantRuntimeProvider>
   )
+}
+
+/**
+ * 开场胶囊文案。与 WelcomeScreen 里那份同源 —— 组件级常量而不是 i18n 词条：
+ * i18n 包的类型是 `Record<string, string>`，塞数组会被类型系统拒绝，而这些
+ * 又是「一组可点击的短指令」而非一条文案。
+ */
+const SUGGESTIONS: Record<string, string[]> = {
+  zh: [
+    '帮我看一下这个项目的结构',
+    '把这段代码改成更清晰的写法',
+    '总结一下今天的改动',
+    '列一份待办清单',
+    '查一下这个报错怎么修',
+    '写一个脚本批量处理文件',
+  ],
+  en: [
+    'Walk me through this project',
+    'Refactor this code for clarity',
+    'Summarize what changed today',
+    'Draft a todo list',
+    'Help me debug this error',
+    'Write a script to batch-process files',
+  ],
 }

@@ -7,7 +7,7 @@ use tauri::State;
 pub fn get_session_info() -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({
         "version": env!("CARGO_PKG_VERSION"),
-        "name": "Nuphus",
+        "name": "ClawsNext",
         "description": "协同共生桌面助手"
     }))
 }
@@ -846,7 +846,7 @@ mod tests {
             None,
             "mock".to_string(),
             "user".to_string(),
-            "Nuphus".to_string(),
+            "ClawsNext".to_string(),
             nuphus::permissions::ToolPermissions::default(),
             0.5,
         );

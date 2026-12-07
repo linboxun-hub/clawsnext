@@ -169,19 +169,20 @@ describe('ExecIndicator（聊天区左上角 Exec 执行指示器）', () => {
 
 /**
  * 头像内容 = 项目自带 logo。契约按源码钉（同 styles/exec-indicator.test.ts 的理由）：
- * 这里比对的是「内联的三条 path 与 public/nuphus-n.svg 逐字同形」——内联是必须的
- * （stroke=currentColor 要继承主题色，<img> 做不到），代价是复制体可能悄悄漂移，
+ * 这里比对的是「内联的 path 与 public/clawsnext-n.svg 逐字同形」——内联是必须的
+ * （fill=currentColor 要继承主题色，<img> 做不到），代价是复制体可能悄悄漂移，
  * 故用源文件做锚，asset 一改测试就报。
+ * 狐首剪影 = 头 + 两只眼合并成**一条** path（evenodd 镂空），故此处只期望 1 条。
  *
  * 两个路径都相对 vitest 工作目录（frontend/）：jsdom 环境的 import.meta.url 不是 file:
  * 协议，不能用它拼路径（实测报 "The URL must be of scheme file"）。
  */
-describe('⑥ 头像内容 = 项目自带 logo（与 public/nuphus-n.svg 逐字同形）', () => {
-  it('内联路径的 d 与 SVG 源文件完全一致（含圆角框 + 两竖线的 N 形三条）', () => {
-    const svg = readFileSync('public/nuphus-n.svg', 'utf8')
+describe('⑥ 头像内容 = 项目自带 logo（与 public/clawsnext-n.svg 逐字同形）', () => {
+  it('内联路径的 d 与 SVG 源文件完全一致（狐首剪影：头 + 双眼合并一条 path）', () => {
+    const svg = readFileSync('public/clawsnext-n.svg', 'utf8')
     const tsx = readFileSync('src/main-window/chat/ExecIndicator.tsx', 'utf8')
     const ds = [...svg.matchAll(/\sd="([^"]+)"/g)].map(m => m[1])
-    expect(ds).toHaveLength(3)
+    expect(ds).toHaveLength(1)
     for (const d of ds) expect(tsx).toContain(d)
   })
 })

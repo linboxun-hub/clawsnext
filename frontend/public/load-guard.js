@@ -26,14 +26,22 @@
 ;(function () {
   function readCfg() {
     try {
-      return JSON.parse(localStorage.getItem('nuphus_relay_cfg') || 'null') || {}
+      return JSON.parse(
+        localStorage.getItem('clawsnext_relay_cfg') ||
+          localStorage.getItem('nuphus_relay_cfg') ||
+          'null',
+      ) || {}
     } catch (e) {
       return {}
     }
   }
   function readToken() {
     try {
-      return localStorage.getItem('nuphus_mobile_token') || ''
+      return (
+        localStorage.getItem('clawsnext_mobile_token') ||
+        localStorage.getItem('nuphus_mobile_token') ||
+        ''
+      )
     } catch (e) {
       return ''
     }
@@ -94,7 +102,7 @@
           if (relay) {
             location.replace(withToken(relay))
           } else {
-            showFail('局域网不可达且无中继入口，请确认电脑端 Nuphus 已开启「中继转发」')
+            showFail('局域网不可达且无中继入口，请确认电脑端 ClawsNext 已开启「中继转发」')
           }
         }
       })
@@ -108,17 +116,17 @@
   }
 
   function showFail(msg) {
-    if (document.getElementById('nuphus-load-fail')) return
+    if (document.getElementById('clawsnext-load-fail')) return
     var cfg = readCfg()
     var onLan = isPrivateHost(location.hostname)
     var el = document.createElement('div')
-    el.id = 'nuphus-load-fail'
+    el.id = 'clawsnext-load-fail'
     el.style.cssText =
       'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0f1115;color:#e6e8ee;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;'
     el.innerHTML =
       '<div style="text-align:center;padding:24px;max-width:320px"><div style="font-size:15px;line-height:1.8;margin-bottom:16px">' +
       msg +
-      '</div><button id="nuphus-retry-btn" style="background:#f0b429;color:#1a1d24;border:none;border-radius:10px;padding:10px 28px;font-size:14px;font-weight:600">重新加载</button>' +
+      '</div><button id="clawsnext-retry-btn" style="background:#f0b429;color:#1a1d24;border:none;border-radius:10px;padding:10px 28px;font-size:14px;font-weight:600">重新加载</button>' +
       (!onLan && cfg.lan_url
         ? '<a href="' +
           withToken(cfg.lan_url) +
@@ -126,7 +134,7 @@
         : '') +
       '</div>'
     document.body.appendChild(el)
-    document.getElementById('nuphus-retry-btn').onclick = function () {
+    document.getElementById('clawsnext-retry-btn').onclick = function () {
       // 重新选路而非无脑 reload：中继 origin 先探 LAN（在家→直连秒连），不可达才 reload；
       // 局域网 origin 优先跳中继（在外），无缓存才 reload
       if (onLan) {
@@ -165,35 +173,35 @@
     true,
   )
 
-  // 挂起兜底：8s 内主入口未挂载（main.tsx 渲染后置 window.__nuphusMounted=true）则先自动
+  // 挂起兜底：8s 内主入口未挂载（main.tsx 渲染后置 window.__clawsnextMounted=true）则先自动
   // 选路、无法自动切换再提示。已显示提示后轮询：模块最终挂载成功则移除提示（慢加载不算失败）。
   // ⚠️ 蜂窝丢包自愈：中继 origin 上资源传输停滞（丢包）时先自动 reload 一次再走人工路径——
   // 实测停滞重试即可恢复；sessionStorage 计数 + 时间窗防无限循环（2 次/分钟上限）。
   setTimeout(function () {
-    if (!window.__nuphusMounted && !document.getElementById('nuphus-load-fail')) {
+    if (!window.__clawsnextMounted && !document.getElementById('clawsnext-load-fail')) {
       var retried = 0
       var lastRetry = 0
       try {
-        retried = parseInt(sessionStorage.getItem('nuphus_lg_retry') || '0', 10) || 0
-        lastRetry = parseInt(sessionStorage.getItem('nuphus_lg_retry_at') || '0', 10) || 0
+        retried = parseInt(sessionStorage.getItem('clawsnext_lg_retry') || '0', 10) || 0
+        lastRetry = parseInt(sessionStorage.getItem('clawsnext_lg_retry_at') || '0', 10) || 0
       } catch (e) {}
       var now = Date.now()
       if (!isPrivateHost(location.hostname) && retried < 2 && now - lastRetry > 60000) {
         try {
-          sessionStorage.setItem('nuphus_lg_retry', String(retried + 1))
-          sessionStorage.setItem('nuphus_lg_retry_at', String(now))
+          sessionStorage.setItem('clawsnext_lg_retry', String(retried + 1))
+          sessionStorage.setItem('clawsnext_lg_retry_at', String(now))
         } catch (e) {}
         location.reload()
         return
       }
       if (!autoRoute()) showFail('网络不稳定，页面加载较慢')
       var timer = setInterval(function () {
-        if (window.__nuphusMounted) {
-          var el = document.getElementById('nuphus-load-fail')
+        if (window.__clawsnextMounted) {
+          var el = document.getElementById('clawsnext-load-fail')
           if (el) el.remove()
           clearInterval(timer)
           try {
-            sessionStorage.removeItem('nuphus_lg_retry')
+            sessionStorage.removeItem('clawsnext_lg_retry')
           } catch (e) {}
         }
       }, 1000)

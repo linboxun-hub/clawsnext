@@ -16,7 +16,7 @@ interface InputPreset {
 
 /** Versioned, per-workflow storage; editing the form never writes to storage. */
 function storageKey(workflowId: string): string {
-  return `nuphus:workflow-input-presets:v1:${workflowId}`
+  return `clawsnext:workflow-input-presets:v1:${workflowId}`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

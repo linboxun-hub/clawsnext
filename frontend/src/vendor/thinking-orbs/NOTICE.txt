@@ -1,0 +1,3 @@
+thinking-orbs.engine.es.js + index-B8WsUNf5.js
+来源：StatG2/frontend（MIT © Jakub Antalik）
+仅用于 v53 预览页的思考球演示；正式接入时按上游 MIT 许可引入。

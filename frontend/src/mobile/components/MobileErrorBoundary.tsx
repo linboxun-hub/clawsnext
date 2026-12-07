@@ -28,7 +28,7 @@ export default class MobileErrorBoundary extends Component<Props, State> {
   componentDidCatch(err: unknown) {
     // 尽力留痕：localStorage 最近一条渲染错误（真机无 console 可看，重启后排查用）
     try {
-      localStorage.setItem('nuphus_mobile_last_error', String(err))
+      localStorage.setItem('clawsnext_mobile_last_error', String(err))
     } catch {
       /* ignore */
     }

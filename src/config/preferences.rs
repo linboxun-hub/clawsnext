@@ -87,6 +87,10 @@ pub struct UserPreferences {
     /// Chrome or when a URL is set without identity (legacy/manual path).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browser_identity: Option<BrowserIdentity>,
+    /// CAPTCHA automation switch and solver selection. Disabled by default;
+    /// third-party credentials stay in environment variables.
+    #[serde(default)]
+    pub captcha: crate::config::captcha::CaptchaSettings,
     /// 主窗口关闭按钮行为（"quit" = 直接退出，默认 = 历史行为；"tray" = 最小化到托盘）。
     ///
     /// `serde(default)` 保证老配置平滑升级；手改配置的非法值由
@@ -243,6 +247,7 @@ impl Default for UserPreferences {
             pinned_sessions: Vec::new(),
             browser_cdp_url: None,
             browser_identity: None,
+            captcha: crate::config::captcha::CaptchaSettings::default(),
             close_action: default_close_action(),
             chat_font_size: default_chat_font_size(),
             hud_enabled: default_true(),
@@ -325,12 +330,11 @@ impl UserPreferences {
     }
 
     fn path() -> PathBuf {
-        // dev 沙箱：NUPHUS_DATA_DIR 非空时写入沙箱，避免与正式安装版共用同一份
-        // preferences.json（改设置会互相干扰）；未设置时保持原拼法不变。
-        if let Ok(dir) = std::env::var("NUPHUS_DATA_DIR") {
-            if !dir.trim().is_empty() {
-                return std::path::PathBuf::from(dir).join("preferences.json");
-            }
+        // 沙箱命中（运行时 NUPHUS_DATA_DIR 或编译期 NUPHUS_SANDBOX_SUFFIX）→ runtime 沙箱根。
+        // 缺了 suffix 分支，沙箱包双击启动会读 %USERPROFILE%\.nuphus\preferences.json
+        // ——正式安装版的书签/偏好，会话台就会列出正式版的项目分组。
+        if crate::utils::sandbox_active() {
+            return crate::utils::nuphus_data_dir().join("preferences.json");
         }
         let home = std::env::var("HOME")
             .or_else(|_| std::env::var("USERPROFILE"))
@@ -364,6 +368,7 @@ mod tests {
         assert_eq!(prefs.project_bookmarks[0].name, "A");
         assert_eq!(prefs.session_group_order(), SESSION_GROUP_ORDER_BOOKMARK);
         assert_eq!(prefs.session_sort_key(), SESSION_SORT_KEY_UPDATED);
+        assert!(!prefs.captcha.enabled, "老配置默认关闭验证码自动化");
         assert!(
             prefs.pinned_sessions().is_empty(),
             "老配置无置顶字段 → 空（平滑升级为无置顶）"

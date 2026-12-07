@@ -631,14 +631,14 @@ fn load_persisted_from(path: &Path) -> PersistedSchedules {
 fn resolve_persist_path() -> PathBuf {
     std::env::current_dir()
         .unwrap_or_default()
-        .join(".nuphus")
+        .join(".clawsnext")
         .join("schedules.json")
 }
 
 fn resolve_history_path() -> PathBuf {
     std::env::current_dir()
         .unwrap_or_default()
-        .join(".nuphus")
+        .join(".clawsnext")
         .join("schedule_runs.json")
 }
 

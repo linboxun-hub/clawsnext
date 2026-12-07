@@ -42,7 +42,7 @@ fn diag(line: &str) {
         _ => std::env::var("APPDATA")
             .map(|d| {
                 std::path::PathBuf::from(d)
-                    .join("Nuphus")
+                    .join("ClawsNext")
                     .join("cdp_window.log")
             })
             .unwrap_or_else(|_| std::path::PathBuf::from("cdp_window.log")),
@@ -274,8 +274,9 @@ mod tests {
     fn default_page_navigation_only_for_managed_blank() {
         // 自管 + 空白页 + 有默认页 → 导（冷启动体验）
         assert_eq!(
-            should_navigate_default(false, "about:blank", Some("https://www.nuphus.com/")),
-            Some("https://www.nuphus.com/".to_string())
+            // ClawsNext 不再默认打开上游官网（那是另一个品牌的站点）。
+            should_navigate_default(false, "about:blank", Some("about:blank")),
+            Some("about:blank".to_string())
         );
         // 自管 + 真实页 → 不导（不顶用户现场）
         assert_eq!(

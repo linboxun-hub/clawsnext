@@ -268,7 +268,7 @@ export function useExecutionUI(showToast: (msg: string, type?: Toast['type']) =>
           setWorkflowRunId(str(data.workflow_id) || null)
           setLastWorkflowId(str(data.workflow_id) || null)
           setHasWorkflowActivity(true) // 持久标记：WorkflowAgent 确实执行了内容
-          setWorkflowPanelDismissed(false) // 新一轮运行：面板自动展开（上一轮的收起状态不该继承）
+          setWorkflowPanelDismissed(true) // 新运行只在顶栏显示入口，面板按需展开
           break
         }
         case 'step_run_started': {
@@ -332,9 +332,8 @@ export function useExecutionUI(showToast: (msg: string, type?: Toast['type']) =>
   }, [])
 
   // 工作流步骤面板的收起 / 展开。
-  // 收起**只隐藏 UI，不清空 workflowRunSteps**：这是「关了就再也打不开」的修复点——
-  // 数组是全仓唯一的面板可见性来源，且只由运行事件写入，清空后除非有新的 step_run_started
-  // 否则永远回不来（面板里的暂停/终止/紧急停止入口也跟着一起丢）。
+  // 收起只隐藏 UI，不清空 workflowRunSteps；顶栏「工作流」按钮与 Ctrl+Shift+W
+  // 都能重新展开，暂停/终止/紧急停止入口不会丢失。
   const dismissWorkflowPanel = useCallback(() => setWorkflowPanelDismissed(true), [])
   const showWorkflowPanel = useCallback(() => setWorkflowPanelDismissed(false), [])
 

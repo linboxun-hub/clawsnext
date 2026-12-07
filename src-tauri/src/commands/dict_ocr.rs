@@ -19,7 +19,7 @@ fn dict_dir() -> PathBuf {
                     if sandbox_override || dirs::data_dir().is_some() {
                         nuphus::utils::nuphus_app_data_dir()
                     } else {
-                        PathBuf::from(".").join("Nuphus")
+                        PathBuf::from(".").join("ClawsNext")
                     }
                 });
             base.join("dicts")

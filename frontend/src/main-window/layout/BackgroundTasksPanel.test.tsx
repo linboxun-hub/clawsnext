@@ -272,8 +272,8 @@ describe('后台任务账本面板（可见 + 可结束）', () => {
     render(<BackgroundTasksPanel executionStage="idle" />)
     expect(screen.queryByRole('button', { name: /后台任务/ })).not.toBeInTheDocument()
 
-    // 拿到面板注册到 nuphus-event 的 handler
-    const call = vi.mocked(listen).mock.calls.find(c => c[0] === 'nuphus-event')
+    // 拿到面板注册到 clawsnext-event 的 handler
+    const call = vi.mocked(listen).mock.calls.find(c => c[0] === 'clawsnext-event')
     expect(call).toBeTruthy()
     const handler = call![1] as (p: { seq: number; event: { type: string } }) => void
 

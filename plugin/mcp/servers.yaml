@@ -1,10 +1,10 @@
 # MCP Server Configuration
-# Nuphus reads it at startup and lazily connects to servers on first use.
+# ClawsNext reads it at startup and lazily connects to servers on first use.
 #
 # 两层配置（合并读取，同名 key 以本机层为准）：
 #   1. 本文件：通用配置，随仓入库、可随发布版携带
 #   2. <数据目录>/mcp/servers.local.yaml：本机私有配置，不入库、不随发布版携带
-#      （数据目录见「设置 → 数据目录」；Windows 通常为 %APPDATA%\.nuphus）
+#      （数据目录见「设置 → 数据目录」；Windows 通常为 %APPDATA%\.clawsnext）
 #
 # Format:
 #   servers:
@@ -14,7 +14,7 @@
 #       env:
 #         <VAR>: "<value>"
 #       timeout_ms: 30000       # per-call timeout (default 30s)
-#       auto_start: false       # start on Nuphus launch? (default false)
+#       auto_start: false       # start on ClawsNext launch? (default false)
 #
 # Example:
 #   servers:

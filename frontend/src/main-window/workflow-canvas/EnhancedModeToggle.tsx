@@ -177,8 +177,8 @@ export function EnhancedModeToggle({ disabled = false, onNotice }: EnhancedModeT
               )
             : state.status === 'needs_accessibility'
               ? ui(
-                  '请在 macOS 系统设置中允许 Nuphus 使用辅助功能，返回后自动刷新',
-                  'Allow Nuphus in macOS Accessibility settings. Status refreshes when you return.',
+                  '请在 macOS 系统设置中允许 ClawsNext 使用辅助功能，返回后自动刷新',
+                  'Allow ClawsNext in macOS Accessibility settings. Status refreshes when you return.',
                 )
               : state.status === 'unsupported_platform'
                 ? ui(

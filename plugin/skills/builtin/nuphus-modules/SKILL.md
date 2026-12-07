@@ -1,14 +1,14 @@
 ---
-title: Nuphus 项目模块知识（自包含摘要 · 32 模块）
+title: ClawsNext 项目模块知识（自包含摘要 · 32 模块）
 id: nuphus-modules
 type: skill
 tags: [nuphus, 项目知识, 模块, 架构, runtime, agent, llm, memory, tools, workflow, browser, desktop, security, config, tauri, frontend, 索引, 摘要]
 builtin: true
 ---
 
-# Nuphus 项目模块知识
+# ClawsNext 项目模块知识
 
-> 自包含的 Nuphus 项目模块摘要库：32 个模块的**结构与作用**，一问即答。
+> 自包含的 ClawsNext 项目模块摘要库：32 个模块的**结构与作用**，一问即答。
 > 数据在本技能 `data/` 目录（与技能同目录，自包含）——**不引用仓库 `docs/`**（该目录不被 git 跟踪、不在发布包内）。
 
 ---
@@ -24,7 +24,7 @@ builtin: true
 
 ## 1. 项目骨架速答（高频问题的快速答案）
 
-### 1.1 Nuphus 是什么
+### 1.1 ClawsNext 是什么
 
 Tauri v2 + Rust + React 18 的桌面 AI Agent（协同共生桌面助手），「统一 Runtime + ReactAgent」架构。三层职责边界：
 
@@ -41,7 +41,7 @@ IPC 层约 177 个命令（实测 268 个命令属性 / 308 注册项）；核�
 | Crate | 路径 | 角色 |
 |---|---|---|
 | `nuphus` | `src/` | 核心引擎（lib），32+ 模块 |
-| `nuphus-desktop` | `src-tauri/` | Tauri 桌面壳（bin `nuphus`） |
+| `clawsnext-desktop` | `src-tauri/` | Tauri 桌面壳（bin `clawsnext`） |
 | `desktop-api` | `src-tauri/crates/desktop-api/` | 底层桌面 API（鼠标/键盘/窗口/截图/OCR/输入模拟） |
 | `nuphus-index` | `crates/nuphus-index/` | 知识库内存索引引擎（扫描/解析/检索） |
 | `nuphus-browser` | `crates/nuphus-browser/` | 浏览器自动化（Chrome DevTools Protocol） |

@@ -113,7 +113,7 @@
  */
 
 /** 本仓库主页（与 Ctrl+K 命令、旧筹备页使用同一地址） */
-export const REPO_URL = 'https://github.com/mrpulor-gh/nuphus'
+export const REPO_URL = 'https://github.com/linboxun-hub/clawsnext'
 
 /** 贡献者主页 URL */
 export const profileUrl = (user: string) => `https://github.com/${user}`
@@ -169,6 +169,90 @@ export interface GithubRound {
 
 /** 轮次倒序（最新在前），轮内按贡献时间先后 */
 export const CONTRIBUTOR_ROUNDS: GithubRound[] = [
+  {
+    version: '1.5.1',
+    date: '2026-11-21',
+    contributors: [
+      {
+        user: 'mrpulor-gh',
+        contributions: [
+          {
+            pr: null,
+            commit: '16fb53df',
+            summary:
+              '新增 TokenRhythm 供应商：内置 28 个对话模型，上下文窗口与能力取自官方模型目录',
+          },
+          {
+            pr: null,
+            commit: 'd763ab5e',
+            summary:
+              '模型能力补全视频输入 / 工具调用 / 强制推理，并随同步落盘，自定义中转站同样生效',
+          },
+          {
+            pr: null,
+            commit: 'c0a60243',
+            summary: '修复移动端发送按钮需点两次：按下即受理，一次点击生效',
+          },
+          {
+            pr: null,
+            commit: '3e732777',
+            summary: '工作流执行统计上报真实解码速度与首 token 延迟',
+          },
+          {
+            pr: null,
+            commit: 'a89a4a26',
+            summary: '供应商显示名统一为官方品牌名并补齐图标',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    version: '1.5.0',
+    date: '2026-11-16',
+    contributors: [
+      {
+        user: 'mrpulor-gh',
+        contributions: [
+          {
+            pr: null,
+            commit: '0a618938',
+            summary:
+              '移动端支持推理强度选择：模型子页按服务商展示并保存 reasoning effort，后端模型投影与写入口与桌面端共用',
+          },
+          {
+            pr: null,
+            commit: '3dd837b3',
+            summary:
+              '移动端导航重构为底部 Tab（聊天 / 会话 / 设置），品牌区恢复纯展示，右侧抽屉与右滑关闭手势移除',
+          },
+          {
+            pr: null,
+            commit: '363955b6',
+            summary:
+              '移动端会话列表对齐桌面会话工作台：单行版式、模式单字母方块、行尾相对时间与当前徽标',
+          },
+          {
+            pr: null,
+            commit: 'e05885ce',
+            summary:
+              '修复移动端重开丢失执行过程：历史不再清空执行轨迹，并归一化后端 trace_items 字段名',
+          },
+          {
+            pr: null,
+            commit: '0ba437c3',
+            summary:
+              '移动端执行中重连恢复当前轮：后端在事件出口累积快照，/agent-status 下发 liveTurn 供流式气泡续写',
+          },
+          {
+            pr: null,
+            commit: 'ca27c1dd',
+            summary: '移动端首 token 等待指示：一行不占消息身份的等待提示，气泡创建后自动消失',
+          },
+        ],
+      },
+    ],
+  },
   {
     version: '1.4.0',
     date: '2026-11-09',

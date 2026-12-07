@@ -1,7 +1,7 @@
 //! 外部 Agent 工作台 —— 阶段 0（地基）：agent 目录初始化 + 门铃预检 + 交付上报。
 //!
 //! 目录约定（项目根 = plugin_root().parent()，即 workspace_root()）：
-//!   {root}/.nuphus/handoff/{agent}/
+//!   {root}/.clawsnext/handoff/{agent}/
 //!     read.md          —— 对接协议（模板内嵌，{agent_name}/{description} 已替换）
 //!     memory.md        —— 该 Agent 跨任务记忆骨架
 //!     status.json      —— 运行时状态（state / task_id / last_event / updated_at）
@@ -17,7 +17,7 @@
 //!   agent 名与 task_id 含 '-' 时的歧义
 //!
 //! 内部函数均以 root 为参数（`*_at`），公开命令只做 `handoff_root()` 注入——
-//! 单测直接注入 tmp 根目录，避免触碰真实 .nuphus/handoff。
+//! 单测直接注入 tmp 根目录，避免触碰真实 .clawsnext/handoff。
 
 use std::path::{Path, PathBuf};
 
@@ -62,10 +62,10 @@ const READ_TEMPLATE: &str = r#"# {agent_name} 对接协议
 - 禁止长时间静默空转：受阻立即 blocked 并说明原因。
 "#;
 
-/// handoff 根目录：{项目根}/.nuphus/handoff —— **唯一权威推导**。
+/// handoff 根目录：{项目根}/.clawsnext/handoff —— **唯一权威推导**。
 ///
 /// 派生规则纯函数见 `nuphus::utils::handoff_root_from`：
-/// 开发机（plugin 根在源码检出内）→ `<repo>/.nuphus/handoff`（零迁移）；
+/// 开发机（plugin 根在源码检出内）→ `<repo>/.clawsnext/handoff`（零迁移）；
 /// 发布版（plugin 根落在 nuphus_data_dir() 之下）→ `nuphus_data_dir()/handoff`。
 pub fn handoff_root() -> PathBuf {
     nuphus::utils::handoff_root_from(
@@ -158,9 +158,9 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
 /// 启动期接线：候选旧根 → 新 handoff 根的一次性合并迁移（详见 `migrate_handoff_agents_into`）。
 ///
 /// 旧根候选覆盖历史全部布局：
-/// ① `<exe_dir>/.nuphus/handoff`（exe 同级）
-/// ② `<cwd>/.nuphus/handoff`（发布版 cwd 常 ≠ exe_dir）
-/// ③ `nuphus_data_dir()/.nuphus/handoff`（历史版本嵌进 data_dir 的嵌套坑）
+/// ① `<exe_dir>/.clawsnext/handoff`（exe 同级）
+/// ② `<cwd>/.clawsnext/handoff`（发布版 cwd 常 ≠ exe_dir）
+/// ③ `nuphus_data_dir()/.clawsnext/handoff`（历史版本嵌进 data_dir 的嵌套坑）
 ///
 /// 必须在 `reset_all_statuses_at_startup()` **之前**调用：后者按新根清零
 /// status.json，先迁移才能让迁过来的真实状态参与本轮生命周期判定。
@@ -171,13 +171,13 @@ pub fn migrate_legacy_handoff_roots() -> HandoffMigrationReport {
     let mut sources: Vec<PathBuf> = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            sources.push(dir.join(".nuphus").join("handoff"));
+            sources.push(dir.join(".clawsnext").join("handoff"));
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
-        sources.push(cwd.join(".nuphus").join("handoff"));
+        sources.push(cwd.join(".clawsnext").join("handoff"));
     }
-    sources.push(data_dir.join(".nuphus").join("handoff"));
+    sources.push(data_dir.join(".clawsnext").join("handoff"));
 
     // 去重（cwd == exe_dir 时同一路径出现两次）+ 排除目标自身（自拷贝）
     let mut uniq: Vec<PathBuf> = Vec::new();
@@ -961,7 +961,7 @@ fn collect_project_files(dir: &Path, base: &Path, out: &mut Vec<serde_json::Valu
 }
 
 /// 构建派发契约字符串（含门铃 URL / token / 上报 CLI 示例 / 产物路径 / report_path 约定）
-/// 上报通道唯一化：CLI（nuphus task done/blocked）——curl 已从契约移除（GBK 编码坑 + 错误反馈脆弱）。
+/// 上报通道唯一化：CLI（clawsnext task done/blocked）——curl 已从契约移除（GBK 编码坑 + 错误反馈脆弱）。
 /// pub(crate)：handoff_server 派发端点复用（ensure_handoff_at 内部已调用，开放供直接构造）。
 pub(crate) fn build_contract(agent: &str, task_id: &str, dir: &Path) -> String {
     let info = nuphus::handoff::doorbell_info();
@@ -970,7 +970,7 @@ pub(crate) fn build_contract(agent: &str, task_id: &str, dir: &Path) -> String {
     let projects_dir = dir.join("projects");
     let report_path = dir.join("briefs").join(format!("{task_id}-report.md"));
     // 上报 CLI 自解析：桌面壳自身即上报入口（桌面主程序内置 `task` 子命令，方案 A）。
-    // 不再做 sibling 探测 / PATH 回退 / 平台文件名猜测——旧旁车 bin nuphus-task 从未
+    // 不再做 sibling 探测 / PATH 回退 / 平台文件名猜测——旧旁车 bin 从未
     // 进入发布产物，安装版与 npm 用户的机器上它并不存在，探测必败、回退不可执行。
     // 路径加双引号防空格撕裂；Windows 反斜杠原样保留：外部 Agent 在 PowerShell/cmd
     // 里整行复制执行，反斜杠无需转义。
@@ -978,7 +978,7 @@ pub(crate) fn build_contract(agent: &str, task_id: &str, dir: &Path) -> String {
         Ok(exe) => format!("\"{}\" task", exe.display()),
         // current_exe() 仅在可执行文件运行中被删除等极端场景失败；此时退化为命令名
         // 本体以保持契约命令形态完整（无任何探测逻辑）。
-        Err(_) => "\"nuphus\" task".to_string(),
+        Err(_) => "\"clawsnext\" task".to_string(),
     };
 
     let mut s = String::new();
@@ -1025,7 +1025,7 @@ pub(crate) fn build_contract(agent: &str, task_id: &str, dir: &Path) -> String {
     // [5] 红线：最高频踩坑反例，独立段落确保可见性
     s.push_str("\n[5] 红线:\n");
     s.push_str(&format!(
-        "  - 上报只用本契约给出的 CLI（{cli_cmd}）——该命令即桌面主程序的 task 子命令，不会拉起桌面窗口；禁止裸跑桌面主程序（无 task 子命令会拉起新桌面实例），也禁止自行搜索或启动其它 Nuphus 可执行文件。\n",
+        "  - 上报只用本契约给出的 CLI（{cli_cmd}）——该命令即桌面主程序的 task 子命令，不会拉起桌面窗口；禁止裸跑桌面主程序（无 task 子命令会拉起新桌面实例），也禁止自行搜索或启动其它 ClawsNext 可执行文件。\n",
         cli_cmd = cli_cmd,
     ));
     s.push_str(
@@ -1171,9 +1171,9 @@ fn update_agent_status_from_doorbell_at(
 mod tests {
     use super::*;
 
-    /// 隔离测试根目录：每个用例独立 tmp 子目录，避免污染真实 .nuphus/handoff
+    /// 隔离测试根目录：每个用例独立 tmp 子目录，避免污染真实 .clawsnext/handoff
     fn tmp_root(name: &str) -> PathBuf {
-        let base = std::env::temp_dir().join("nuphus-handoff-test");
+        let base = std::env::temp_dir().join("clawsnext-handoff-test");
         let dir = base.join(format!("{}-{}", name, std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
