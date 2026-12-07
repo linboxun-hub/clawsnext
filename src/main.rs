@@ -1,8 +1,8 @@
 //! ClawsNext CLI — 入口（基于 ExecuteAgent）
 //!
 //! 用法:
-//!   nuphus [任务描述]          — 单次执行模式（默认）
-//!   nuphus --help              — 显示帮助
+//!   clawsnext [任务描述]      — 单次执行模式（默认）
+//!   clawsnext --help           — 显示帮助
 
 use nuphus::{config::load_registry, llm::ClientFactory, SubTaskRunner, ToolRegistry};
 use std::sync::atomic::AtomicBool;
@@ -19,8 +19,8 @@ async fn main() {
         println!("ClawsNext CLI");
         println!();
         println!("用法:");
-        println!("  nuphus [任务描述]              单次执行模式");
-        println!("  nuphus --help                   显示此帮助");
+        println!("  clawsnext [任务描述]              单次执行模式");
+        println!("  clawsnext --help                   显示此帮助");
         return;
     }
 

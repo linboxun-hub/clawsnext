@@ -56,7 +56,7 @@ impl Provider for KimiProvider {
             extra_headers: vec![],
             forbidden_request_fields: &[],
             max_tokens_field: MaxTokensField::MaxTokens,
-            user_agent: Some(concat!("nuphus/", env!("CARGO_PKG_VERSION"))),
+            user_agent: Some(concat!("clawsnext/", env!("CARGO_PKG_VERSION"))),
             content_tool_tags: &[],
             cache_hit_field: "",
         }

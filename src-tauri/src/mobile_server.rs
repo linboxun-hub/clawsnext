@@ -298,7 +298,7 @@ fn token_valid(headers: &HeaderMap, query: &AuthQuery, expected: &RwLock<String>
 
 /// 连通性自检，无需鉴权
 async fn health() -> Json<serde_json::Value> {
-    Json(serde_json::json!({ "status": "ok", "service": "nuphus-mobile" }))
+    Json(serde_json::json!({ "status": "ok", "service": "clawsnext-mobile" }))
 }
 
 /// POST /pair 请求体：配对密码
@@ -3037,7 +3037,7 @@ mod tests {
             let resp = np_get(&format!("{base}/health")).await.unwrap();
             assert_eq!(resp.status(), 200);
             let body: serde_json::Value = resp.json().await.unwrap();
-            assert_eq!(body["service"], "nuphus-mobile");
+            assert_eq!(body["service"], "clawsnext-mobile");
         });
     }
 

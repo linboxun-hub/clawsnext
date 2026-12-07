@@ -174,7 +174,7 @@ impl ToolRegistry {
     pub(crate) fn register_process_kill(&mut self) {
         self.register(ToolDef {
             name: "process_kill".to_string(),
-            description: "Terminate a process by PID or name. 禁止kill nuphus自身进程".to_string(),
+            description: "Terminate a process by PID or name. 禁止kill ClawsNext自身进程".to_string(),
             parameters: serde_json::json!({
                 "type": "object",
                 "properties": {

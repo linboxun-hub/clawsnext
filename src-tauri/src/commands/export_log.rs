@@ -4,13 +4,13 @@ use tauri::Manager;
 
 #[tauri::command(async)]
 pub fn export_error_log(content: String, app_handle: tauri::AppHandle) -> Result<String, String> {
-    // Try desktop first, fall back to Nuphus root directory
+    // Try desktop first, fall back to the ClawsNext root directory
     let path = get_desktop_path()
         .or_else(|| app_handle.path().resource_dir().ok().map(|p| p.join("..")))
         .ok_or_else(|| "无法确定保存路径".to_string())?;
 
     let filename = format!(
-        "nuphus-error-{}.log",
+        "clawsnext-error-{}.log",
         chrono::Local::now().format("%Y%m%d_%H%M%S")
     );
     let full_path = path.join(&filename);

@@ -458,7 +458,7 @@ mod tests {
             .expect("existing model must gain Responses constraints");
         assert_eq!(responses["store"].as_bool(), Some(false));
         assert_eq!(responses["developer_role"].as_bool(), Some(true));
-        assert_eq!(responses["tool_namespace"].as_str(), Some("nuphus"));
+        assert_eq!(responses["tool_namespace"].as_str(), Some("clawsnext"));
         assert_eq!(responses["require_completed"].as_bool(), Some(true));
         let forbidden: Vec<&str> = responses["forbidden_fields"]
             .as_array()

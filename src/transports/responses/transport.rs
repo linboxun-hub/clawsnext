@@ -620,7 +620,7 @@ mod tests {
         cfg.options = super::super::ResponseOptions {
             store: Some(false),
             developer_role: true,
-            tool_namespace: Some("nuphus".into()),
+            tool_namespace: Some("clawsnext".into()),
             require_completed: true,
             forbidden_fields: vec!["temperature".into(), "max_output_tokens".into()],
         };
@@ -650,7 +650,7 @@ mod tests {
             body["input"][1]["content"][1]["image_url"],
             "data:image/png;base64,aGVsbG8="
         );
-        assert_eq!(body["input"][2]["namespace"], "nuphus");
+        assert_eq!(body["input"][2]["namespace"], "clawsnext");
         assert_eq!(body["input"][3]["call_id"], "call_1");
         assert_eq!(body["tools"][0]["type"], "namespace");
         assert!(body["tools"][0]["description"]

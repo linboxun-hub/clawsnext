@@ -16,7 +16,7 @@ pub fn response_options() -> crate::transports::responses::ResponseOptions {
     crate::transports::responses::ResponseOptions {
         store: Some(false),
         developer_role: true,
-        tool_namespace: Some("nuphus".into()),
+        tool_namespace: Some("clawsnext".into()),
         require_completed: true,
         forbidden_fields: vec!["temperature".into(), "max_output_tokens".into()],
     }

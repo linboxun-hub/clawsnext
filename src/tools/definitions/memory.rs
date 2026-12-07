@@ -308,7 +308,7 @@ impl ToolRegistry {
 
     /// Leader 主动记忆更新工具 —— 只允许 Leader 写入，ExecAgent 不可访问
     ///
-    /// 写入项目记忆日志 `.nuphus/memory/{tag}.md`（用户数据目录，见
+    /// 写入项目记忆日志 `.clawsnext/memory/{tag}.md`（用户数据目录，见
     /// utils::active_memory_md_path；早期文档写的 ~/.nuphus/memory.md 已过时）。
     /// 这不是随手笔记，而是重点阶段/文件/操作的索引指南，
     /// 会被注入到 Leader 每轮 prompt 中用于快速决策。
@@ -316,7 +316,7 @@ impl ToolRegistry {
     pub(crate) fn register_leader_memory_update(&mut self) {
         self.register(ToolDef {
             name: "leader::memory_update".to_string(),
-            description: "Append a dated summary entry to the project memory journal (.nuphus/memory/{tag}.md) — the LLM working memory whose newest tail is auto-injected into new sessions of the same project. Write a SEARCHABLE digest: key decisions, file names, error signatures, next steps — not full details. Deep history stays in SQLite (conversation / task_trace / distill); when the digest is not enough, locate details via memory_search / memory_session_context using the session id shown in each signature line. Session id is auto-appended by the system — do not repeat it. Write INCREMENTAL changes only (new phase, new decision, resolved blocker) — do not restate unchanged items. Max 2000 chars per entry. Suggested structure: ##Phase / ##File / ##Blocker / ##Decision.".to_string(),
+            description: "Append a dated summary entry to the project memory journal (.clawsnext/memory/{tag}.md) — the LLM working memory whose newest tail is auto-injected into new sessions of the same project. Write a SEARCHABLE digest: key decisions, file names, error signatures, next steps — not full details. Deep history stays in SQLite (conversation / task_trace / distill); when the digest is not enough, locate details via memory_search / memory_session_context using the session id shown in each signature line. Session id is auto-appended by the system — do not repeat it. Write INCREMENTAL changes only (new phase, new decision, resolved blocker) — do not restate unchanged items. Max 2000 chars per entry. Suggested structure: ##Phase / ##File / ##Blocker / ##Decision.".to_string(),
             parameters: serde_json::json!({
                 "type": "object",
                 "properties": {

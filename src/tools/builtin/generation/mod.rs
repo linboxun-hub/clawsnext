@@ -18,7 +18,7 @@
 //! 未绑定且未覆盖 → 明确报错并列候选，绝不再自行遍历 provider 挑第一个
 //! （用户没选过的模型不该被静默使用）。
 //! api_key 只进 Authorization 头，永不写入输出/日志/工作流文件。
-//! 产出目录：`~/.nuphus/generated/`（自动创建），文件名带时间戳。
+//! 产出目录：`~/.clawsnext/generated/`（自动创建），文件名带时间戳。
 
 use crate::config::{
     load_registry, resolve_generation_binding, GenerationKind, ModelEntry, ModelRegistry,
@@ -558,7 +558,7 @@ impl ToolRegistry {
     pub(crate) fn register_image_generate(&mut self) {
         self.register(ToolDef {
             name: "image_generate".to_string(),
-            description: "生成图像（同步返回）。产出为本地文件路径（~/.nuphus/generated/），可被后续步骤 capture 引用。模型默认取自模型界面绑定的「图片生成」能力（模型 → 图像音频模型 → 图片生成），未绑定会直接报错并列出可绑候选——不做任何静默发现。model 参数为当次覆盖（可填任意已注册的生成模型）；provider 参数为当次覆盖服务商归属（同模型名跨服务商时用来消歧）。params 为可选 JSON 对象，是提供商特定附加参数：键名与取值由所选提供商的生成协议决定，原样透传合并进请求体，与顶层参数同名时顶层优先。凭证（api_key）来自绑定模型所属的服务商，无需也不应传入密钥。".to_string(),
+            description: "生成图像（同步返回）。产出为本地文件路径（~/.clawsnext/generated/），可被后续步骤 capture 引用。模型默认取自模型界面绑定的「图片生成」能力（模型 → 图像音频模型 → 图片生成），未绑定会直接报错并列出可绑候选——不做任何静默发现。model 参数为当次覆盖（可填任意已注册的生成模型）；provider 参数为当次覆盖服务商归属（同模型名跨服务商时用来消歧）。params 为可选 JSON 对象，是提供商特定附加参数：键名与取值由所选提供商的生成协议决定，原样透传合并进请求体，与顶层参数同名时顶层优先。凭证（api_key）来自绑定模型所属的服务商，无需也不应传入密钥。".to_string(),
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -623,7 +623,7 @@ impl ToolRegistry {
     pub(crate) fn register_video_generate(&mut self) {
         self.register(ToolDef {
             name: "video_generate".to_string(),
-            description: "生成视频（异步任务轮询，分钟级耗时）。产出为本地 mp4 文件路径（~/.nuphus/generated/），可被后续步骤 capture 引用。模型默认取自模型界面绑定的「视频生成」能力（模型 → 图像音频模型 → 视频生成），未绑定会直接报错并列出可绑候选——不做任何静默发现。model 参数为当次覆盖（可填任意已注册的视频生成模型）；provider 参数为当次覆盖服务商归属（同模型名跨服务商时用来消歧）。first_frame 为可选首帧图：本地图片路径（自动读取并转 data URI）、公网 URL 或 data URI，留空 = 文生视频。params 为可选 JSON 对象，是提供商特定附加参数（如时长/清晰度）：键名与取值由所选提供商的生成协议决定，原样透传合并进请求体，与顶层参数同名时顶层优先。轮询有超时兜底（timeout_secs），超时/失败错误含任务号便于排查。凭证（api_key）来自绑定模型所属的服务商，无需也不应传入密钥。".to_string(),
+            description: "生成视频（异步任务轮询，分钟级耗时）。产出为本地 mp4 文件路径（~/.clawsnext/generated/），可被后续步骤 capture 引用。模型默认取自模型界面绑定的「视频生成」能力（模型 → 图像音频模型 → 视频生成），未绑定会直接报错并列出可绑候选——不做任何静默发现。model 参数为当次覆盖（可填任意已注册的视频生成模型）；provider 参数为当次覆盖服务商归属（同模型名跨服务商时用来消歧）。first_frame 为可选首帧图：本地图片路径（自动读取并转 data URI）、公网 URL 或 data URI，留空 = 文生视频。params 为可选 JSON 对象，是提供商特定附加参数（如时长/清晰度）：键名与取值由所选提供商的生成协议决定，原样透传合并进请求体，与顶层参数同名时顶层优先。轮询有超时兜底（timeout_secs），超时/失败错误含任务号便于排查。凭证（api_key）来自绑定模型所属的服务商，无需也不应传入密钥。".to_string(),
             parameters: json!({
                 "type": "object",
                 "properties": {
