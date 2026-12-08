@@ -315,7 +315,7 @@ interface ChatPanelProps {
   onOpenPalette?: () => void
   /** v4 左栏 ⋯ 菜单：打开更新弹窗（updater 状态与弹窗均归 App 层） */
   onOpenUpdate?: () => void
-  /** v4 左栏「更新」入口：仅在检测到新版本时为 true（由 App 层 updater 状态派生） */
+  /** v4 左栏控制面板圆点：仅在检测到新版本时为 true（由 App 层 updater 状态派生） */
   updateAvailable?: boolean
   /**
    * 外观浮窗的外部打开请求（App 层 `useModals.showThemes`：Ctrl+K 命令面板
@@ -3110,9 +3110,8 @@ export function ChatPanel({
               />
             )}
           </div>
-          {/* 底部：设置行（flex-1，齿轮 + 文案）+ 主题切换。
-            设置行打开 ⋯ 菜单（控制面板 / 外观 / 浏览器窗口 / 检查更新），
-            与头部 ⋯ 菜单共用同一组动作。 */}
+          {/* 底部：控制面板 + 主题切换。有更新时只在控制面板右侧显示圆点，
+            不新增并排按钮，避免侧栏底部出现第三个竞争入口。 */}
           <div className="sb-foot">
             <button
               type="button"
@@ -3138,17 +3137,8 @@ export function ChatPanel({
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
               </svg>
               <span className="sb-set-label">{t('app.settings')}</span>
+              {updateAvailable && <span className="sb-update-dot" aria-hidden="true" />}
             </button>
-            {updateAvailable && (
-              <button
-                type="button"
-                className="sb-upd"
-                onClick={() => onOpenUpdate?.()}
-                disabled={!onOpenUpdate}
-              >
-                {t('sidebar.update')}
-              </button>
-            )}
             {/* 主题切换（harness 页脚右端的太阳/月亮位）：走 ThemeProvider 的 toggleTheme，
               不改 App 层任何状态。深色下显示太阳（点了转浅色），浅色下显示月亮。 */}
             <button
@@ -3232,6 +3222,7 @@ export function ChatPanel({
                   }}
                 >
                   {t('cmd.checkUpdate')}
+                  {updateAvailable && <span className="sb-update-dot" aria-hidden="true" />}
                 </button>
               </div>
             </>

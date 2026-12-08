@@ -451,23 +451,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 有更新：accent 弱底 + 内描边 */
-.chat-shell .sb-upd {
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--aui-foreground);
-  background: var(--aui-accent);
-  box-shadow: inset 0 0 0 1px var(--aui-border);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out);
+.chat-shell .sb-update-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--aui-primary);
 }
-.chat-shell .sb-upd:hover {
-  background: var(--aui-muted);
+.chat-shell .sb-set .sb-update-dot {
+  margin-left: 2px;
+}
+.chat-shell .sb-menu .sb-update-dot {
+  margin-left: auto;
 }
 
 /* ── ⋯ 菜单：aui popover 令牌（background / border / shadow-sm / rounded-lg） ──

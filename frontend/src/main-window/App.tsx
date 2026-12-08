@@ -620,7 +620,7 @@ export default function App() {
                 onOpenSettings={() => setShowSettingsCenter(true)}
                 onOpenPalette={() => s.setCmdPaletteOpen(true)}
                 onOpenUpdate={() => s.setShowUpdate(true)}
-                updateAvailable={!!updater.update && !updater.noticeDismissed}
+                updateAvailable={updater.update?.available === true && !updater.noticeDismissed}
                 /* 外观浮窗的全局打开请求（Ctrl+K → 外观）：开关 state 在
                    ChatPanel 内，这里只喂请求 + 在收起时收回 */
                 appearanceOpen={s.showThemes}
