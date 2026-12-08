@@ -39,6 +39,8 @@ jobs:
           TAURI_CONFIG: '{"bundle":{"createUpdaterArtifacts":false}}'
           CLAWSNEXT_RELAY_DEVICE_TOKEN: ${{ secrets.CLAWSNEXT_RELAY_DEVICE_TOKEN }}
           CLAWSNEXT_RELAY_CALLER_TOKEN: ${{ secrets.CLAWSNEXT_RELAY_CALLER_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --bundles nsis
 
       - name: Upload installer and executable
