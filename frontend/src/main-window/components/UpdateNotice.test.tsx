@@ -9,7 +9,7 @@ import { UpdatePage } from '../pages/UpdatePage'
 import { UpdateNotice } from './UpdateNotice'
 
 /**
- * 更新走 Rust command（endpoint / pubkey 由用户自配），不再用插件的 check()。
+ * 更新走 Rust command，端点与公钥均由应用内置。
  * 这里用适配层把「有没有新版本 / 下载 / 安装」三件事映射到 invoke 上，
  * 保持测试意图不变。
  */
@@ -32,13 +32,12 @@ vi.mock('@tauri-apps/api/core', () => ({
       const found = await mockCheck()
       return found
         ? {
-            configured: true,
             available: true,
             version: found.version,
             currentVersion: '1.0.0',
             body: found.body ?? '',
           }
-        : { configured: true, available: false, version: '', currentVersion: '1.0.0', body: '' }
+        : { available: false, version: '', currentVersion: '1.0.0', body: '' }
     }
     if (cmd === 'install_app_update') {
       await mockInstall()
@@ -125,8 +124,6 @@ beforeEach(() => {
   progressHandlers.length = 0
   vi.mocked(wfGateStatus).mockResolvedValue(execution())
   localStorage.clear()
-  // 应用只在用户配置了更新源时才检查更新
-  localStorage.setItem('clawsnext_update_endpoint', 'https://updates.example.com/latest.json')
 })
 
 afterEach(() => {
@@ -156,11 +153,8 @@ describe('启动更新提示与手动更新共用流程', () => {
     expect(mockCheck).not.toHaveBeenCalled()
     await advance(1)
     expect(mockCheck).toHaveBeenCalledTimes(1)
-    // 更新源由用户配置，检查时随命令下发到后端
-    expect(vi.mocked(invoke)).toHaveBeenCalledWith(
-      'check_app_update',
-      expect.objectContaining({ endpoint: 'https://updates.example.com/latest.json' }),
-    )
+    // 内置官方源：检查命令不携带任何前端配置。
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith('check_app_update')
     expect(screen.getByRole('status')).toHaveTextContent('发现新版本 v1.1.0')
     expect(screen.getByRole('button', { name: '下载并安装' })).toBeEnabled()
     await advance(60_000)
@@ -509,10 +503,14 @@ describe('启动更新提示与手动更新共用流程', () => {
     mockCheck.mockResolvedValue(release())
     render(<Harness />)
     await advance()
-    // 存储不可用 → 读不到更新源 → 无法检查更新，降级为「未配置更新源」，
-    // 而不是假装已是最新或抛出未捕获异常。
-    expect(mockCheck).not.toHaveBeenCalled()
+    // 内置更新源不依赖 localStorage；存储不可用只影响「稍后」的跨重启记忆。
+    expect(mockCheck).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('status')).toHaveTextContent('发现新版本 v1.1.0')
+    fireEvent.click(screen.getByRole('button', { name: '稍后' }))
+    expect(screen.queryByRole('status')).toBeNull()
     fireEvent.click(screen.getByText('打开更新页'))
-    expect(screen.getByText('未配置更新源')).toBeInTheDocument()
+    expect(screen.getByText('发现新版本 v1.1.0')).toBeInTheDocument()
+    await act(async () => {})
+    expect(screen.getByText('暂无本版变更记录')).toBeInTheDocument()
   })
 })

@@ -3,7 +3,6 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { wfGateStatus } from '../lib/api'
-import { loadUpdateSource } from '../lib/branding'
 
 /** 等主窗口就绪后再检查，避免与启动初始化争用网络；每次启动只自动检查一次。 */
 const STARTUP_DELAY_MS = 5_000
@@ -17,16 +16,13 @@ const DISMISSED_VERSION_KEY = 'clawsnext:update-dismissed-version'
 /** Rust 侧下载进度事件（累计字节）。 */
 const PROGRESS_EVENT = 'clawsnext-update-progress'
 
-type Status =
-  'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'error' | 'unconfigured'
+type Status = 'idle' | 'checking' | 'available' | 'latest' | 'downloading' | 'error'
 
 /**
  * 更新信息（Rust command 返回）。
- * `configured=false` 表示用户没有配置更新源 —— 应用**完全不检查更新**，
- * 这不是错误，界面应引导去配置而不是显示"检查失败"。
+ * 更新源与签名公钥均由应用内置，前端不接收也不配置端点。
  */
 interface UpdateInfo {
-  configured: boolean
   available: boolean
   version: string
   currentVersion: string
@@ -55,9 +51,8 @@ function readDismissedVersion(): string | null {
 /**
  * 主窗口持有更新状态，启动检查、提示条和手动更新页共用同一份结果。
  *
- * 更新源是**用户自配**的（ClawsNext 没有官方更新服务器）。检查与安装都走
- * Rust 侧 command，把 endpoint / pubkey 一并传下去 —— 编译期的 updater 端点
- * 指向不可解析的保留域名，任何走编译期路径的调用都不会外联到别的项目。
+ * 更新源与签名公钥内置于 Tauri 配置，检查与安装统一走 Rust 侧 command。
+ * 前端不保存端点或公钥，也不提供手动配置入口。
  */
 export function useAppUpdate(ready: boolean, executionBusy = false) {
   const [state, setState] = useState<UpdateState>({
@@ -103,17 +98,7 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
     busy.current = true
     publish({ status: 'checking', error: null })
     try {
-      const source = loadUpdateSource()
-      if (!source.endpoint) {
-        // 未配置更新源：不检查、不报错，界面引导用户自配。
-        current.current = null
-        publish({ update: null, status: 'unconfigured', downloaded: false, installGuard: null })
-        return
-      }
-      const found = await invoke<UpdateInfo>('check_app_update', {
-        endpoint: source.endpoint,
-        pubkey: source.pubkey,
-      })
+      const found = await invoke<UpdateInfo>('check_app_update')
       if (!alive.current) return
       current.current = found
       downloaded.current = false
@@ -191,7 +176,6 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
       })
       bump()
 
-      const source = loadUpdateSource()
       // 进度由 Rust 侧累加后广播（累计字节），这里只负责换算百分比。
       unlisten = await listen<{ downloaded: number; total: number | null }>(
         PROGRESS_EVENT,
@@ -204,10 +188,7 @@ export function useAppUpdate(ready: boolean, executionBusy = false) {
         },
       )
 
-      await invoke('install_app_update', {
-        endpoint: source.endpoint,
-        pubkey: source.pubkey,
-      })
+      await invoke('install_app_update')
       downloaded.current = true
       publish({ downloaded: true, progress: 100 })
       clearStallTimer()

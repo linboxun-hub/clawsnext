@@ -13,7 +13,7 @@ function UpdatePage() {
 
 // Tauri 侧依赖全部桩掉：本测试只验证「版本与更新」页面的渲染与 CHANGELOG 段落切分，
 // 不触达真实 updater / IPC（jsdom 里没有 Tauri 运行时）。
-// 更新走 Rust command（endpoint / pubkey 由用户自配），不再用插件的 check()。
+// 更新走内置官方源，不再接收前端配置的 endpoint / pubkey。
 interface MockUpdate {
   version: string
   body?: string
@@ -28,13 +28,12 @@ vi.mock('@tauri-apps/api/core', () => ({
       const found = await mockCheck()
       return found
         ? {
-            configured: true,
             available: true,
             version: found.version,
             currentVersion: '1.0.0',
             body: found.body ?? '',
           }
-        : { configured: true, available: false, version: '', currentVersion: '1.0.0', body: '' }
+        : { available: false, version: '', currentVersion: '1.0.0', body: '' }
     }
     return null
   }),
@@ -75,10 +74,8 @@ function arrange(version: string, changelog: string) {
   mockedGetChangelog.mockResolvedValue(changelog)
 }
 
-// 应用只在**用户配置了更新源**时才检查更新；测试里默认给一个用户自配地址。
 beforeEach(() => {
   localStorage.clear()
-  localStorage.setItem('clawsnext_update_endpoint', 'https://updates.example.com/latest.json')
 })
 
 describe('UpdatePage 本版更新内容', () => {
@@ -105,18 +102,17 @@ describe('UpdatePage 本版更新内容', () => {
     expect(screen.queryByText('上一轮的旧改动。')).toBeNull()
   })
 
-  it('检查更新必须把用户配置的更新源随命令下发（不外联到任何默认服务器）', async () => {
+  it('检查更新使用内置官方源，不向前端暴露端点或公钥', async () => {
     arrange('0.2.16', CHANGELOG)
     render(<UpdatePage />)
 
     fireEvent.click(screen.getByRole('button', { name: /检查更新/ }))
     await waitFor(() => expect(mockedCheck).toHaveBeenCalled())
-    // endpoint 必须随命令下发到后端 —— 后端据此构造动态 updater，
-    // 编译期的默认端点（不可解析的保留域名）永远不参与。
-    expect(vi.mocked(invoke)).toHaveBeenCalledWith(
-      'check_app_update',
-      expect.objectContaining({ endpoint: 'https://updates.example.com/latest.json' }),
-    )
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith('check_app_update')
+    expect(screen.queryByText('更新源设置')).toBeNull()
+    expect(screen.queryByText('更新清单地址')).toBeNull()
+    expect(screen.queryByText('签名公钥（可选）')).toBeNull()
+    expect(screen.queryByRole('button', { name: '保存更新源' })).toBeNull()
   })
 
   it('渲染行内代码、强调和链接，保留代码字符与可复制的路径', async () => {

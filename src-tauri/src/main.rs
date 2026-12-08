@@ -327,15 +327,10 @@ fn main() {
         }));
     }
 
-    // dev 沙箱：debug 构建、或编译期固化了沙箱后缀的变体（release 包），一律不注册
-    // updater —— 否则启动 5 秒后会自动向官方源查版本：debug 包会因版本号低于官方
-    // 而提示「可更新」，release 包一旦点「安装」就会用官方安装包覆盖正式安装版。
-    // 纯上游 release（无沙箱后缀）行为不变；也可用 NUPHUS_DISABLE_UPDATER=1 显式关闭。
-    // 更新器插件**始终注册**（自定义 command 需要它构造动态 endpoint 的 updater）。
-    // 但它编译期 endpoint 指向 `.invalid` 保留域名 → 插件自身的 check 路径永远不会
-    // 外联；真正可用的检查走 commands::check_app_update（用户自配源）。
-    // 只有显式设 NUPHUS_DISABLE_UPDATER=1 才完全不注册（此时更新相关 command 不可用）。
-    let updater_disabled = std::env::var("NUPHUS_DISABLE_UPDATER")
+    // updater 使用编译期内置的官方 GitHub Release 清单与签名公钥。
+    // 开发沙箱可显式关闭更新检查；旧环境变量名仅作为兼容回退。
+    let updater_disabled = std::env::var("CLAWSNEXT_DISABLE_UPDATER")
+        .or_else(|_| std::env::var("NUPHUS_DISABLE_UPDATER"))
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
 

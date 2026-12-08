@@ -11,12 +11,12 @@
 > **Downloads and updates**: [GitHub Releases](https://github.com/linboxun-hub/clawsnext/releases) — installers, changelog and documentation
 
 <p align="center">
-  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/Download-Windows%20%7C%20macOS%20%7C%20Linux-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Download ClawsNext 0.1.1"></a>
+  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/Download-Windows%20%7C%20macOS%20%7C%20Linux-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Download ClawsNext 0.1.2"></a>
   &nbsp;
-  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Release-v0.1.1-111827?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Release v0.1.1"></a>
+  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Release-v0.1.2-111827?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Release v0.1.2"></a>
 </p>
 
-> **Version**: 0.1.1 · **Status**: Release (stable) · **Platforms**: Windows / macOS / Linux
+> **Version**: 0.1.2 · **Status**: Release (stable) · **Platforms**: Windows / macOS / Linux
 > **Tech Stack**: Tauri v2 · Rust · React 18 · TypeScript
 
 <p align="center">
@@ -307,12 +307,11 @@ Thanks to everyone who makes ClawsNext better. Avatars come from GitHub — clic
   <a href="https://github.com/mrpulor-gh"><img src="https://github.com/mrpulor-gh.png?size=96" width="52" height="52" alt="mrpulor-gh"></a>
 </p>
 
-### Latest release · v0.1.1 (2026-12-07)
+### Latest release · v0.1.2 (2026-12-08)
 
-- Released ClawsNext 0.1.1 with consistent branding, version metadata, installers and artifact names
-- Fixed live streaming order so assistant text and tool activity render chronologically
-- Fixed new projects disappearing when their folder had previously been archived
-- Expanded file previews and the right-rail view for generated files
+- Added the official GitHub Release update source with automatic startup checks
+- Removed manual update-source settings in favor of the built-in signed channel
+- Added signed updater artifacts and a three-platform `latest.json` manifest
 
 Earlier releases are recorded in [CHANGELOG.md](CHANGELOG.md).
 

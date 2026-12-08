@@ -1,6 +1,6 @@
 {
   "name": "clawsnext",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "Apache-2.0",
   "scripts": {
     "predev": "node -e \"try { fetch('http://localhost:5174').then(r => r.text()).catch(() => {}); } catch(e) {}\"",

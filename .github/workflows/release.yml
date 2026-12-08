@@ -63,6 +63,8 @@ jobs:
           NO_STRIP: "true"
           CLAWSNEXT_RELAY_DEVICE_TOKEN: ${{ secrets.CLAWSNEXT_RELAY_DEVICE_TOKEN }}
           CLAWSNEXT_RELAY_CALLER_TOKEN: ${{ secrets.CLAWSNEXT_RELAY_CALLER_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --verbose ${{ runner.os == 'Linux' && '--bundles deb,appimage' || runner.os == 'macOS' && '--bundles app' || '--bundles nsis' }}
 
       - name: Sign and verify macOS bundle
@@ -85,6 +87,22 @@ jobs:
           done
           echo 'Failed to create macOS DMG after three attempts.' >&2
           exit 1
+
+      - name: Collect macOS updater artifact
+        if: runner.os == 'macOS'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          app_dir='target/release/bundle/macos'
+          rm -f "$app_dir"/*.app.tar.gz "$app_dir"/*.app.tar.gz.sig
+          COPYFILE_DISABLE=1 tar -C "$app_dir" -czf "$app_dir/ClawsNext.app.tar.gz" ClawsNext.app
+          npx tauri signer sign "$app_dir/ClawsNext.app.tar.gz"
+          updater=$(find "$app_dir" -maxdepth 1 -name '*.app.tar.gz' -print -quit)
+          test -n "$updater"
+          test -f "${updater}.sig"
+          cp "$updater" "clawsnext-osx-arm64-${{ env.VER }}-update.app.tar.gz"
+          cp "${updater}.sig" "clawsnext-osx-arm64-${{ env.VER }}-update.app.tar.gz.sig"
 
       - name: Package portable application (Linux)
         if: runner.os == 'Linux'
@@ -131,6 +149,14 @@ jobs:
           $newName = "clawsnext-win32-x64-$($env:VER)-setup.exe"
           Rename-Item $installer.FullName -NewName $newName
           Write-Output "NSIS installer: $newName ($([math]::Round($installer.Length/1MB,1)) MB)"
+          $updater = Get-ChildItem 'target/release/bundle/nsis/*.nsis.zip' | Select-Object -First 1
+          if (-not $updater) { throw 'NSIS updater artifact was not produced.' }
+          $signature = "$($updater.FullName).sig"
+          if (-not (Test-Path $signature)) { throw 'NSIS updater signature was not produced.' }
+          $updaterName = "clawsnext-win32-x64-$($env:VER)-update.nsis.zip"
+          Copy-Item $updater.FullName $updaterName
+          Copy-Item $signature "$updaterName.sig"
+          Write-Output "NSIS updater artifact: $updaterName"
 
       - name: Rename Linux bundles
         if: runner.os == 'Linux'
@@ -142,6 +168,12 @@ jobs:
           test -n "$appimage"
           mv "$deb" "clawsnext-linux-amd64-${{ env.VER }}.deb"
           mv "$appimage" "clawsnext-linux-x64-${{ env.VER }}.AppImage"
+          updater=$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage.tar.gz' -print -quit)
+          test -n "$updater"
+          test -f "${updater}.sig"
+          updater_name="clawsnext-linux-x64-${{ env.VER }}-update.AppImage.tar.gz"
+          mv "$updater" "$updater_name"
+          mv "${updater}.sig" "$updater_name.sig"
 
       - name: Extract release notes
         shell: bash
@@ -169,7 +201,77 @@ jobs:
             target/release/bundle/nsis/clawsnext-win32-x64-*-setup.exe
             clawsnext-linux-amd64-${{ env.VER }}.deb
             clawsnext-linux-x64-${{ env.VER }}.AppImage
-            clawsnext-osx-arm64-*.dmg
-            clawsnext-linux-x64-*.tar.gz
-            clawsnext-win32-x64-*.zip
-            clawsnext-osx-arm64-*.zip
+            clawsnext-osx-arm64-${{ env.VER }}.dmg
+            clawsnext-linux-x64-${{ env.VER }}.tar.gz
+            clawsnext-win32-x64-${{ env.VER }}.zip
+            clawsnext-osx-arm64-${{ env.VER }}.zip
+            clawsnext-win32-x64-*-update.nsis.zip
+            clawsnext-win32-x64-*-update.nsis.zip.sig
+            clawsnext-linux-x64-*-update.AppImage.tar.gz
+            clawsnext-linux-x64-*-update.AppImage.tar.gz.sig
+            clawsnext-osx-arm64-*-update.app.tar.gz
+            clawsnext-osx-arm64-*-update.app.tar.gz.sig
+
+  update-manifest:
+    name: Publish update manifest
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download updater artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p update-assets
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --dir update-assets --pattern 'clawsnext-*-update.*'
+
+      - name: Generate latest.json
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          NOTES=$(mktemp)
+          awk -v ver="$VER" '
+            index($0, "## [" ver "]") == 1 { flag=1 }
+            flag && index($0, "## [") == 1 && seen { exit }
+            flag { print; seen=1 }
+          ' CHANGELOG.md > "$NOTES"
+          test -s "$NOTES"
+          WINDOWS_SIGNATURE=$(cat "update-assets/clawsnext-win32-x64-${VER}-update.nsis.zip.sig")
+          LINUX_SIGNATURE=$(cat "update-assets/clawsnext-linux-x64-${VER}-update.AppImage.tar.gz.sig")
+          MACOS_SIGNATURE=$(cat "update-assets/clawsnext-osx-arm64-${VER}-update.app.tar.gz.sig")
+          test -n "$WINDOWS_SIGNATURE"
+          test -n "$LINUX_SIGNATURE"
+          test -n "$MACOS_SIGNATURE"
+          jq -n \
+            --arg version "$VER" \
+            --arg pub_date "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            --rawfile notes "$NOTES" \
+            --arg windows_url "$BASE/clawsnext-win32-x64-${VER}-update.nsis.zip" \
+            --arg windows_signature "$WINDOWS_SIGNATURE" \
+            --arg linux_url "$BASE/clawsnext-linux-x64-${VER}-update.AppImage.tar.gz" \
+            --arg linux_signature "$LINUX_SIGNATURE" \
+            --arg macos_url "$BASE/clawsnext-osx-arm64-${VER}-update.app.tar.gz" \
+            --arg macos_signature "$MACOS_SIGNATURE" \
+            '{
+              version: $version,
+              notes: $notes,
+              pub_date: $pub_date,
+              platforms: {
+                "windows-x86_64": { url: $windows_url, signature: $windows_signature },
+                "linux-x86_64": { url: $linux_url, signature: $linux_signature },
+                "darwin-aarch64": { url: $macos_url, signature: $macos_signature }
+              }
+            }' > latest.json
+          jq empty latest.json
+          jq -e '.platforms["windows-x86_64"] and .platforms["linux-x86_64"] and .platforms["darwin-aarch64"]' latest.json >/dev/null
+          rm "$NOTES"
+
+      - name: Upload latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" latest.json --repo "$GITHUB_REPOSITORY" --clobber

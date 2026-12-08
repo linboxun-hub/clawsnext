@@ -11,12 +11,12 @@
 > **下载与更新**: [GitHub Releases](https://github.com/linboxun-hub/clawsnext/releases) — 安装包、更新日志与使用文档
 
 <p align="center">
-  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Windows%20%7C%20macOS%20%7C%20Linux-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="下载 ClawsNext 0.1.1"></a>
+  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Windows%20%7C%20macOS%20%7C%20Linux-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="下载 ClawsNext 0.1.2"></a>
   &nbsp;
-  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Release-v0.1.1-111827?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Release v0.1.1"></a>
+  <a href="https://github.com/linboxun-hub/clawsnext/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Release-v0.1.2-111827?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Release v0.1.2"></a>
 </p>
 
-> **版本**: 0.1.1 · **状态**: Release（稳定版） · **平台**: Windows / macOS / Linux
+> **版本**: 0.1.2 · **状态**: Release（稳定版） · **平台**: Windows / macOS / Linux
 > **技术栈**: Tauri v2 · Rust · React 18 · TypeScript
 
 <p align="center">
@@ -320,12 +320,11 @@ ClawsNext 是一个社区驱动的开源项目。除了代码贡献，你还可�
   <a href="https://github.com/mrpulor-gh"><img src="https://github.com/mrpulor-gh.png?size=96" width="52" height="52" alt="mrpulor-gh"></a>
 </p>
 
-### 最新版本 · v0.1.1（2026-12-07）
+### 最新版本 · v0.1.2（2026-12-08）
 
-- 发布 ClawsNext 0.1.1：统一品牌、版本号、安装包与发布产物命名
-- 修复流式输出顺序：助手文本与工具活动按时间线交替显示
-- 修复重新使用已归档文件夹时，新建项目在工作区不可见的问题
-- 扩展文件预览与生成文件右侧栏展示能力
+- 内置 GitHub Release 官方更新源，启动后自动检查新版本
+- 版本与更新页移除手动更新源配置，统一使用内置签名通道
+- 发布流水线生成三平台 updater 签名包与 `latest.json` 平台清单
 
 更早版本的更新见 [CHANGELOG.md](CHANGELOG.md)。
 

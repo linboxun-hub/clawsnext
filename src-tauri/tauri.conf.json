@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ClawsNext",
   "identifier": "com.nuphus.app",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5174",
@@ -11,9 +11,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY0N0ZGMDRGRkQzOUI2OApSV1JvbTlQL0JQOUhCbmU1NHZVY1lsL0FZZElGSmRFWTJUaVlnSnl2cFZmVTFCeHordWlIK1EyYgo=",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM3Q0VEQTVFMUQ2NEYwNEUKUldSTzhHUWRYdHJPeDRjcm9rNVVLMnlMU01TTGdTVkgvZWNyT1pEOW5TOWZQNi8xUS80RXhKZVcK",
       "endpoints": [
-        "https://updates.clawsnext.invalid/latest.json"
+        "https://github.com/linboxun-hub/clawsnext/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"
@@ -86,7 +86,7 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": false,
+    "createUpdaterArtifacts": true,
     "targets": [
       "deb",
       "appimage",

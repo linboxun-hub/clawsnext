@@ -6,7 +6,6 @@ import { Button } from '../../ui/Button'
 import { IconRefresh } from '../../ui/Icons'
 import { MarkdownInline } from '../chat/MarkdownContent'
 import { getChangelog } from '../lib/api'
-import { loadUpdateSource, saveUpdateSource } from '../lib/branding'
 import { countSectionItems, parseChangelogSection, type ChangelogSection } from '../lib/changelog'
 import '../../styles/update.css'
 
@@ -77,21 +76,6 @@ export function UpdatePage({ updater }: { updater: AppUpdate }) {
   } = updater
   const [currentVersion, setCurrentVersion] = useState('—')
   const [changelog, setChangelog] = useState<ChangelogState>({ status: 'loading' })
-  /**
-   * 更新源（endpoint + pubkey）由用户自配：ClawsNext 不内置更新服务器，
-   * 编译期的 updater 端点指向不可解析的保留域名 —— 不配就完全不检查更新，
-   * 不会去连别的项目的更新服务器。
-   */
-  const [sourceOpen, setSourceOpen] = useState(() => !loadUpdateSource().endpoint)
-  const [draftEndpoint, setDraftEndpoint] = useState(() => loadUpdateSource().endpoint)
-  const [draftPubkey, setDraftPubkey] = useState(() => loadUpdateSource().pubkey)
-
-  const saveSource = () => {
-    const next = saveUpdateSource({ endpoint: draftEndpoint, pubkey: draftPubkey })
-    setDraftEndpoint(next.endpoint)
-    setDraftPubkey(next.pubkey)
-    void checkVersion()
-  }
 
   useEffect(() => {
     let cancelled = false
@@ -149,12 +133,6 @@ export function UpdatePage({ updater }: { updater: AppUpdate }) {
           {status === 'checking' && t('update.checking')}
           {status === 'latest' && t('update.latest')}
           {status === 'idle' && t('update.hint')}
-          {status === 'unconfigured' && (
-            <div className="update-unconfigured">
-              <div>{t('update.unconfigured')}</div>
-              <div className="update-unconfigured-hint">{t('update.unconfiguredHint')}</div>
-            </div>
-          )}
           {status === 'error' && (
             <span className="update-error">{describeUpdateError(error, t)}</span>
           )}
@@ -173,45 +151,6 @@ export function UpdatePage({ updater }: { updater: AppUpdate }) {
           {status === 'error' ? t('update.retry') : t('update.check')}
         </Button>
       )}
-
-      {/* ── 更新源设置（用户自配）── */}
-      <div className="update-source">
-        <button
-          type="button"
-          className="update-source-toggle"
-          onClick={() => setSourceOpen(v => !v)}
-          aria-expanded={sourceOpen}
-        >
-          {t('update.sourceTitle')}
-        </button>
-        {sourceOpen && (
-          <div className="update-source-form">
-            <label className="update-source-row">
-              <span className="update-source-label">{t('update.endpointLabel')}</span>
-              <input
-                className="update-source-input"
-                value={draftEndpoint}
-                placeholder={t('update.endpointPlaceholder')}
-                onChange={e => setDraftEndpoint(e.target.value)}
-                spellCheck={false}
-              />
-            </label>
-            <label className="update-source-row">
-              <span className="update-source-label">{t('update.pubkeyLabel')}</span>
-              <input
-                className="update-source-input"
-                value={draftPubkey}
-                placeholder={t('update.pubkeyPlaceholder')}
-                onChange={e => setDraftPubkey(e.target.value)}
-                spellCheck={false}
-              />
-            </label>
-            <Button variant="default" onClick={saveSource}>
-              {t('update.sourceSave')}
-            </Button>
-          </div>
-        )}
-      </div>
 
       {/* ── 本版更新内容：当前版本在 CHANGELOG 里的段落（离线可读，不依赖网络）── */}
       <div className="update-changes">

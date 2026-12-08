@@ -11,7 +11,7 @@ import '../../styles/update.css'
  * 新版本更新内容预览（提示条「更新内容」入口）。
  *
  * 数据源：`update.body` —— Tauri updater 从 latest.json 的 `notes` 字段带回，
- * 发布流程会把该版 CHANGELOG 段落写入 notes（从 1.1.3 起）。
+ * 发布流程会把该版 CHANGELOG 段落写入 notes。
  * 正文按 CHANGELOG 段落解析（`## [x]` 起）；解析不出条目时按原文降级展示，
  * 字段为空则显示空态——绝不伪装成本次有说明。
  */
