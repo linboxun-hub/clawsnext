@@ -146,17 +146,12 @@ jobs:
         run: |
           $installer = Get-ChildItem 'target/release/bundle/nsis/*.exe' | Select-Object -First 1
           if (-not $installer) { throw 'NSIS installer was not produced.' }
+          $installerSignature = "$($installer.FullName).sig"
+          if (-not (Test-Path $installerSignature)) { throw 'NSIS installer signature was not produced.' }
           $newName = "clawsnext-win32-x64-$($env:VER)-setup.exe"
           Rename-Item $installer.FullName -NewName $newName
-          Write-Output "NSIS installer: $newName ($([math]::Round($installer.Length/1MB,1)) MB)"
-          $updater = Get-ChildItem 'target/release/bundle/nsis/*.nsis.zip' | Select-Object -First 1
-          if (-not $updater) { throw 'NSIS updater artifact was not produced.' }
-          $signature = "$($updater.FullName).sig"
-          if (-not (Test-Path $signature)) { throw 'NSIS updater signature was not produced.' }
-          $updaterName = "clawsnext-win32-x64-$($env:VER)-update.nsis.zip"
-          Copy-Item $updater.FullName $updaterName
-          Copy-Item $signature "$updaterName.sig"
-          Write-Output "NSIS updater artifact: $updaterName"
+          Rename-Item $installerSignature -NewName "$newName.sig"
+          Write-Output "NSIS installer and updater artifact: $newName ($([math]::Round($installer.Length/1MB,1)) MB)"
 
       - name: Rename Linux bundles
         if: runner.os == 'Linux'
@@ -166,14 +161,11 @@ jobs:
           appimage=$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' -print -quit)
           test -n "$deb"
           test -n "$appimage"
+          appimage_name="clawsnext-linux-x64-${{ env.VER }}.AppImage"
+          test -f "${appimage}.sig"
           mv "$deb" "clawsnext-linux-amd64-${{ env.VER }}.deb"
-          mv "$appimage" "clawsnext-linux-x64-${{ env.VER }}.AppImage"
-          updater=$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage.tar.gz' -print -quit)
-          test -n "$updater"
-          test -f "${updater}.sig"
-          updater_name="clawsnext-linux-x64-${{ env.VER }}-update.AppImage.tar.gz"
-          mv "$updater" "$updater_name"
-          mv "${updater}.sig" "$updater_name.sig"
+          mv "$appimage" "$appimage_name"
+          mv "${appimage}.sig" "$appimage_name.sig"
 
       - name: Extract release notes
         shell: bash
@@ -199,16 +191,14 @@ jobs:
           body_path: release-notes.md
           files: |
             target/release/bundle/nsis/clawsnext-win32-x64-*-setup.exe
+            target/release/bundle/nsis/clawsnext-win32-x64-*-setup.exe.sig
             clawsnext-linux-amd64-${{ env.VER }}.deb
             clawsnext-linux-x64-${{ env.VER }}.AppImage
+            clawsnext-linux-x64-${{ env.VER }}.AppImage.sig
             clawsnext-osx-arm64-${{ env.VER }}.dmg
             clawsnext-linux-x64-${{ env.VER }}.tar.gz
             clawsnext-win32-x64-${{ env.VER }}.zip
             clawsnext-osx-arm64-${{ env.VER }}.zip
-            clawsnext-win32-x64-*-update.nsis.zip
-            clawsnext-win32-x64-*-update.nsis.zip.sig
-            clawsnext-linux-x64-*-update.AppImage.tar.gz
-            clawsnext-linux-x64-*-update.AppImage.tar.gz.sig
             clawsnext-osx-arm64-*-update.app.tar.gz
             clawsnext-osx-arm64-*-update.app.tar.gz.sig
 
@@ -228,7 +218,10 @@ jobs:
         run: |
           mkdir -p update-assets
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --dir update-assets --pattern 'clawsnext-*-update.*'
+            --dir update-assets \
+            --pattern "clawsnext-win32-x64-${VER}-setup.exe*" \
+            --pattern "clawsnext-linux-x64-${VER}.AppImage*" \
+            --pattern "clawsnext-osx-arm64-${VER}-update.app.tar.gz*"
 
       - name: Generate latest.json
         run: |
@@ -241,8 +234,8 @@ jobs:
             flag { print; seen=1 }
           ' CHANGELOG.md > "$NOTES"
           test -s "$NOTES"
-          WINDOWS_SIGNATURE=$(cat "update-assets/clawsnext-win32-x64-${VER}-update.nsis.zip.sig")
-          LINUX_SIGNATURE=$(cat "update-assets/clawsnext-linux-x64-${VER}-update.AppImage.tar.gz.sig")
+          WINDOWS_SIGNATURE=$(cat "update-assets/clawsnext-win32-x64-${VER}-setup.exe.sig")
+          LINUX_SIGNATURE=$(cat "update-assets/clawsnext-linux-x64-${VER}.AppImage.sig")
           MACOS_SIGNATURE=$(cat "update-assets/clawsnext-osx-arm64-${VER}-update.app.tar.gz.sig")
           test -n "$WINDOWS_SIGNATURE"
           test -n "$LINUX_SIGNATURE"
@@ -251,9 +244,9 @@ jobs:
             --arg version "$VER" \
             --arg pub_date "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
             --rawfile notes "$NOTES" \
-            --arg windows_url "$BASE/clawsnext-win32-x64-${VER}-update.nsis.zip" \
+            --arg windows_url "$BASE/clawsnext-win32-x64-${VER}-setup.exe" \
             --arg windows_signature "$WINDOWS_SIGNATURE" \
-            --arg linux_url "$BASE/clawsnext-linux-x64-${VER}-update.AppImage.tar.gz" \
+            --arg linux_url "$BASE/clawsnext-linux-x64-${VER}.AppImage" \
             --arg linux_signature "$LINUX_SIGNATURE" \
             --arg macos_url "$BASE/clawsnext-osx-arm64-${VER}-update.app.tar.gz" \
             --arg macos_signature "$MACOS_SIGNATURE" \
